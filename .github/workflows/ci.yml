@@ -1,0 +1,59 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    name: Build & test
+    # The UI uses the macOS 26 SDK (Liquid Glass), so it needs Xcode 26.
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Show toolchain
+        run: |
+          xcodebuild -version
+          swift --version
+
+      - name: Cache SwiftPM build
+        uses: actions/cache@v6
+        with:
+          path: .build
+          key: spm-${{ runner.os }}-${{ hashFiles('Package.swift', 'Package.resolved') }}-${{ hashFiles('Sources/**/*.swift', 'Sources/**/*.c', 'Sources/**/*.h') }}
+          restore-keys: |
+            spm-${{ runner.os }}-${{ hashFiles('Package.swift', 'Package.resolved') }}-
+            spm-${{ runner.os }}-
+
+      - name: Run tests
+        run: swift test --parallel
+
+      - name: Build app bundle (universal)
+        run: UNIVERSAL=1 ./build_app.sh
+
+      - name: Verify bundle
+        run: |
+          codesign --verify --verbose build/ClearMyMac.app
+          lipo -info build/ClearMyMac.app/Contents/MacOS/ClearMyMac
+          plutil -lint build/ClearMyMac.app/Contents/Info.plist
+
+      - name: Package
+        run: scripts/package.sh "0.0.0-ci.${{ github.run_number }}"
+
+      - name: Upload build
+        uses: actions/upload-artifact@v7
+        with:
+          name: ClearMyMac-ci-${{ github.run_number }}
+          path: dist/*.zip
+          retention-days: 14

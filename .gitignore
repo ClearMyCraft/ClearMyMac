@@ -1,0 +1,50 @@
+# --- Build output -----------------------------------------------------------
+.build/
+build/
+dist/
+DerivedData/
+*.xcodeproj/
+*.xcworkspace/
+xcuserdata/
+.swiftpm/
+Package.resolved.orig
+
+# --- Release artifacts ------------------------------------------------------
+*.dmg
+*.zip
+*.app
+*.dSYM/
+*.dSYM.zip
+
+# --- macOS ------------------------------------------------------------------
+.DS_Store
+.AppleDouble
+.LSOverride
+Icon?
+._*
+.Spotlight-V100
+.Trashes
+
+# --- Editors ----------------------------------------------------------------
+.vscode/
+.idea/
+*.swp
+*~
+
+# --- Secrets ----------------------------------------------------------------
+.env
+*.p12
+*.cer
+*.mobileprovision
+*.provisionprofile
+
+# --- Private research notes (never published) -------------------------------
+# Notes from studying other commercial apps stay on the author's machine only.
+REVERSIING.md
+REVERSING.md
+REVERSE*.md
+*reverse-engineering*
+*reverse_engineering*
+*ReverseEngineering*
+/research/
+/notes/private/
