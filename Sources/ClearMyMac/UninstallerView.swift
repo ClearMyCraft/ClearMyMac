@@ -1,0 +1,680 @@
+import AppKit
+import SwiftUI
+import ScanningCore
+import UninstallerScanning
+
+struct UninstallerView: View {
+    @EnvironmentObject private var engine: UninstallerEngine
+
+    var body: some View {
+        switch engine.phase {
+        case .idle: UninstallIntroView()
+        case .scanning: RingView(progress: engine.progress, subtitle: engine.progressText, onCancel: { engine.cancel() })
+        case .uninstalling(let appName): RingView(progress: engine.progress, subtitle: "Uninstalling \(appName)…", onCancel: nil)
+        case .removingLeftovers: RingView(progress: engine.progress, subtitle: engine.progressText, onCancel: nil)
+        case .browsing:
+            if engine.showOverview {
+                AppsOverviewView()
+            } else {
+                UninstallBrowserView()
+            }
+        case .done(let freed, let failed): UninstallCleanedView(freed: freed, failed: failed)
+        case .failed(let message): UninstallFailureView(message: message)
+        }
+    }
+}
+
+struct UninstallIntroView: View {
+    @EnvironmentObject private var engine: UninstallerEngine
+
+    var body: some View {
+        SectionHero(
+            section: .applications,
+            title: "Applications",
+            subtitle: "Uninstall apps with every last trace — and catch what removed apps left behind.",
+            features: [
+                HeroFeature(icon: "xmark.app.fill", title: "Complete uninstalls"),
+                HeroFeature(icon: "gearshape.2.fill", title: "Preferences, caches & containers"),
+                HeroFeature(icon: "archivebox.fill", title: "Leftovers from removed apps"),
+            ],
+            satellites: ["app.badge.fill", "gearshape.fill", "archivebox.fill", "xmark.bin.fill"],
+            action: { engine.startScan() }
+        )
+    }
+}
+
+struct UninstallBrowserView: View {
+    @EnvironmentObject private var engine: UninstallerEngine
+    @State private var pendingApp: InstalledApplication?
+    @State private var confirmBatch = false
+    @State private var confirmFiles = false
+
+    var body: some View {
+        VStack(spacing: 0) {
+            header
+            GlowDivider()
+            ScrollView {
+                LazyVStack(spacing: 8) {
+                    switch engine.browserTab {
+                    case .applications:
+                        appRows
+                    case .leftovers:
+                        leftoverRows
+                    case .installers:
+                        installerRows
+                    }
+                }
+                .padding(.horizontal, 28)
+                .padding(.vertical, 12)
+            }
+            footer
+        }
+        .confirmationDialog(
+            "Uninstall \(pendingApp?.name ?? "")?",
+            isPresented: Binding(
+                get: { pendingApp != nil },
+                set: { if !$0 { pendingApp = nil } }
+            ),
+            titleVisibility: .visible
+        ) {
+            Button(
+                "Uninstall \(pendingApp?.name ?? "") (\(Theme.byteString(pendingApp.map { engine.planBytes(for: $0) } ?? 0)))",
+                role: .destructive
+            ) {
+                if let app = pendingApp {
+                    Task { await engine.uninstall(app) }
+                }
+                pendingApp = nil
+            }
+            Button("Cancel", role: .cancel) { pendingApp = nil }
+        } message: {
+            Text(engine.moveToTrash
+                ? "The app and selected related files are moved to the Trash — you can restore them."
+                : "The app and selected related files are deleted permanently. This cannot be undone.")
+        }
+        .confirmationDialog(
+            engine.browserTab == .installers
+                ? "Remove \(engine.installerSelection.count) installer file\(engine.installerSelection.count == 1 ? "" : "s") (\(Theme.byteString(engine.selectedInstallerBytes)))?"
+                : "Remove \(engine.leftoverSelection.count) leftover item\(engine.leftoverSelection.count == 1 ? "" : "s") (\(Theme.byteString(engine.leftoverBytes)))?",
+            isPresented: $confirmFiles,
+            titleVisibility: .visible
+        ) {
+            Button("Remove", role: .destructive) {
+                if engine.browserTab == .installers {
+                    Task { await engine.removeSelectedInstallers() }
+                } else {
+                    Task { await engine.removeSelectedLeftovers() }
+                }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text(filesMessage)
+        }
+        .confirmationDialog(
+            "Uninstall \(engine.appSelection.count) app\(engine.appSelection.count == 1 ? "" : "s")?",
+            isPresented: $confirmBatch,
+            titleVisibility: .visible
+        ) {
+            Button(
+                "Uninstall \(engine.appSelection.count) app\(engine.appSelection.count == 1 ? "" : "s") (\(Theme.byteString(engine.selectedAppsBytes)))",
+                role: .destructive
+            ) {
+                Task { await engine.uninstallSelected() }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text(batchMessage)
+        }
+    }
+
+    private var filesMessage: String {
+        let names = engine.browserTab == .installers
+            ? engine.selectedInstallers.map(\.name)
+            : engine.selectedLeftovers.map(\.name)
+        let how = engine.moveToTrash
+            ? "They're moved to the Trash, so you can still restore them."
+            : "They're deleted permanently. This cannot be undone."
+        return overviewNameList(names) + "\n\nOnly \(engine.scopeName) is affected. " + how
+    }
+
+    private var batchMessage: String {
+        let names = engine.selectedApps.prefix(6).map(\.name).joined(separator: ", ")
+        let more = engine.appSelection.count > 6 ? " and \(engine.appSelection.count - 6) more" : ""
+        let how = engine.moveToTrash
+            ? "They're moved to the Trash with their preferences, caches and containers — you can restore them. Running apps are quit first."
+            : "They're deleted permanently with their preferences, caches and containers. This cannot be undone. Running apps are quit first."
+        return "\(names)\(more).\n\n\(how)"
+    }
+
+    @ViewBuilder
+    private var appRows: some View {
+        ForEach(engine.visibleApps) { app in
+            AppRow(
+                app: app,
+                plan: engine.appPlans[app.id],
+                isExpanded: engine.expandedApps.contains(app.id),
+                isSelected: engine.appSelection.contains(app.id),
+                onToggleSelect: { engine.toggleAppSelection(app) },
+                onToggleExpand: { engine.toggleExpand(app) },
+                onUninstall: {
+                    guard !app.isSystem else { return }
+                    engine.loadPlan(for: app)
+                    pendingApp = app
+                }
+            )
+        }
+        if let apps = engine.results?.applications, apps.isEmpty {
+            VStack(spacing: 10) {
+                Spacer().frame(height: 40)
+                Image(systemName: "shippingbox")
+                    .font(.system(size: 40))
+                    .foregroundStyle(Theme.textTertiary)
+                Text("No removable applications found")
+                    .foregroundStyle(Theme.textSecondary)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var leftoverRows: some View {
+        if let leftovers = engine.results?.leftovers, !leftovers.isEmpty {
+            ForEach(leftovers) { leftover in
+                LeftoverRow(
+                    leftover: leftover,
+                    isSelected: engine.leftoverSelection.contains(leftover.id),
+                    onToggle: { engine.toggleLeftover(leftover) }
+                )
+            }
+        } else {
+            VStack(spacing: 10) {
+                Spacer().frame(height: 40)
+                Image(systemName: "sparkles")
+                    .font(.system(size: 40))
+                    .foregroundStyle(Theme.accent)
+                Text("No leftovers — every app's files are accounted for")
+                    .foregroundStyle(Theme.textSecondary)
+            }
+        }
+    }
+
+    private var header: some View {
+        HStack(alignment: .center) {
+            OverviewBackButton { engine.backToOverview() }
+            VStack(alignment: .leading, spacing: 0) {
+            OverviewBreadcrumb(parent: "Applications", current: engine.scopeName)
+            if engine.browserTab == .installers {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(Theme.byteString(engine.installerBytes))
+                        .font(.system(size: 34, weight: .bold, design: .rounded))
+                        .foregroundStyle(Theme.accent)
+                    Text("in installer files (Downloads and Desktop)")
+                        .font(.system(size: 13, design: .rounded))
+                        .foregroundStyle(Theme.textSecondary)
+                }
+            } else if engine.browserTab == .applications {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("\(engine.visibleApps.count)")
+                        .font(.system(size: 40, weight: .bold, design: .rounded))
+                        .foregroundStyle(Theme.accent)
+                    Text(appsCaption)
+                        .font(.system(size: 13, design: .rounded))
+                        .foregroundStyle(Theme.textSecondary)
+                    if engine.protectedAppCount > 0 {
+                        Text("\(engine.protectedAppCount) system or protected apps hidden")
+                            .font(.system(size: 11, design: .rounded))
+                            .foregroundStyle(Theme.textTertiary)
+                    }
+                }
+            } else {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(Theme.byteString(engine.leftoverBytes))
+                        .font(.system(size: 34, weight: .bold, design: .rounded))
+                        .foregroundStyle(Theme.accent)
+                    Text("in leftovers from uninstalled apps")
+                        .font(.system(size: 13, design: .rounded))
+                        .foregroundStyle(Theme.textSecondary)
+                }
+            }
+            }
+            Spacer()
+            VStack(alignment: .trailing, spacing: 8) {
+                HStack(spacing: 10) {
+                    if engine.browserTab == .installers {
+                        Button(engine.installerSelection.count == engine.installers.count ? "Deselect All" : "Select All") {
+                            engine.selectAllInstallers(engine.installerSelection.count != engine.installers.count)
+                        }
+                        .buttonStyle(.link)
+                        .font(.caption)
+                        Button {
+                            confirmFiles = true
+                        } label: {
+                            Text(engine.installerSelection.isEmpty
+                                ? "Remove Selected"
+                                : "Remove \(engine.installerSelection.count) (\(Theme.byteString(engine.selectedInstallerBytes)))")
+                                .padding(.horizontal, 6)
+                        }
+                        .controlSize(.large)
+                        .buttonStyle(.glow)
+                        .disabled(engine.installerSelection.isEmpty)
+                    } else if engine.browserTab == .leftovers {
+                        Button("Select All") { engine.selectAllLeftovers(true) }
+                            .buttonStyle(.link)
+                            .font(.caption)
+                        Button("Deselect All") { engine.selectAllLeftovers(false) }
+                            .buttonStyle(.link)
+                            .font(.caption)
+                        Button {
+                            if engine.leftoverSelection.isEmpty {
+                                engine.selectAllLeftovers(true)
+                            } else {
+                                confirmFiles = true
+                            }
+                        } label: {
+                            Text(engine.leftoverSelection.isEmpty
+                                ? "Select Leftovers"
+                                : "Remove \(engine.leftoverSelection.count) Selected (\(Theme.byteString(engine.leftoverBytes)))")
+                                .padding(.horizontal, 6)
+                        }
+                        .controlSize(.large)
+                        .buttonStyle(.glow)
+                        .disabled(engine.leftoverSelection.isEmpty)
+                    } else {
+                        Button(allAppsSelected ? "Deselect All" : "Select All") {
+                            engine.selectAllApps(!allAppsSelected)
+                        }
+                        .buttonStyle(.link)
+                        .font(.caption)
+                        Button {
+                            confirmBatch = true
+                        } label: {
+                            Label(
+                                engine.appSelection.isEmpty
+                                    ? "Uninstall Selected"
+                                    : "Uninstall \(engine.appSelection.count) App\(engine.appSelection.count == 1 ? "" : "s")",
+                                systemImage: "trash"
+                            )
+                            .padding(.horizontal, 4)
+                        }
+                        .controlSize(.large)
+                        .buttonStyle(.glow)
+                        .disabled(engine.appSelection.isEmpty)
+                    }
+                }
+            }
+        }
+        .padding(.horizontal, 28)
+        .padding(.top, 20)
+        .padding(.bottom, 12)
+    }
+
+    private var allAppsSelected: Bool {
+        let visible = engine.visibleApps
+        return !visible.isEmpty && visible.allSatisfy { engine.appSelection.contains($0.id) }
+    }
+
+    private var appsCaption: String {
+        let bytes = Theme.byteString(engine.visibleApps.map(\.bytes).reduce(0, +))
+        switch engine.appFilter {
+        case .all: return "removable apps · \(bytes) total"
+        case .unused: return "apps not opened in over 2 months · \(bytes)"
+        case .largest: return "apps, largest first · \(bytes)"
+        }
+    }
+
+    @ViewBuilder
+    private var installerRows: some View {
+        ForEach(engine.installers) { file in
+            InstallerRow(
+                file: file,
+                isSelected: engine.installerSelection.contains(file.id),
+                onToggle: { engine.toggleInstaller(file) }
+            )
+        }
+        if engine.installers.isEmpty {
+            VStack(spacing: 10) {
+                Spacer().frame(height: 40)
+                Image(systemName: "shippingbox")
+                    .font(.system(size: 40))
+                    .foregroundStyle(Theme.textTertiary)
+                Text("No installer files in Downloads or on the Desktop")
+                    .foregroundStyle(Theme.textSecondary)
+            }
+        }
+    }
+
+    private var installedBytes: String {
+        Theme.byteString(engine.results?.applications.map(\.bytes).reduce(0, +) ?? 0)
+    }
+
+    private var footer: some View {
+        HStack {
+            Toggle("Move to Trash (safe removal)", isOn: $engine.moveToTrash)
+                .font(.caption)
+                .toggleStyle(.glassCheck)
+            Spacer()
+            Text(engine.browserTab == .installers
+                ? "\(engine.installerSelection.count) selected · \(Theme.byteString(engine.selectedInstallerBytes))"
+                : engine.browserTab == .applications
+                ? (engine.appSelection.isEmpty
+                    ? "Tick apps to uninstall several at once · expand one to review its related files"
+                    : "\(engine.appSelection.count) selected · \(Theme.byteString(engine.selectedAppsBytes)) including related files")
+                : "\(engine.leftoverSelection.count) selected · \(Theme.byteString(engine.leftoverBytes))")
+                .font(.caption)
+                .foregroundStyle(Theme.textSecondary)
+                .monospacedDigit()
+        }
+        .padding(.horizontal, 28)
+        .padding(.vertical, 10)
+        .glassBar()
+    }
+}
+
+struct AppRow: View {
+    let app: InstalledApplication
+    let plan: UninstallerEngine.AppPlan?
+    let isExpanded: Bool
+    let isSelected: Bool
+    let onToggleSelect: () -> Void
+    let onToggleExpand: () -> Void
+    let onUninstall: () -> Void
+
+    @State private var hover = false
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 12) {
+                Button(action: onToggleSelect) {
+                    GlassCheck(isOn: isSelected, size: 22)
+                        .frame(width: 26, height: 26)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                Image(nsImage: FileIcon.image(forPath: app.url.path))
+                    .resizable()
+                    .frame(width: 36, height: 36)
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: 6) {
+                        Text(app.name)
+                            .font(.system(size: 14, weight: .medium))
+                            .lineLimit(1)
+                        if let version = app.version, !version.isEmpty {
+                            Text(version)
+                                .font(.system(size: 10, design: .rounded))
+                                .foregroundStyle(Theme.textSecondary)
+                                .padding(.horizontal, 5)
+                                .padding(.vertical, 1)
+                                .background(Capsule().fill(Color.primary.opacity(0.06)))
+                        }
+                        if app.isSystem {
+                            Text("System")
+                                .font(.system(size: 9, weight: .semibold, design: .rounded))
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 2)
+                                .background(Capsule().fill(Color.gray.opacity(0.18)))
+                                .foregroundStyle(.gray)
+                        }
+                    }
+                    Text(app.url.path)
+                        .font(.system(size: 10))
+                        .foregroundStyle(Theme.textSecondary)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                }
+                Spacer()
+                Text(Theme.byteString(app.bytes))
+                    .font(.system(size: 13, weight: .semibold, design: .rounded))
+                    .monospacedDigit()
+                Button("Uninstall") { onUninstall() }
+                    .controlSize(.small)
+                    .buttonStyle(.glow)
+                    .disabled(app.isSystem)
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(Theme.textSecondary)
+                    .rotationEffect(.degrees(isExpanded ? 90 : 0))
+                    .padding(.leading, 4)
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 8)
+            .background(HoverHighlight(active: hover || isSelected, cornerRadius: 10))
+            .contentShape(Rectangle())
+            .onHover { hover = $0 }
+            .onTapGesture { onToggleExpand() }
+
+            if isExpanded {
+                GlowDivider().opacity(0.6)
+                GroupDetailArea(app: app, plan: plan)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 8)
+            }
+        }
+        .glassCard(cornerRadius: 10)
+    }
+}
+
+private struct GroupDetailArea: View {
+    let app: InstalledApplication
+    let plan: UninstallerEngine.AppPlan?
+    @EnvironmentObject private var engine: UninstallerEngine
+
+    var body: some View {
+        if let plan, plan.isReady {
+            if plan.plan.groups.isEmpty {
+                Text("No related files outside the bundle — removing the app covers everything.")
+                    .font(.caption)
+                    .foregroundStyle(Theme.textSecondary)
+            } else {
+                LazyVStack(spacing: 4) {
+                    Text("Files outside the app bundle (matched by bundle id + name)")
+                        .font(.caption2)
+                        .foregroundStyle(Theme.textTertiary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    ForEach(plan.plan.groups) { group in
+                        RelatedGroupRow(
+                            group: group,
+                            isSelected: plan.selectedKinds.contains(group.kind.rawValue),
+                            onToggle: { selected in
+                                engine.setGroupSelected(app, group.kind.rawValue, selected)
+                            }
+                        )
+                    }
+                }
+            }
+        } else {
+            HStack(spacing: 10) {
+                ProgressView()
+                    .controlSize(.small)
+                Text("Searching related files…")
+                    .font(.caption)
+                    .foregroundStyle(Theme.textSecondary)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+}
+
+struct RelatedGroupRow: View {
+    let group: AppFileGroup
+    let isSelected: Bool
+    let onToggle: (Bool) -> Void
+
+    var body: some View {
+        Toggle(isOn: Binding(get: { isSelected }, set: { onToggle($0) })) {
+            HStack {
+                Image(systemName: folderGlyph)
+                    .font(.system(size: 13))
+                    .foregroundStyle(Theme.textSecondary)
+                Text(group.kind.rawValue)
+                    .font(.system(size: 12, weight: .medium))
+                Text("· \(group.items.count) item\(group.items.count == 1 ? "" : "s")")
+                    .font(.system(size: 11))
+                    .foregroundStyle(Theme.textSecondary)
+                Spacer()
+                Text(Theme.byteString(group.totalBytes))
+                    .font(.system(size: 12, weight: .semibold, design: .rounded))
+                    .monospacedDigit()
+            }
+        }
+        .toggleStyle(.glassCheck)
+        .font(.system(size: 12))
+        .padding(.horizontal, 10)
+        .padding(.vertical, 4)
+        .background(RoundedRectangle(cornerRadius: 6).fill(Color.primary.opacity(0.04)))
+    }
+
+    private var folderGlyph: String {
+        switch group.kind {
+        case .preferences: return "gearshape"
+        case .caches: return "arrow.triangle.2.circlepath"
+        case .appSupport: return "externaldrive"
+        case .savedState: return "clock.arrow.circlepath"
+        case .containers: return "shippingbox"
+        case .groupContainers: return "square.stack.3d.up"
+        case .logs: return "doc.text"
+        case .launchAgents, .launchDaemons: return "play_circle"
+        case .privacy: return "hand.raised"
+        case .other: return "doc"
+        }
+    }
+}
+
+struct LeftoverRow: View {
+    let leftover: Leftover
+    let isSelected: Bool
+    let onToggle: () -> Void
+
+    @State private var hover = false
+
+    var body: some View {
+        HStack(spacing: 12) {
+            GlassCheck(isOn: isSelected, size: 20)
+                .contentShape(Rectangle())
+                .onTapGesture { onToggle() }
+            Image(nsImage: FileIcon.image(forPath: leftover.url.path))
+                .resizable()
+                .frame(width: 28, height: 28)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(leftover.bundleID)
+                    .font(.system(size: 13, weight: .medium))
+                    .lineLimit(1)
+                Text(leftover.url.path)
+                    .font(.system(size: 10))
+                    .foregroundStyle(Theme.textSecondary)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+            }
+            Spacer()
+            Text(Theme.byteString(leftover.bytes))
+                .font(.system(size: 13, weight: .semibold, design: .rounded))
+                .monospacedDigit()
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 6)
+        .background(HoverHighlight(active: hover, cornerRadius: 8))
+        .contentShape(Rectangle())
+        .onHover { hover = $0 }
+        .onTapGesture { onToggle() }
+        .opacity(isSelected ? 1 : 0.85)
+    }
+}
+
+struct UninstallCleanedView: View {
+    let freed: Int64
+    let failed: Int
+    @EnvironmentObject private var engine: UninstallerEngine
+
+    var body: some View {
+        VStack(spacing: 24) {
+            Spacer()
+            SuccessBadge()
+            VStack(spacing: 8) {
+                Text("\(Theme.byteString(freed)) removed")
+                    .font(.system(size: 34, weight: .bold, design: .rounded))
+                    .foregroundStyle(Theme.textGradient)
+                if failed > 0 {
+                    Text("\(failed) item\(failed == 1 ? "" : "s") couldn't be removed (permission denied).")
+                        .font(.system(size: 14))
+                        .foregroundStyle(.orange)
+                } else {
+                    Text("The app and its traces are gone.")
+                        .font(.system(size: 15))
+                        .foregroundStyle(Theme.textSecondary)
+                }
+            }
+            Button("Done") { engine.dismissSummary() }
+                .controlSize(.large)
+                .buttonStyle(.glow)
+            Spacer()
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+struct UninstallFailureView: View {
+    let message: String
+    @EnvironmentObject private var engine: UninstallerEngine
+
+    var body: some View {
+        VStack(spacing: 20) {
+            Spacer()
+            Image(systemName: "exclamationmark.triangle")
+                .font(.system(size: 52))
+                .foregroundStyle(.orange)
+            Text(message)
+                .font(.system(size: 16))
+                .foregroundStyle(Theme.textSecondary)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, 60)
+            Button("Try Again") { engine.startScan() }
+                .controlSize(.large)
+                .buttonStyle(.glow)
+            Spacer()
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+private struct InstallerRow: View {
+    let file: UninstallerEngine.InstallerFile
+    let isSelected: Bool
+    let onToggle: () -> Void
+    @State private var hover = false
+
+    var body: some View {
+        HStack(spacing: 12) {
+            GlassCheck(isOn: isSelected, size: 20)
+            Image(nsImage: FileIcon.image(forPath: file.url.path))
+                .resizable()
+                .frame(width: 30, height: 30)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(file.name)
+                    .font(.system(size: 13, weight: .semibold, design: .rounded))
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                Text(file.url.deletingLastPathComponent().path.replacingOccurrences(of: DemoMode.homePath, with: "~")
+                     + (file.modified.map { " · " + $0.formatted(date: .abbreviated, time: .omitted) } ?? ""))
+                    .font(.system(size: 11))
+                    .foregroundStyle(Theme.textSecondary)
+                    .lineLimit(1)
+            }
+            Spacer()
+            Text(Theme.byteString(file.bytes))
+                .font(.system(size: 13, weight: .semibold, design: .rounded))
+                .monospacedDigit()
+            Button {
+                NSWorkspace.shared.activateFileViewerSelecting([file.url])
+            } label: {
+                Image(systemName: "magnifyingglass")
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(Theme.textSecondary)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
+        .background(HoverHighlight(active: hover || isSelected, cornerRadius: 10))
+        .contentShape(Rectangle())
+        .onHover { hover = $0 }
+        .onTapGesture { onToggle() }
+        .glassCard(cornerRadius: 10)
+    }
+}
