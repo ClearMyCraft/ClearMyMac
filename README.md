@@ -238,14 +238,14 @@ Near-term priorities (see [`ROADMAP.md`](ROADMAP.md) and [open issues](https://g
 
 **ClearMyMac** is the flagship release of [**Clear My Craft**](https://clearmycraft.com) — an open-source studio building honest, local-first system cleaners across desktop, mobile, and living-room platforms:
 
-| | Product | Platform | What it's for | Status | Learn More |
-| :---: | :--- | :--- | :--- | :--- | :--- |
-| <img src="Resources/LogoMark.png" alt="ClearMyMac" width="32" height="32"> | **ClearMyMac** | macOS 14+ | System junk, app uninstaller, Space Lens, startup & menu bar health | **Shipping Now** | [clearmycraft.com/clearmymac](https://clearmycraft.com/clearmymac) |
-| <img src="docs/brand/icon-windows.svg" alt="Clear My Windows / PC" width="32" height="32"> | **Clear My Windows / PC** | Windows 11 | Temp/installer caches, Win32/MSIX leftover cleanup, startup impact & disk treemap | **Roadmap · Open Call** | [clearmycraft.com/roadmap](https://clearmycraft.com/roadmap#windows) |
-| <img src="docs/brand/icon-linux.svg" alt="Clear My Linux" width="32" height="32"> | **Clear My Linux** | Linux Desktop & CLI | Systemd journals, orphaned package/Flatpak/Snap caches, container layers & `~/.cache` | **Roadmap · Open Call** | [clearmycraft.com/roadmap](https://clearmycraft.com/roadmap#linux) |
-| <img src="docs/brand/icon-android.svg" alt="Clear My Android" width="32" height="32"> | **Clear My Android** | Android | Zero-network residual cache cleanup, orphaned APKs & duplicate media finder | **Roadmap · Open Call** | [clearmycraft.com/roadmap](https://clearmycraft.com/roadmap#android) |
-| <img src="docs/brand/icon-iphone.svg" alt="Clear My iPhone" width="32" height="32"> | **Clear My iPhone** | iOS | 100% on-device duplicate bursts, oversized video/screenshot clutter & storage lens | **Roadmap · Open Call** | [clearmycraft.com/roadmap](https://clearmycraft.com/roadmap#iphone) |
-| <img src="docs/brand/icon-android-tv.svg" alt="Clear My Android TV" width="32" height="32"> | **Clear My Android TV** | Android TV / Google TV | D-pad remote UI to reclaim tight 8–32 GB TV storage from runaway streaming caches | **Roadmap · Open Call** | [clearmycraft.com/roadmap](https://clearmycraft.com/roadmap#android-tv) |
+| &nbsp;Icon&nbsp; | Product | Platform | What it's for | Status &amp; Link |
+| :---: | :--- | :--- | :--- | :--- |
+| <img src="Resources/LogoMark.png" alt="ClearMyMac" width="34" height="34"> | **ClearMyMac** | macOS 14+ | System junk, app uninstaller, Space Lens, startup &amp; menu bar health | **Shipping Now** · [Website](https://clearmycraft.com/clearmymac) |
+| <img src="docs/brand/icon-windows.svg" alt="Clear My Windows / PC" width="34" height="34"> | **Clear My Windows / PC** | Windows 11 | Temp/installer caches, Win32/MSIX leftover cleanup, startup &amp; disk treemap | **Open Call** · [Roadmap](https://clearmycraft.com/roadmap#windows) |
+| <img src="docs/brand/icon-linux.svg" alt="Clear My Linux" width="34" height="34"> | **Clear My Linux** | Linux Desktop &amp; CLI | Systemd journals, orphaned package/Flatpak/Snap caches, containers &amp; `~/.cache` | **Open Call** · [Roadmap](https://clearmycraft.com/roadmap#linux) |
+| <img src="docs/brand/icon-android.svg" alt="Clear My Android" width="34" height="34"> | **Clear My Android** | Android | Zero-network residual cache cleanup, orphaned APKs &amp; duplicate media finder | **Open Call** · [Roadmap](https://clearmycraft.com/roadmap#android) |
+| <img src="docs/brand/icon-iphone.svg" alt="Clear My iPhone" width="34" height="34"> | **Clear My iPhone** | iOS | 100% on-device duplicate bursts, oversized video/screenshot clutter &amp; storage lens | **Open Call** · [Roadmap](https://clearmycraft.com/roadmap#iphone) |
+| <img src="docs/brand/icon-android-tv.svg" alt="Clear My Android TV" width="34" height="34"> | **Clear My Android TV** | Android TV / Google TV | D-pad remote UI to reclaim tight 8–32 GB TV storage from runaway streaming caches | **Open Call** · [Roadmap](https://clearmycraft.com/roadmap#android-tv) |
 
 <br>
 
