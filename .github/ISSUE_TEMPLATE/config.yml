@@ -1,8 +1,11 @@
 blank_issues_enabled: false
 contact_links:
+  - name: 🌐 Official Website & Guides (clearmycraft.com)
+    url: https://clearmycraft.com/clearmymac
+    about: Install guides, interactive feature tour, architecture overview, and the 6-platform Clear My Craft roadmap.
+  - name: 💬 Community Discussions & New Platform Ideas
+    url: https://github.com/ClearMyCraft/ClearMyMac/discussions
+    about: Ask questions, share ideas, or join contributors building Windows, Linux, Android, iPhone, and Android TV editions.
   - name: 🔒 Report a security vulnerability
-    url: https://github.com/ClearMyCraft/clearmymac/security/advisories/new
+    url: https://github.com/ClearMyCraft/ClearMyMac/security/advisories/new
     about: Please report security issues privately, not as public issues.
-  - name: 💬 Questions & ideas
-    url: https://github.com/ClearMyCraft/clearmymac/discussions
-    about: Ask questions and share ideas in Discussions.

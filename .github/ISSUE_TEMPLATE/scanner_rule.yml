@@ -1,0 +1,48 @@
+name: 🧹 Cleanup / uninstaller rule
+description: Propose a safe cache path or app leftover rule for JunkScanning or UninstallerScanning.
+labels: [enhancement, scanner-rule]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Help expand ClearMyMac's open knowledge base! Please double-check that every path you suggest is **safe to remove** (rebuilt automatically by the app/tool, or leftover after uninstall) and **never destroys user documents, credentials, or licenses**.
+  - type: dropdown
+    id: rule_kind
+    attributes:
+      label: Rule category
+      options:
+        - App Uninstaller Leftover (UninstallerScanning)
+        - Developer / Toolchain Cache (JunkScanning)
+        - Application Cache or Logs (JunkScanning)
+        - Cloud Storage Local Cache (ToolkitScanning)
+    validations:
+      required: true
+  - type: input
+    id: target_app
+    attributes:
+      label: Application or tool name (and bundle ID if known)
+      placeholder: "e.g. Xcode (com.apple.dt.Xcode) or Docker Desktop (com.docker.docker)"
+    validations:
+      required: true
+  - type: textarea
+    id: safe_paths
+    attributes:
+      label: Safe paths to detect
+      description: Exact paths (using ~/Library/... placeholders — please redact your personal macOS username).
+      placeholder: |
+        ~/Library/Caches/com.example.app
+        ~/Library/Logs/ExampleApp
+    validations:
+      required: true
+  - type: textarea
+    id: excluded_paths
+    attributes:
+      label: Paths that MUST NOT be touched (if any)
+      description: Note any adjacent directories holding user projects, databases, SSH keys, or licenses that must stay excluded.
+  - type: textarea
+    id: verification
+    attributes:
+      label: How did you verify it is safe?
+      placeholder: "Tested moving the folder to Trash on macOS 15/26; app recreated a clean cache on next launch without losing settings."
+    validations:
+      required: true
