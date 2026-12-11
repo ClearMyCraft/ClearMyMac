@@ -202,31 +202,16 @@ private struct SidebarRow: View {
 
 struct PulsingDot: View {
     let color: Color
-    @Environment(\.motionActive) private var motionActive
 
     var body: some View {
-        Isolated { PulsingDotBody(color: color).environment(\.motionActive, motionActive) }
-            .frame(width: 22, height: 22)
-    }
-}
-
-private struct PulsingDotBody: View {
-    let color: Color
-
-    var body: some View {
-        Clock(fps: 15) { t in
-            let x = (t / 1.6).truncatingRemainder(dividingBy: 1)
-            ZStack {
-                Circle()
-                    .fill(color.opacity(0.4))
-                    .frame(width: 10, height: 10)
-                    .scaleEffect(1 + 1.2 * x)
-                    .opacity(1 - x)
-                Circle()
-                    .fill(color)
-                    .frame(width: 8, height: 8)
-                    .shadow(color: color, radius: 4)
-            }
+        ZStack {
+            Circle()
+                .fill(color.opacity(0.24))
+                .frame(width: 14, height: 14)
+            Circle()
+                .fill(color)
+                .frame(width: 8, height: 8)
+                .shadow(color: color.opacity(0.85), radius: 4)
         }
         .frame(width: 22, height: 22)
     }
@@ -234,19 +219,9 @@ private struct PulsingDotBody: View {
 
 struct BusyDots: View {
     let color: Color
-    @Environment(\.motionActive) private var motionActive
 
     var body: some View {
-        Isolated { BusyDotsBody(color: color).environment(\.motionActive, motionActive) }
-            .frame(width: 22, height: 8)
-    }
-}
-
-private struct BusyDotsBody: View {
-    let color: Color
-
-    var body: some View {
-        Clock(fps: 15) { t in
+        Clock(fps: 12) { t in
             HStack(spacing: 3) {
                 ForEach(0..<3, id: \.self) { i in
                     let v = 0.5 + 0.5 * sin(t * 6 - Double(i) * 0.9)
