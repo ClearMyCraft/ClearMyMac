@@ -91,6 +91,7 @@ struct RingView: View {
         case .protection: return "Looking for traces…"
         case .myClutter: return "Digging through your files…"
         case .cloudCleanup: return "Checking cloud storage…"
+        case .aiTools: return "Scanning AI tools & worktrees…"
         case .assistant: return "Working…"
         }
     }

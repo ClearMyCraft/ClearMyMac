@@ -74,11 +74,12 @@
 | **App Uninstaller** | **Groups `.app` + 13 `~/Library` locations** | Closed proprietary database | Leaves orphan caches &amp; containers |
 | **Auditability** | **Every predicate &amp; CI build open on GitHub** | Closed-source binary | Manual inspection |
 
-## Nine Native Tools in One App
+## Ten Native Tools in One App
 
 | Tool | What it does |
 | :--- | :--- |
 | ✨ **Smart Care** | Unified scan across system junk, app caches, logs, development build artifacts (`DerivedData`, simulators), and Trash bins with per-category selection cards. |
+| 🧠 **AI Tools** | Reclaim gigabytes from **Claude &amp; Claude Code**, **ChatGPT &amp; Codex**, **Gemini &amp; Antigravity**, **xAI Grok**, **Cursor/Windsurf/Copilot**, local LLM caches (**Ollama, LM Studio, HuggingFace**), and parallel agent git worktrees — while protecting logins, API keys, and `CLAUDE.md`/`AGENTS.md` rules. |
 | 📦 **Applications** | Complete app uninstaller that locates the `.app` bundle alongside scattered preferences, caches, containers, and `Application Support` leftovers across 13 `~/Library` directories. |
 | 🔭 **Space Lens** | Interactive multi-level visual map of folders and files filling your drive so multi-gigabyte directories stand out immediately. |
 | ⚡ **Performance** | Review login items and background launch agents, inspect heavy CPU/memory processes, and free up purgeable memory. |
@@ -87,6 +88,26 @@
 | ☁️ **Cloud Cleanup** | Spot local copies of synced cloud-storage files occupying physical SSD space. |
 | 💬 **Assistant** | At-a-glance digest of findings across every scanner with one-click shortcuts to review or clean. |
 | 📊 **Menu Bar Panel** | Live CPU, memory, battery, disk capacity, Wi-Fi throughput, and uptime gauges always one click away in the macOS menu bar. |
+
+## Built for the AI Coding Era
+
+Modern AI desktop apps and terminal coding agents quietly leave tens of gigabytes of VM bundles, Chromium/Electron caches, orphan git worktrees, JSONL transcripts, generated images, and model weights across `~/Library` and hidden dotfiles. **AI Tools** organizes them into four strict safety tiers:
+
+<p align="center">
+  <img src="docs/screenshots/ai-tools.png" width="940" alt="ClearMyMac AI Tools screen showing 26.76 GB across Claude Code, ChatGPT & Codex, Gemini, Grok, Cursor, agent git worktrees, memories and local LLM weights">
+  <br>
+  <sub><b>AI Tools</b> — Separates safe-by-default caches &amp; VM sandboxes from opt-in agent git worktrees, memories/transcripts, and local LLM weights.</sub>
+</p>
+
+| Tier | Default Policy | Covered Tools &amp; Artifacts |
+| :--- | :--- | :--- |
+| **Caches, Logs &amp; Sandboxes** | ✅ **Selected** (100% reconstructible) | Claude Cowork Linux VM (`vm_bundles`), simulator builds, Claude/Codex/Gemini/Grok/Cursor/Windsurf/Copilot caches, Crashpad dumps, shell snapshots &amp; diagnostic logs |
+| **Agent Git Worktrees** | 🔒 **Opt-in** (Dirty branches locked from bulk select) | Central pools (`~/.codex/worktrees`, `~/.cursor/worktrees`, `~/.claude/worktrees`), in-repo `.claude/worktrees`, external linked `.git/worktrees/*/gitdir` checkouts &amp; stale metadata |
+| **Memories, Sessions &amp; Media** | 🔒 **Opt-in** (Unchecked by default) | Claude project `.jsonl` transcripts &amp; `MEMORY.md` auto-memories (cleaned independently), Codex generated images &amp; thread history, Grok sessions, and inactive Antigravity browser evidence |
+| **Local Model Weights** | 🔒 **Opt-in** (Unchecked by default) | Multi-gigabyte downloaded weights in HuggingFace Hub (`~/.cache/huggingface`), Ollama (`~/.ollama/models`), and LM Studio (`~/.lmstudio/models`) |
+
+> [!NOTE]
+> **Logins &amp; Rules Stay Untouched:** `AIToolsScanner` hard-excludes `auth.json`, `.credentials.json`, `oauth_creds.json`, `settings.json`, `config.toml`, `mcp.json`, `Cookies`, and `CLAUDE.md` / `AGENTS.md` / `GEMINI.md` files.
 
 ## Visual Tour
 
@@ -201,7 +222,7 @@ Read the full deep dive in [**`docs/ARCHITECTURE.md`**](docs/ARCHITECTURE.md) an
 
 | &nbsp;Icon&nbsp; | Product | Platform | What it's for | Status &amp; Link |
 | :---: | :--- | :--- | :--- | :--- |
-| <img src="Resources/LogoMark.png" alt="ClearMyMac" width="34" height="34"> | **ClearMyMac** | macOS 14+ | System junk, app uninstaller, Space Lens, startup &amp; menu bar health | **Shipping Now** · [Website](https://clearmycraft.com/clearmymac) |
+| <img src="Resources/LogoMark.png" alt="ClearMyMac" width="34" height="34"> | **ClearMyMac** | macOS 14+ | System junk, AI tools &amp; agent worktrees, app uninstaller, Space Lens &amp; menu bar health | **Shipping Now** · [Website](https://clearmycraft.com/clearmymac) |
 | <img src="docs/brand/icon-windows.svg" alt="Clear My Windows / PC" width="34" height="34"> | **Clear My Windows / PC** | Windows 11 | Temp/installer caches, Win32/MSIX leftover cleanup, startup &amp; disk treemap | **Open Call** · [Roadmap](https://clearmycraft.com/roadmap#windows) |
 | <img src="docs/brand/icon-linux.svg" alt="Clear My Linux" width="34" height="34"> | **Clear My Linux** | Linux Desktop &amp; CLI | Systemd journals, orphaned package/Flatpak/Snap caches, containers &amp; `~/.cache` | **Open Call** · [Roadmap](https://clearmycraft.com/roadmap#linux) |
 | <img src="docs/brand/icon-android.svg" alt="Clear My Android" width="34" height="34"> | **Clear My Android** | Android | Zero-network residual cache cleanup, orphaned APKs &amp; duplicate media finder | **Open Call** · [Roadmap](https://clearmycraft.com/roadmap#android) |

@@ -49,5 +49,6 @@ capture performance  performance  main  1600
 capture protection   protection   main  1600
 capture my-clutter   myClutter    main  1600
 capture space-lens   spaceLens    main  1600
+capture ai-tools     aiTools      main  1600
 capture assistant    assistant    main  1600
 capture menu-bar     menuBar      panel 640

@@ -10,6 +10,7 @@ struct AssistantView: View {
     @EnvironmentObject private var protection: ProtectionEngine
     @EnvironmentObject private var clutter: ClutterEngine
     @EnvironmentObject private var cloud: CloudCleanupEngine
+    @EnvironmentObject private var aiTools: AIToolsEngine
 
     var body: some View {
         ScrollView {
@@ -119,6 +120,12 @@ struct AssistantView: View {
                 detail: cloudDetail,
                 symbol: "cloud"
             ),
+            AssistantCard(
+                section: .aiTools,
+                title: "AI Tools",
+                detail: aiToolsDetail,
+                symbol: "brain.head.profile"
+            ),
         ]
     }
 
@@ -191,6 +198,23 @@ struct AssistantView: View {
             return "\(cloud.cards.count) provider\(cloud.cards.count == 1 ? "" : "s") · \(Theme.byteString(cloud.cards.map { $0.summary.localBytes }.reduce(0, +))) local"
         case .done(_, let removed, _): return "Cleared \(removed) cache item\(removed == 1 ? "" : "s")"
         case .failed(let message): return "Failed: \(message)"
+        }
+    }
+
+    private var aiToolsDetail: String {
+        switch aiTools.phase {
+        case .idle:
+            return "Claude Code, ChatGPT/Codex, Gemini, Grok & agent git worktrees not scanned yet"
+        case .scanning, .removing:
+            return "Working… \(Int(aiTools.progress * 100))%"
+        case .browsing:
+            let count = aiTools.results?.artifacts.count ?? 0
+            let total = aiTools.results?.totalBytes ?? 0
+            return "Found \(Theme.byteString(total)) across \(count) AI artifact\(count == 1 ? "" : "s")"
+        case .done(let freed, let removed, _):
+            return "Cleaned \(removed) AI artifact\(removed == 1 ? "" : "s") · freed \(Theme.byteString(freed))"
+        case .failed(let message):
+            return "Failed: \(message)"
         }
     }
 }

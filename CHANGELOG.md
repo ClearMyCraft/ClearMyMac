@@ -6,6 +6,12 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+- **AI Tools**: Dedicated cleanup section for AI desktop apps & CLI coding agents (**Claude Desktop & Claude Code**, **OpenAI ChatGPT & Codex**, **Google Gemini & Antigravity**, **xAI Grok**, **Cursor, Windsurf & Copilot**, and **Ollama, LM Studio & HuggingFace**).
+  - Separates safe-by-default reconstructible caches, logs, and VM sandboxes from strictly opt-in agent git worktrees, local memories/session transcripts/generated media, and downloaded LLM weights.
+  - Discovers central agent worktree pools (`~/.codex/worktrees`, `~/.cursor/worktrees`, `~/.claude/worktrees`), in-repo `.claude/worktrees`, external linked `<repo>/.git/worktrees/*/gitdir` checkouts, and stale deleted worktree metadata, flagging branches with uncommitted local edits.
+  - Hard-excludes logins, API keys, MCP configs, and rule files (`auth.json`, `.credentials.json`, `settings.json`, `config.toml`, `mcp.json`, `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`).
+
 ## [0.1.0] - 2026-12-11
 
 ### Added

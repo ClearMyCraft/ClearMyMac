@@ -10,6 +10,7 @@ struct ClearMyMacApp: App {
     @StateObject private var protection = ProtectionEngine()
     @StateObject private var clutter = ClutterEngine()
     @StateObject private var cloud = CloudCleanupEngine()
+    @StateObject private var aiTools = AIToolsEngine()
     @StateObject private var statusMonitor = SystemStatusMonitor()
     @StateObject private var router = AppRouter()
     @StateObject private var network = NetworkInfo()
@@ -24,6 +25,7 @@ struct ClearMyMacApp: App {
                 .environmentObject(protection)
                 .environmentObject(clutter)
                 .environmentObject(cloud)
+                .environmentObject(aiTools)
                 .environmentObject(statusMonitor)
                 .buttonStyle(.glassPill)
                 .preferredColorScheme(.dark)
@@ -75,6 +77,7 @@ struct RootView: View {
     @EnvironmentObject private var protection: ProtectionEngine
     @EnvironmentObject private var clutter: ClutterEngine
     @EnvironmentObject private var cloud: CloudCleanupEngine
+    @EnvironmentObject private var aiTools: AIToolsEngine
 
     /// The section whose scan or cleanup is running, if any.
     private var busySection: Section? {
@@ -85,6 +88,7 @@ struct RootView: View {
         if clutter.isBusy { return .myClutter }
         if lens.isBusy { return .spaceLens }
         if cloud.isBusy { return .cloudCleanup }
+        if aiTools.isBusy { return .aiTools }
         return nil
     }
 
@@ -230,6 +234,7 @@ struct RootView: View {
         case .protection: ProtectionView()
         case .myClutter: MyClutterView()
         case .cloudCleanup: CloudCleanupView()
+        case .aiTools: AIToolsView()
         case .assistant: AssistantView(selection: $section)
         }
     }

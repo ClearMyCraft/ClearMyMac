@@ -37,6 +37,10 @@ let package = Package(
         .testTarget(
             name: "UninstallerScanningTests",
             dependencies: ["UninstallerScanning", "ScanningCore", "CleaningCore"]
+        ),
+        .testTarget(
+            name: "ToolkitScanningTests",
+            dependencies: ["ToolkitScanning", "ScanningCore", "CleaningCore"]
         )
     ]
 )

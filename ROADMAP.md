@@ -5,6 +5,8 @@ ClearMyMac is built in public under the [**Clear My Craft**](https://clearmycraf
 ## ClearMyMac (macOS)
 
 ### 1. Scanner & Uninstaller Knowledge Base (Continuous · Great for First PRs)
+- [x] **AI Tools & Coding Agent Cleanup (`AIToolsScanner`)**: Caches, VM sandboxes, opt-in memories/transcripts, local LLM weights, and linked git worktrees across Claude Code, ChatGPT/Codex, Gemini, Grok, Cursor/Windsurf/Copilot, and Ollama/LM Studio/HuggingFace
+- [ ] Expand `AIToolsScanner` predicates for additional CLI & IDE agents (`Aider`, `Cline`, `Roo Code`, `Zed AI`, `Continue`, `goose`, `OpenCode`)
 - [ ] Expand `JunkScanning` predicates for developer toolchains (`Xcode` simulators/device support, `Homebrew`, `Docker`/`OrbStack` build caches, `Rust`/`Cargo`, `Gradle`, `CocoaPods`, `pnpm`/`npm`/`bun`, Python `uv`/`pip` caches) with explicit safe-to-rebuild descriptions
 - [ ] Expand `UninstallerScanning` bundle-ID and `~/Library` path mappings for popular macOS creative, developer, and productivity apps — strictly separating safe caches/support leftovers from user project files or licenses
 - [ ] Dry-run CLI / JSON export mode for power users and automated auditing

@@ -26,7 +26,7 @@ body:
     id: section
     attributes:
       label: Section
-      options: [Smart Care, Applications, Performance, Protection, My Clutter, Space Lens, Cloud Cleanup, Assistant, Menu bar panel, Other]
+      options: [Smart Care, Applications, Performance, Protection, My Clutter, Space Lens, Cloud Cleanup, AI Tools, Assistant, Menu bar panel, Other]
     validations:
       required: true
   - type: input
