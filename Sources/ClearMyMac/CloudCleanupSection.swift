@@ -75,36 +75,37 @@ final class CloudCleanupEngine: ObservableObject {
         progress = 0
         progressText = "Preparing…"
         phase = .scanning
-        scanTask = Task {
+        scanTask = Task { [weak self] in
+            guard let self else { return }
             let sink = ProgressSink { [weak self] fraction, text in
                 await MainActor.run { self?.applyProgress(fraction, text) }
             }
             let mapper = CloudStorageMapper()
-            let summaries = await offMain {
-                await mapper.scan(sink: ProgressSink { fraction, text in
+            let cacheCandidates = Self.cacheCandidates
+            let built: [ProviderCard] = await offMain {
+                let summaries = await mapper.scan(sink: ProgressSink { fraction, text in
                     await sink.report(fraction * 0.8, text)
                 })
-            }
-            guard !Task.isCancelled else { return }
-
-            await sink.report(0.85, "Sizing provider caches…")
-            var built: [ProviderCard] = []
-            for summary in summaries.providers {
-                var caches: [CacheCache] = []
-                for rawPath in Self.cacheCandidates.first(where: { $0.0 == summary.name })?.1 ?? [] {
-                    let url = URL(fileURLWithPath: NSString(string: rawPath).expandingTildeInPath)
-                    guard let attributes = DirectoryWalker.attributes(of: url), attributes.size > 0 else { continue }
-                    caches.append(CacheCache(url: url, bytes: attributes.size))
+                guard !Task.isCancelled else { return [] }
+                await sink.report(0.85, "Sizing provider caches…")
+                var cards: [ProviderCard] = []
+                for summary in summaries.providers {
+                    var caches: [CacheCache] = []
+                    for rawPath in cacheCandidates.first(where: { $0.0 == summary.name })?.1 ?? [] {
+                        let url = URL(fileURLWithPath: NSString(string: rawPath).expandingTildeInPath)
+                        guard let attributes = DirectoryWalker.attributes(of: url), attributes.size > 0 else { continue }
+                        caches.append(CacheCache(url: url, bytes: attributes.size))
+                    }
+                    cards.append(ProviderCard(summary: summary, caches: caches))
                 }
-                built.append(ProviderCard(summary: summary, caches: caches))
+                return cards
             }
-
             guard !Task.isCancelled else { return }
-            cards = built
-            selectedCaches = Set(built.flatMap { $0.caches }.map(\.id))
-            progress = 1
-            showOverview = true
-            phase = .browsing
+            self.cards = built
+            self.selectedCaches = Set(built.flatMap { $0.caches }.map(\.id))
+            self.progress = 1
+            self.showOverview = true
+            self.phase = .browsing
         }
     }
 
@@ -199,7 +200,7 @@ final class CloudCleanupEngine: ObservableObject {
 
     func dismissSummary() {
         phase = cards.isEmpty ? .idle : .browsing
-        Task { await startScan() }
+        startScan()
     }
 }
 

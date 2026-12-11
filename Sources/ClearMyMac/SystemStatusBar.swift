@@ -43,8 +43,6 @@ struct SystemStatusBar: View {
             Text(String(format: "%.0f%%", value))
                 .font(.system(size: compact ? 13 : 11, weight: .semibold, design: .rounded))
                 .monospacedDigit()
-                .contentTransition(.numericText(value: value))
-                .animation(.snappy, value: value)
                 .frame(width: compact ? 40 : 34, alignment: .leading)
             if let detail, !compact {
                 Text(detail)
@@ -77,8 +75,7 @@ private struct ProgressBar: View {
                 Capsule()
                     .fill(LinearGradient(colors: [Theme.glowBlue, color], startPoint: .leading, endPoint: .trailing))
                     .frame(width: max(value * geometry.size.width, value > 0 ? 3 : 0))
-                    .shadow(color: color.opacity(0.8), radius: 4)
-                    .animation(.spring(response: 0.6, dampingFraction: 0.8), value: value)
+                    .shadow(color: color.opacity(0.6), radius: 3)
             }
         }
     }

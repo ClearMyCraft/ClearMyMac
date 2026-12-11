@@ -12,62 +12,89 @@ public struct ApplicationsMapper: Sendable {
     private let searchDirectories: [String]
     private let maxConcurrency: Int
 
-    public init(searchDirectories: [String] = ApplicationsMapper.defaultDirectories, maxConcurrency: Int = 6) {
+    public init(searchDirectories: [String] = ApplicationsMapper.defaultDirectories, maxConcurrency: Int = 10) {
         self.searchDirectories = searchDirectories
-        self.maxConcurrency = maxConcurrency
+        self.maxConcurrency = max(1, maxConcurrency)
+    }
+
+    public static func quickInstalledBundleIDs(searchDirectories: [String] = ApplicationsMapper.defaultDirectories) -> Set<String> {
+        var ids = Set<String>()
+        for directory in searchDirectories {
+            let expanded = NSString(string: directory).expandingTildeInPath
+            guard let entries = DirectoryWalker.readDirectory(atPath: expanded) else { continue }
+            let base = URL(fileURLWithPath: expanded, isDirectory: true)
+            for entry in entries where entry.kind == .directory && entry.name.hasSuffix(".app") && !entry.name.hasPrefix(".") {
+                let appURL = base.appendingPathComponent(entry.name, isDirectory: true)
+                if let bid = Bundle(url: appURL)?.bundleIdentifier {
+                    ids.insert(bid)
+                }
+            }
+        }
+        return ids
     }
 
     public func locateApplications(sink: ProgressSink) async -> [InstalledApplication] {
-        let fm = FileManager.default
-        let keys: Set<URLResourceKey> = [.isDirectoryKey, .isSymbolicLinkKey]
         var candidates: [URL] = []
         var seen = Set<String>()
 
         for directory in searchDirectories {
             let expanded = NSString(string: directory).expandingTildeInPath
-            let entries = (try? fm.contentsOfDirectory(
-                at: URL(fileURLWithPath: expanded),
-                includingPropertiesForKeys: [URLResourceKey](keys),
-                options: []
-            )) ?? []
+            guard let entries = DirectoryWalker.readDirectory(atPath: expanded) else { continue }
+            let base = URL(fileURLWithPath: expanded, isDirectory: true)
             for entry in entries {
-                let name = entry.lastPathComponent
-                guard name.hasSuffix(".app"), !name.hasPrefix(".") else { continue }
-                guard let values = try? entry.resourceValues(forKeys: keys),
-                      values.isSymbolicLink != true else { continue }
-                guard !seen.contains(entry.path) else { continue }
-                seen.insert(entry.path)
-                candidates.append(entry)
+                guard entry.kind == .directory,
+                      entry.name.hasSuffix(".app"),
+                      !entry.name.hasPrefix(".") else { continue }
+                let fullURL = base.appendingPathComponent(entry.name, isDirectory: true)
+                guard seen.insert(fullURL.path).inserted else { continue }
+                candidates.append(fullURL)
             }
         }
 
-        var apps: [InstalledApplication] = []
-        let chunks = Self.chunk(candidates, maxConcurrency)
-        for (index, chunk) in chunks.enumerated() {
-            let described = await withTaskGroup(of: InstalledApplication?.self) { group in
-                for url in chunk {
-                    group.addTask { Self.describe(url) }
+        guard !candidates.isEmpty else { return [] }
+        let total = candidates.count
+        let links = HardLinkRegistry()
+
+        // Rolling worker pool: large bundles (e.g. Xcode.app) never stall idle cores.
+        let apps = await withTaskGroup(of: (String, InstalledApplication?).self) { group in
+            var cursor = 0
+            func enqueueNext() {
+                guard cursor < total else { return }
+                let url = candidates[cursor]
+                cursor += 1
+                group.addTask {
+                    if Task.isCancelled { return (url.lastPathComponent, nil) }
+                    return (url.lastPathComponent, Self.describe(url, links: links))
                 }
-                var out: [InstalledApplication] = []
-                for await part in group {
-                    if let part { out.append(part) }
-                }
-                return out
             }
-            apps.append(contentsOf: described)
-            await sink.report(
-                Double(index + 1) / Double(max(chunks.count, 1)),
-                "Reading \(chunk.first?.lastPathComponent ?? "applications")…"
-            )
+
+            for _ in 0..<min(maxConcurrency, total) { enqueueNext() }
+
+            var collected: [InstalledApplication] = []
+            collected.reserveCapacity(total)
+            var finished = 0
+            for await (appName, maybeApp) in group {
+                finished += 1
+                if let app = maybeApp { collected.append(app) }
+                await sink.report(Double(finished) / Double(total), "Reading \(appName)…")
+                if !Task.isCancelled { enqueueNext() }
+            }
+            return collected
         }
 
         return apps.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
     }
 
-    public static func describe(_ url: URL) -> InstalledApplication? {
-        let fm = FileManager.default
-        var isDir: ObjCBool = false
-        guard fm.fileExists(atPath: url.path, isDirectory: &isDir), isDir.boolValue else { return nil }
+    public static func describe(_ url: URL, links: HardLinkRegistry? = nil) -> InstalledApplication? {
+        let isSystem = url.path.hasPrefix("/System/")
+        var bytes: Int64 = 0
+        if !isSystem {
+            guard let attrs = DirectoryWalker.attributes(of: url, links: links) else { return nil }
+            bytes = attrs.size
+        } else {
+            var isDir: ObjCBool = false
+            guard FileManager.default.fileExists(atPath: url.path, isDirectory: &isDir), isDir.boolValue else { return nil }
+        }
 
         let bundle = Bundle(url: url)
         let bundleID = bundle?.bundleIdentifier
@@ -75,14 +102,6 @@ public struct ApplicationsMapper: Sendable {
             ?? (bundle?.object(forInfoDictionaryKey: "CFBundleName") as? String)
             ?? url.deletingPathExtension().lastPathComponent
         let version = bundle?.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
-        let isSystem = url.path.hasPrefix("/System/")
-
-        var bytes: Int64 = 0
-        if !isSystem {
-            DirectoryWalker.walk(url) { attributes in
-                bytes += attributes.size
-            }
-        }
 
         let values = try? url.resourceValues(forKeys: [.contentAccessDateKey, .contentModificationDateKey])
         let lastOpened = values?.contentAccessDate ?? values?.contentModificationDate
@@ -96,12 +115,5 @@ public struct ApplicationsMapper: Sendable {
             isSystem: isSystem,
             lastOpened: lastOpened
         )
-    }
-
-    private static func chunk<T>(_ items: [T], _ size: Int) -> [[T]] {
-        guard size > 0 else { return [items] }
-        return stride(from: 0, to: items.count, by: size).map {
-            Array(items[$0..<Swift.min($0 + size, items.count)])
-        }
     }
 }

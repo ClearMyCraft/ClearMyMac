@@ -1,5 +1,62 @@
 import AppKit
+import Combine
 import SwiftUI
+
+/// Tracks ONLY which section (if any) is actively scanning or cleaning, deduplicating
+/// phase updates so high-frequency progress/selection mutations inside individual engines
+/// never force `RootView`, `SidebarView`, or `AuroraBackground` to re-evaluate.
+@MainActor
+final class BusyStateObserver: ObservableObject {
+    @Published private(set) var busySection: Section? = nil
+    private var cancellables = Set<AnyCancellable>()
+    private var bound = false
+
+    func bind(
+        scan: ScanEngine,
+        uninstaller: UninstallerEngine,
+        performance: PerformanceEngine,
+        protection: ProtectionEngine,
+        clutter: ClutterEngine,
+        lens: SpaceLensEngine,
+        cloud: CloudCleanupEngine,
+        aiTools: AIToolsEngine
+    ) {
+        guard !bound else { return }
+        bound = true
+
+        let compute: () -> Section? = { [weak scan, weak uninstaller, weak performance, weak protection, weak clutter, weak lens, weak cloud, weak aiTools] in
+            if scan?.isBusy == true { return .smartCare }
+            if uninstaller?.isBusy == true { return .applications }
+            if performance?.isBusy == true { return .performance }
+            if protection?.isBusy == true { return .protection }
+            if clutter?.isBusy == true { return .myClutter }
+            if lens?.isBusy == true { return .spaceLens }
+            if cloud?.isBusy == true { return .cloudCleanup }
+            if aiTools?.isBusy == true { return .aiTools }
+            return nil
+        }
+
+        Publishers.Merge8(
+            scan.$phase.map { _ in () },
+            uninstaller.$phase.map { _ in () },
+            performance.$phase.map { _ in () },
+            protection.$phase.map { _ in () },
+            clutter.$phase.map { _ in () },
+            lens.$phase.map { _ in () },
+            cloud.$phase.map { _ in () },
+            aiTools.$phase.map { _ in () }
+        )
+        .receive(on: RunLoop.main)
+        .sink { [weak self] _ in
+            guard let self else { return }
+            let next = compute()
+            if self.busySection != next {
+                self.busySection = next
+            }
+        }
+        .store(in: &cancellables)
+    }
+}
 
 @main
 struct ClearMyMacApp: App {
@@ -11,6 +68,7 @@ struct ClearMyMacApp: App {
     @StateObject private var clutter = ClutterEngine()
     @StateObject private var cloud = CloudCleanupEngine()
     @StateObject private var aiTools = AIToolsEngine()
+    @StateObject private var busyObserver = BusyStateObserver()
     @StateObject private var statusMonitor = SystemStatusMonitor()
     @StateObject private var router = AppRouter()
     @StateObject private var network = NetworkInfo()
@@ -26,12 +84,23 @@ struct ClearMyMacApp: App {
                 .environmentObject(clutter)
                 .environmentObject(cloud)
                 .environmentObject(aiTools)
+                .environmentObject(busyObserver)
                 .environmentObject(statusMonitor)
                 .buttonStyle(.glassPill)
                 .preferredColorScheme(.dark)
                 .tint(Theme.glowPurple)
                 .frame(minWidth: 1020, minHeight: 660)
                 .onAppear {
+                    busyObserver.bind(
+                        scan: engine,
+                        uninstaller: uninstaller,
+                        performance: performance,
+                        protection: protection,
+                        clutter: clutter,
+                        lens: lens,
+                        cloud: cloud,
+                        aiTools: aiTools
+                    )
                     statusMonitor.start()
                     if DemoMode.isEnabled {
                         Task { @MainActor in
@@ -68,32 +137,10 @@ struct RootView: View {
     @Binding var section: Section
     @State private var motionActive = true
     @AppStorage("sidebarCollapsed") private var sidebarCollapsed = false
-    /// Row under the pointer while the sidebar shows icons only, for the floating hint.
     @State private var sidebarHint: SidebarHint?
-    @EnvironmentObject private var scan: ScanEngine
-    @EnvironmentObject private var lens: SpaceLensEngine
-    @EnvironmentObject private var uninstaller: UninstallerEngine
-    @EnvironmentObject private var performance: PerformanceEngine
-    @EnvironmentObject private var protection: ProtectionEngine
-    @EnvironmentObject private var clutter: ClutterEngine
-    @EnvironmentObject private var cloud: CloudCleanupEngine
-    @EnvironmentObject private var aiTools: AIToolsEngine
+    @EnvironmentObject private var busyObserver: BusyStateObserver
 
-    /// The section whose scan or cleanup is running, if any.
-    private var busySection: Section? {
-        if scan.isBusy { return .smartCare }
-        if uninstaller.isBusy { return .applications }
-        if performance.isBusy { return .performance }
-        if protection.isBusy { return .protection }
-        if clutter.isBusy { return .myClutter }
-        if lens.isBusy { return .spaceLens }
-        if cloud.isBusy { return .cloudCleanup }
-        if aiTools.isBusy { return .aiTools }
-        return nil
-    }
-
-    /// While the open section works, the sidebar steps back to icons so the
-    /// task has the stage; it comes back as soon as the work ends.
+    private var busySection: Section? { busyObserver.busySection }
     private var collapsed: Bool { sidebarCollapsed || busySection == section }
 
     var body: some View {
@@ -106,8 +153,6 @@ struct RootView: View {
                 .allowsHitTesting(false)
 
             HStack(spacing: 0) {
-                // Part of the same scene: the items sit straight on the aurora, with
-                // only a soft shade (no edge) so the text stays easy to read.
                 SidebarView(selection: $section, collapsed: collapsed, hint: $sidebarHint, busySection: busySection)
                     .frame(width: collapsed ? 84 : 264)
                     .frame(maxHeight: .infinity)
@@ -117,17 +162,11 @@ struct RootView: View {
                     ZStack {
                         content
                             .id(section)
-                            .transition(.asymmetric(
-                                // Fade only: a zoom here read as the page changing size.
-                                insertion: .opacity,
-                                removal: .opacity
-                            ))
+                            .transition(.opacity)
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .animation(.spring(response: 0.5, dampingFraction: 0.86), value: section)
+                    .animation(.easeOut(duration: 0.16), value: section)
                 }
-                // Never let a page ask for more width than the window has: an
-                // oversized page used to push the sidebar off the left edge.
                 .frame(minWidth: 0, maxWidth: .infinity)
                 .clipped()
             }
@@ -135,7 +174,7 @@ struct RootView: View {
         .coordinateSpace(.named(SidebarHint.space))
         .overlay(alignment: .topLeading) { hintBubble }
         .ignoresSafeArea()
-        .animation(.spring(response: 0.42, dampingFraction: 0.85), value: collapsed)
+        .animation(.spring(response: 0.3, dampingFraction: 0.88), value: collapsed)
         .environment(\.activeSection, section)
         .environment(\.motionActive, motionActive)
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in updateMotion() }
@@ -144,10 +183,8 @@ struct RootView: View {
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didMiniaturizeNotification)) { _ in updateMotion() }
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didDeminiaturizeNotification)) { _ in updateMotion() }
         .draggableWindowBackground()
-        .animation(.easeInOut(duration: 0.4), value: section)
     }
 
-    /// Animate only while someone can see it: app in front and window on screen.
     private func updateMotion() {
         let window = NSApp.windows.first { $0.identifier?.rawValue.hasPrefix("main") == true } ?? NSApp.mainWindow
         let visible = window.map { $0.occlusionState.contains(.visible) && !$0.isMiniaturized } ?? true
@@ -166,13 +203,12 @@ struct RootView: View {
             }
             .buttonStyle(.glassPill)
             .keyboardShortcut("s", modifiers: [.command, .control])
-            // Fixed text on purpose: a tooltip that changes on click swallows the next click.
             .help("Show or hide the sidebar (⌃⌘S)")
             HStack(spacing: 12) {
                 Image(systemName: section.icon)
                     .font(.system(size: 22, weight: .semibold))
                     .foregroundStyle(section.gradient)
-                    .shadow(color: section.glow.opacity(0.7), radius: 6)
+                    .shadow(color: section.glow.opacity(0.65), radius: 5)
                 Text(section.rawValue)
                     .font(.system(size: 28, weight: .heavy, design: .rounded))
                     .foregroundStyle(Theme.textGradient)
@@ -182,17 +218,13 @@ struct RootView: View {
             .layoutPriority(1)
             Spacer(minLength: 16)
             SoundToggle()
-            // Full gauges when there's room; just icons and percentages when tight.
-            ViewThatFits(in: .horizontal) {
-                SystemStatusBar(compact: true)
-                SystemStatusBar(compact: true, minimal: true)
-            }
+            SystemStatusBar(compact: true)
                 .foregroundStyle(.white)
                 .padding(.vertical, 11)
                 .padding(.horizontal, 8)
                 .liquidGlass(Capsule())
                 .overlay(Capsule().strokeBorder(Theme.glassStroke, lineWidth: 0.8).allowsHitTesting(false))
-                .shadow(color: .black.opacity(0.25), radius: 10, y: 4)
+                .shadow(color: .black.opacity(0.22), radius: 8, y: 3)
         }
         .padding(.leading, 18)
         .padding(.trailing, 16)
@@ -200,8 +232,6 @@ struct RootView: View {
         .padding(.bottom, 8)
     }
 
-    /// Name of the hovered icon, floating just right of the collapsed sidebar
-    /// (drawn here so the sidebar's rounded clip doesn't cut it off).
     @ViewBuilder
     private var hintBubble: some View {
         if collapsed, let hint = sidebarHint {
@@ -219,7 +249,7 @@ struct RootView: View {
                 .fixedSize()
                 .offset(x: hint.frame.maxX + 22, y: hint.frame.midY - 15)
                 .allowsHitTesting(false)
-                .transition(.opacity.combined(with: .scale(scale: 0.9, anchor: .leading)))
+                .transition(.opacity)
                 .id(hint.section)
         }
     }

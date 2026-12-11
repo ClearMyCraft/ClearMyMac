@@ -489,7 +489,7 @@ final class UninstallerEngine: ObservableObject {
         progressText = "Terminating \(appName)…"
 
         if let bundleID = app.bundleID {
-            let processes = await ApplicationsTerminator.runningProcesses(bundleID: bundleID, bundleURL: app.url)
+            let processes = ApplicationsTerminator.runningProcesses(bundleID: bundleID, bundleURL: app.url)
             if !processes.isEmpty {
                 _ = await ApplicationsTerminator.terminate(processes)
             }
@@ -540,7 +540,7 @@ final class UninstallerEngine: ObservableObject {
         progressText = "Quitting running apps…"
         for app in apps {
             guard let bundleID = app.bundleID else { continue }
-            let processes = await ApplicationsTerminator.runningProcesses(bundleID: bundleID, bundleURL: app.url)
+            let processes = ApplicationsTerminator.runningProcesses(bundleID: bundleID, bundleURL: app.url)
             if !processes.isEmpty {
                 _ = await ApplicationsTerminator.terminate(processes)
             }

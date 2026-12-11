@@ -31,10 +31,10 @@ ClearMyMac is a native **Swift 6** package (`Package.swift`) compiled as a singl
 
 ### Layer 3 — Composable Foundation & Safe Removal
 
-- **`ScanningCore`:**
-  - `ScanTask` & `CompoundScanTask` — cancellable `async throws` tasks reporting weighted progress through `ProgressSink`.
+- **`ScanningCore` (+ `ScanningShims` C target):**
+  - `ScanTask` & `CompoundScanTask` — concurrent, cancellable `async throws` tasks reporting weighted, lock-throttled (60 ms) progress through `ProgressSink`.
   - `ScanPredicate` — composable `Sendable` value filters (`FileSizePredicate`, `FileAgePredicate`, `FileNamePredicate`, `CompoundPredicate`).
-  - `DirectoryWalker` — fast `URLResourceKey`-preloaded filesystem traversal that skips symbolic links.
+  - `DirectoryWalker` & `ScanningShims` — kernel-batched 64 KB `getattrlistbulk` directory enumeration (`CMMReadDirBulk`) and 8-worker `dispatch_apply` work-stealing subtree sizing (`CMMSumTree`) with `O_NOFOLLOW` symlink isolation and `(dev, ino)` hard-link deduplication.
 - **`CleaningCore`:**
   - `FileRemover` protocol with `MoveToTrashFileRemover` (`FileManager.default.trashItem`) as the primary removal strategy so users can restore accidentally cleaned items from the macOS Trash.
   - `CleaningProcessor` — cooperatively checks `Task.isCancelled` between items and returns a structured `CleanOutcome` (`freed`, `failed`, `strategy`).

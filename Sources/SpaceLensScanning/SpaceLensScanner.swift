@@ -1,3 +1,4 @@
+import Darwin
 import Foundation
 import ScanningCore
 
@@ -23,7 +24,8 @@ extension SpaceLensRootKind: Hashable {
         switch self {
         case .home: hasher.combine(0)
         case .volume: hasher.combine(1)
-        case .custom(let url): hasher.combine(2)
+        case .custom(let url):
+            hasher.combine(2)
             hasher.combine(url.standardizedFileURL)
         }
     }
@@ -39,12 +41,12 @@ public struct SpaceLensScanner: Sendable {
         largeFileBytes: Int64 = 100_000_000,
         largeFolderBytes: Int64 = 500_000_000,
         maxDepth: Int = 12,
-        maxConcurrency: Int = 8
+        maxConcurrency: Int = 10
     ) {
         self.largeFileBytes = largeFileBytes
         self.largeFolderBytes = largeFolderBytes
         self.maxDepth = maxDepth
-        self.maxConcurrency = maxConcurrency
+        self.maxConcurrency = max(1, maxConcurrency)
     }
 
     private static let volumeRootSkips: Set<String> = [
@@ -52,7 +54,6 @@ public struct SpaceLensScanner: Sendable {
         ".Spotlight-V100", ".fseventsd", ".Trashes",
         ".DocumentRevisions-V100", ".PKInstallSandboxManager",
         ".PKInstallSandboxManagerSystemSoftware",
-        // Special paths that resolve back to "/" — following them maps the disk twice.
         ".nofollow", ".resolve", ".vol",
     ]
 
@@ -68,14 +69,16 @@ public struct SpaceLensScanner: Sendable {
         let rootURL = url(for: kind)
         let links = HardLinkRegistry()
         let expectedBytes: Int64? = kind == .volume ? Self.volumeUsedBytes() : nil
-        let progress = ScanProgress(expectedBytes: expectedBytes)
-        // At "/" each top-level folder sets its own disk (the system volume and
-        // the firmlinked Data volume differ); elsewhere the root's disk is the limit.
-        let rootDevice = rootURL.path == "/" ? nil : deviceID(rootURL)
-        let node = try await build(
-            rootURL, depth: 0,
+        let progress = FastScanProgress(expectedBytes: expectedBytes)
+        let rootDev: Int32? = rootURL.path == "/" ? nil : deviceID(rootURL).map { Int32($0) }
+        let node = try await buildAsync(
+            rootURL,
+            depth: 0,
             isVolumeRoot: rootURL.path == "/",
-            progress: progress, links: links, device: rootDevice, sink: sink
+            progress: progress,
+            links: links,
+            device: rootDev,
+            sink: sink
         )
         await sink.report(1, "Mapping complete")
         return node
@@ -91,135 +94,204 @@ public struct SpaceLensScanner: Sendable {
         return max(Int64(total) - Int64(available), 1_000_000_000)
     }
 
-    private func build(
+    /// Parallelized across top-level folders (depth < 2), switching to zero-overhead
+    /// synchronous kernel-batch traversal at depth >= 2 so millions of files never spawn nested Tasks.
+    private func buildAsync(
         _ dir: URL,
         depth: Int,
         isVolumeRoot: Bool,
-        progress: ScanProgress,
+        progress: FastScanProgress,
         links: HardLinkRegistry,
-        device: dev_t?,
+        device: Int32?,
         sink: ProgressSink
     ) async throws -> SpaceLensNode {
         try Task.checkCancellation()
+        let dirPath = dir.path
         let displayName = dir.lastPathComponent.isEmpty ? "/" : dir.lastPathComponent
-        if let snap = await progress.record(dirs: 1) {
-            await sink.report(snap.fraction, "Mapping \(displayName)… · \(snap.stats)")
-        }
-
-        let fm = FileManager.default
-        let keys: Set<URLResourceKey> = [
-            .isDirectoryKey, .isSymbolicLinkKey, .isRegularFileKey,
-            .totalFileAllocatedSizeKey, .fileAllocatedSizeKey, .fileSizeKey, .contentModificationDateKey, .linkCountKey,
-        ]
-        let entries = (try? fm.contentsOfDirectory(
-            at: dir, includingPropertiesForKeys: [URLResourceKey](keys), options: []
-        )) ?? []
+        let entries = DirectoryWalker.readDirectory(atPath: dirPath) ?? []
 
         let node = SpaceLensNode(url: dir, name: displayName, isFolder: true)
-        var ownModified = (try? dir.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
+        var st = stat()
+        var ownModified: Date? = lstat(dirPath, &st) == 0 ? Date(timeIntervalSince1970: TimeInterval(st.st_mtimespec.tv_sec)) : nil
 
-        var folderEntries: [(url: URL, name: String)] = []
+        var folderEntries: [(url: URL, dev: Int32)] = []
         var files: [(url: URL, name: String, bytes: Int64, modified: Date?)] = []
         var dirFileCount = 0
         var dirFileBytes: Int64 = 0
 
         for entry in entries {
-            let name = entry.lastPathComponent
-            if isVolumeRoot && Self.volumeRootSkips.contains(name) { continue }
-            guard let values = try? entry.resourceValues(forKeys: keys) else { continue }
-            if values.isSymbolicLink == true { continue }
-
-            if values.isDirectory == true {
-                // Stay on this disk: mounted simulators, disk images and network
-                // shares inside the folder are other volumes.
-                if let device, let other = deviceID(entry), other != device { continue }
-                folderEntries.append((entry, name))
-            } else if values.isRegularFile == true {
-                // On-disk size, and each hard-linked file only once — so the map
-                // can never add up to more than the disk actually holds.
-                let bytes = links.isFirstSighting(entry, values) ? onDiskBytes(values) : 0
+            if isVolumeRoot && Self.volumeRootSkips.contains(entry.name) { continue }
+            switch entry.kind {
+            case .symlink, .other:
+                continue
+            case .directory:
+                if let device, entry.dev != device { continue }
+                folderEntries.append((dir.appendingPathComponent(entry.name, isDirectory: true), entry.dev))
+            case .regularFile:
+                let first = entry.linkCount > 1 ? links.isFirstSighting(dev: entry.dev, ino: entry.ino) : true
+                let bytes = first ? entry.onDiskBytes : 0
+                let mod = entry.modified
                 dirFileCount += 1
                 dirFileBytes += bytes
                 node.addSize(bytes)
-                ownModified = laterDate(ownModified, values.contentModificationDate)
-                files.append((entry, name, bytes, values.contentModificationDate))
+                ownModified = laterDate(ownModified, mod)
+                files.append((dir.appendingPathComponent(entry.name, isDirectory: false), entry.name, bytes, mod))
             }
         }
 
-        if let snap = await progress.record(files: dirFileCount, bytes: dirFileBytes) {
+        if let snap = progress.record(dirs: 1, files: dirFileCount, bytes: dirFileBytes) {
             await sink.report(snap.fraction, "Mapping \(displayName)… · \(snap.stats)")
         }
 
         var folderChildren: [SpaceLensNode] = []
-        if depth < maxDepth {
-            // Rolling window: start the next folder as soon as any one finishes,
-            // so a single huge folder doesn't hold up the rest.
+        if !folderEntries.isEmpty {
             try Task.checkCancellation()
-            let built = await withTaskGroup(of: SpaceLensNode?.self) { group in
-                var pending = folderEntries[...]
-                var out: [SpaceLensNode] = []
-                func launch() {
-                    guard let entry = pending.popFirst() else { return }
-                    let childURL = entry.url
-                    let childDevice = device ?? deviceID(childURL)
+            let totalFolders = folderEntries.count
+            let built = try await withThrowingTaskGroup(of: SpaceLensNode?.self) { group in
+                var cursor = 0
+                func enqueueNext() {
+                    guard cursor < totalFolders else { return }
+                    let item = folderEntries[cursor]
+                    cursor += 1
+                    let childDevice = device ?? item.dev
                     group.addTask {
-                        try? await self.build(
-                            childURL, depth: depth + 1,
-                            isVolumeRoot: false,
-                            progress: progress, links: links, device: childDevice, sink: sink
-                        )
+                        try Task.checkCancellation()
+                        if depth + 1 < 2 {
+                            return try await self.buildAsync(
+                                item.url,
+                                depth: depth + 1,
+                                isVolumeRoot: false,
+                                progress: progress,
+                                links: links,
+                                device: childDevice,
+                                sink: sink
+                            )
+                        } else {
+                            return try await self.buildSubtreeSyncWithProgress(
+                                item.url,
+                                depth: depth + 1,
+                                progress: progress,
+                                links: links,
+                                device: childDevice,
+                                sink: sink
+                            )
+                        }
                     }
                 }
-                for _ in 0..<maxConcurrency { launch() }
-                for await part in group {
-                    if let part { out.append(part) }
-                    if !Task.isCancelled { launch() }
+
+                for _ in 0..<min(maxConcurrency, totalFolders) { enqueueNext() }
+
+                var out: [SpaceLensNode] = []
+                out.reserveCapacity(totalFolders)
+                while let maybeChild = try await group.next() {
+                    if let child = maybeChild { out.append(child) }
+                    if !Task.isCancelled { enqueueNext() }
                 }
                 return out
             }
-            folderChildren.append(contentsOf: built)
-        } else {
-            for chunk in Self.chunk(folderEntries, maxConcurrency) {
-                try Task.checkCancellation()
-                let sized = await withTaskGroup(of: SpaceLensNode?.self) { group in
-                    for entry in chunk {
-                        let childURL = entry.url
-                        group.addTask {
-                            guard let attributes = DirectoryWalker.attributes(of: childURL, links: links) else { return nil }
-                            let placeholder = SpaceLensNode(url: childURL, name: attributes.name, isFolder: true)
-                            placeholder.addSize(attributes.size)
-                            placeholder.setModified(attributes.modified)
-                            return placeholder
-                        }
-                    }
-                    var out: [SpaceLensNode] = []
-                    for await part in group {
-                        if let part { out.append(part) }
-                    }
-                    return out
-                }
-                // Size is added once, by `absorb` below (adding it here too
-                // used to count every deep folder twice).
-                for placeholder in sized {
-                    ownModified = laterDate(ownModified, placeholder.modified)
+            folderChildren = built
+        }
+
+        return finalize(node: node, ownModified: ownModified, folderChildren: folderChildren, files: &files)
+    }
+
+    private func buildSubtreeSyncWithProgress(
+        _ dir: URL,
+        depth: Int,
+        progress: FastScanProgress,
+        links: HardLinkRegistry,
+        device: Int32,
+        sink: ProgressSink
+    ) async throws -> SpaceLensNode {
+        let node = try buildSync(dir, depth: depth, progress: progress, links: links, device: device)
+        if let snap = progress.latestSnapshotIfDue() {
+            await sink.report(snap.fraction, "Mapping \(node.name)… · \(snap.stats)")
+        }
+        return node
+    }
+
+    private func buildSync(
+        _ dir: URL,
+        depth: Int,
+        progress: FastScanProgress,
+        links: HardLinkRegistry,
+        device: Int32
+    ) throws -> SpaceLensNode {
+        try Task.checkCancellation()
+        let dirPath = dir.path
+        let displayName = dir.lastPathComponent.isEmpty ? "/" : dir.lastPathComponent
+        let entries = DirectoryWalker.readDirectory(atPath: dirPath) ?? []
+
+        let node = SpaceLensNode(url: dir, name: displayName, isFolder: true)
+        var ownModified: Date? = nil
+        var folderChildren: [SpaceLensNode] = []
+        var files: [(url: URL, name: String, bytes: Int64, modified: Date?)] = []
+        var dirFileCount = 0
+        var dirFileBytes: Int64 = 0
+
+        let prefix = dirPath.hasSuffix("/") ? dirPath : dirPath + "/"
+
+        for entry in entries {
+            switch entry.kind {
+            case .symlink, .other:
+                continue
+            case .directory:
+                guard entry.dev == device else { continue }
+                let childURL = URL(fileURLWithPath: prefix + entry.name, isDirectory: true)
+                if depth < maxDepth {
+                    let childNode = try buildSync(childURL, depth: depth + 1, progress: progress, links: links, device: device)
+                    folderChildren.append(childNode)
+                } else if let attrs = DirectoryWalker.attributes(of: childURL, links: links) {
+                    let placeholder = SpaceLensNode(url: childURL, name: entry.name, isFolder: true)
+                    placeholder.addSize(attrs.size)
+                    placeholder.setModified(attrs.modified)
+                    placeholder.applyTags(largeFileBytes: largeFileBytes, largeFolderBytes: largeFolderBytes)
                     folderChildren.append(placeholder)
+                }
+            case .regularFile:
+                let first = entry.linkCount > 1 ? links.isFirstSighting(dev: entry.dev, ino: entry.ino) : true
+                let bytes = first ? entry.onDiskBytes : 0
+                let mod = entry.modified
+                dirFileCount += 1
+                dirFileBytes += bytes
+                node.addSize(bytes)
+                ownModified = laterDate(ownModified, mod)
+                if files.count < Self.listedFilesPerFolder * 2 || bytes >= largeFileBytes {
+                    files.append((URL(fileURLWithPath: prefix + entry.name, isDirectory: false), entry.name, bytes, mod))
+                } else {
+                    files.append((dir, entry.name, bytes, mod))
                 }
             }
         }
 
+        progress.accumulateOnly(dirs: 1, files: dirFileCount, bytes: dirFileBytes)
+        return finalize(node: node, ownModified: ownModified, folderChildren: folderChildren, files: &files)
+    }
+
+    private func finalize(
+        node: SpaceLensNode,
+        ownModified: Date?,
+        folderChildren: [SpaceLensNode],
+        files: inout [(url: URL, name: String, bytes: Int64, modified: Date?)]
+    ) -> SpaceLensNode {
+        var latest = ownModified
         for child in folderChildren {
             node.absorb(child: child)
+            latest = laterDate(latest, child.modified)
         }
-        node.setModified(ownModified)
-        // List the biggest files one by one (and every large file, so the Large
-        // Files view misses nothing); fold the long tail into a summary.
+        node.setModified(latest)
+
         files.sort { $0.bytes > $1.bytes }
         var listed: [SpaceLensNode] = []
         var looseCount = 0
         var looseBytes: Int64 = 0
+        let parentPath = node.url.path
+        let prefix = parentPath.hasSuffix("/") ? parentPath : parentPath + "/"
+
         for (index, file) in files.enumerated() {
             if index < Self.listedFilesPerFolder || file.bytes >= largeFileBytes {
-                let fileNode = SpaceLensNode(url: file.url, name: file.name, isFolder: false)
+                let resolvedURL = file.url == node.url ? URL(fileURLWithPath: prefix + file.name, isDirectory: false) : file.url
+                let fileNode = SpaceLensNode(url: resolvedURL, name: file.name, isFolder: false)
                 fileNode.addSize(file.bytes)
                 fileNode.setModified(file.modified)
                 fileNode.applyTags(largeFileBytes: largeFileBytes, largeFolderBytes: largeFolderBytes)
@@ -236,59 +308,62 @@ public struct SpaceLensScanner: Sendable {
     }
 
     static let listedFilesPerFolder = 150
-
-    private static func chunk<T>(_ items: [T], _ size: Int) -> [[T]] {
-        guard size > 0 else { return [items] }
-        return stride(from: 0, to: items.count, by: size).map {
-            Array(items[$0..<Swift.min($0 + size, items.count)])
-        }
-    }
 }
 
-private actor ScanProgress {
-    struct Snapshot {
+private final class FastScanProgress: @unchecked Sendable {
+    struct Snapshot: Sendable {
         let fraction: Double
         let stats: String
     }
 
     private let expectedBytes: Int64?
     private let byteScale: Int64
+    private var lock = os_unfair_lock_s()
     private var dirs = 0
     private var files = 0
     private var bytes: Int64 = 0
-    private var lastReport = Date.distantPast
-    private let minInterval: TimeInterval = 0.08
+    private var lastReportNs: UInt64 = 0
+    private let minIntervalNs: UInt64 = 75_000_000 // 75 ms
 
     init(expectedBytes: Int64?) {
         self.expectedBytes = expectedBytes
         self.byteScale = expectedBytes ?? 15_000_000_000
     }
 
-    func record(dirs: Int = 0, files: Int = 0, bytes: Int64 = 0) -> Snapshot? {
-        self.dirs += dirs
-        self.files += files
-        self.bytes += bytes
+    func accumulateOnly(dirs d: Int, files f: Int, bytes b: Int64) {
+        os_unfair_lock_lock(&lock)
+        dirs += d
+        files += f
+        bytes += b
+        os_unfair_lock_unlock(&lock)
+    }
 
-        let now = Date()
-        guard now.timeIntervalSince(lastReport) >= minInterval else { return nil }
-        lastReport = now
+    func record(dirs d: Int = 0, files f: Int = 0, bytes b: Int64 = 0) -> Snapshot? {
+        accumulateOnly(dirs: d, files: f, bytes: b)
+        return latestSnapshotIfDue()
+    }
+
+    func latestSnapshotIfDue() -> Snapshot? {
+        let now = clock_gettime_nsec_np(CLOCK_UPTIME_RAW)
+        os_unfair_lock_lock(&lock)
+        guard now &- lastReportNs >= minIntervalNs else {
+            os_unfair_lock_unlock(&lock)
+            return nil
+        }
+        lastReportNs = now
+        let curDirs = dirs
+        let curFiles = files
+        let curBytes = bytes
+        os_unfair_lock_unlock(&lock)
 
         let raw: Double
         if let expectedBytes {
-            raw = Double(self.bytes) / Double(max(expectedBytes, 1))
+            raw = Double(curBytes) / Double(max(expectedBytes, 1))
         } else {
-            raw = 1 - 1 / (1 + Double(self.bytes) / Double(byteScale))
+            raw = 1 - 1 / (1 + Double(curBytes) / Double(byteScale))
         }
         let fraction = min(max(raw, 0), 0.97)
-        return Snapshot(fraction: fraction, stats: Self.stats(dirs: self.dirs, files: self.files, bytes: self.bytes))
-    }
-
-    private static func stats(dirs: Int, files: Int, bytes: Int64) -> String {
-        let number = NumberFormatter()
-        number.numberStyle = .decimal
-        let d = number.string(from: NSNumber(value: dirs)) ?? "\(dirs)"
-        let f = number.string(from: NSNumber(value: files)) ?? "\(files)"
-        let size = ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)
-        return "\(d) folders · \(f) files · \(size)"
+        let size = ByteCountFormatter.string(fromByteCount: curBytes, countStyle: .file)
+        return Snapshot(fraction: fraction, stats: "\(curDirs) folders · \(curFiles) files · \(size)")
     }
 }

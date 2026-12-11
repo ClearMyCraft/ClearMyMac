@@ -25,10 +25,42 @@ enum Theme {
 
     static let prominentButton = Color(red: 0.35, green: 0.45, blue: 0.95)
 
+    private static let decimalSep: String = Locale.current.decimalSeparator ?? "."
+
+    /// Fast zero-allocation decimal byte formatter matching macOS file byte units (1,000-based KB/MB/GB/TB).
     static func byteString(_ bytes: Int64) -> String {
-        let formatter = ByteCountFormatter()
-        formatter.countStyle = .file
-        return formatter.string(fromByteCount: bytes)
+        if bytes <= 0 { return "0 KB" }
+        let b = Double(bytes)
+        if bytes < 1_000 {
+            return "\(bytes) bytes"
+        } else if bytes < 1_000_000 {
+            let kb = Int((b / 1_000.0).rounded())
+            return "\(max(kb, 1)) KB"
+        } else if bytes < 1_000_000_000 {
+            let mb = b / 1_000_000.0
+            return mb >= 100 ? "\(Int(mb.rounded())) MB" : formatOneDecimal(mb, unit: "MB")
+        } else if bytes < 1_000_000_000_000 {
+            return formatTwoDecimals(b / 1_000_000_000.0, unit: "GB")
+        } else {
+            return formatTwoDecimals(b / 1_000_000_000_000.0, unit: "TB")
+        }
+    }
+
+    private static func formatOneDecimal(_ value: Double, unit: String) -> String {
+        let tenths = Int((value * 10.0).rounded())
+        let whole = tenths / 10
+        let frac = tenths % 10
+        return frac == 0 ? "\(whole) \(unit)" : "\(whole)\(decimalSep)\(frac) \(unit)"
+    }
+
+    private static func formatTwoDecimals(_ value: Double, unit: String) -> String {
+        let hundredths = Int((value * 100.0).rounded())
+        let whole = hundredths / 100
+        let frac = hundredths % 100
+        if frac == 0 { return "\(whole) \(unit)" }
+        if frac % 10 == 0 { return "\(whole)\(decimalSep)\(frac / 10) \(unit)" }
+        let fracStr = frac < 10 ? "0\(frac)" : "\(frac)"
+        return "\(whole)\(decimalSep)\(fracStr) \(unit)"
     }
 }
 

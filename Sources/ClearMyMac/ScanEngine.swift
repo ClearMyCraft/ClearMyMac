@@ -71,7 +71,7 @@ final class ScanEngine: ObservableObject {
     }
 
     var selectedBytes: Int64 {
-        selectedItems.map(\.bytes).reduce(0, +)
+        results?.selectedBytes ?? 0
     }
 
     func startScan() {

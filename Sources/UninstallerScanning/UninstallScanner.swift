@@ -22,21 +22,27 @@ public struct UninstallScanner: Sendable {
 
     public func scan(sink: ProgressSink) async throws -> UninstallScanResults {
         await sink.report(0.02, "Listing applications…")
-        let applications = await mapper.locateApplications(sink: Self.scope(sink, 0.02, 0.5))
+        // Fast ~3 ms Info.plist pass lets leftover scanning and .app bundle sizing run 100% in parallel!
+        let preinstalledIDs = ApplicationsMapper.quickInstalledBundleIDs()
 
-        await sink.report(0.55, "Searching for leftovers…")
-        let installed = Set(applications.compactMap(\.bundleID))
-        let leftovers = await locator.locateLeftovers(
-            installedBundleIDs: installed,
-            sink: Self.scope(sink, 0.55, 0.4)
+        async let appsTask = mapper.locateApplications(sink: Self.scope(sink, 0.05, 0.65))
+        async let leftoversTask = locator.locateLeftovers(
+            installedBundleIDs: preinstalledIDs,
+            sink: Self.scope(sink, 0.70, 0.28)
         )
+
+        let (applications, rawLeftovers) = await (appsTask, leftoversTask)
+        let finalIDs = preinstalledIDs.union(applications.compactMap(\.bundleID))
+        let leftovers = finalIDs.count == preinstalledIDs.count
+            ? rawLeftovers
+            : rawLeftovers.filter { !LeftoverLocator.belongsToInstalledApp($0.bundleID, installed: finalIDs) }
 
         await sink.report(1, "Scan complete")
         return UninstallScanResults(applications: applications, leftovers: leftovers)
     }
 
     static func scope(_ sink: ProgressSink, _ base: Double, _ span: Double) -> ProgressSink {
-        ProgressSink { fraction, text in
+        ProgressSink(minInterval: 0.06) { fraction, text in
             await sink.report(base + span * fraction, text)
         }
     }

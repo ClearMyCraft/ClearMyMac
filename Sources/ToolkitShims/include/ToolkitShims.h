@@ -14,6 +14,7 @@ int ToolkitTerminate(pid_t pid);
 int ToolkitTerminateForced(pid_t pid);
 int ToolkitProcessExists(pid_t pid);
 double ToolkitSystemCPUPercent(double windowSeconds);
+int ToolkitReadCPUTicks(double *outBusy, double *outTotal);
 void ToolkitSystemMemory(int64_t *outUsed, int64_t *outTotal);
 
 #endif

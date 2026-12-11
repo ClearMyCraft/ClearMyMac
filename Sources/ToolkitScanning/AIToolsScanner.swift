@@ -424,113 +424,149 @@ public struct AIToolsScanner: Sendable {
     ]
 
     public func scan(sink: ProgressSink? = nil) async -> AIToolsScanResults {
+        let links = HardLinkRegistry()
+        let concurrency = 10
+
+        await sink?.report(0.05, "Scanning AI tool caches, worktrees & local models…")
+
+        async let specArtifacts = scanFixedSpecs(links: links, concurrency: concurrency, sink: sink)
+        async let claudeProjectArtifacts = scanClaudeProjects(links: links, concurrency: concurrency)
+        async let geminiArtifacts = scanInactiveGeminiBrainArtifacts(links: links)
+        async let worktreeArtifacts = scanWorktrees(links: links, concurrency: concurrency)
+
+        let (sItems, cItems, gItems, wItems) = await (specArtifacts, claudeProjectArtifacts, geminiArtifacts, worktreeArtifacts)
+
         var found: [AIToolArtifact] = []
-        var seenPaths = Set<String>()
+        var seenIDs = Set<String>()
 
         func record(_ artifact: AIToolArtifact) {
             guard artifact.bytes > 0 else { return }
             let fileName = artifact.url.lastPathComponent
             guard !Self.protectedFileNames.contains(fileName) else { return }
-            guard !seenPaths.contains(artifact.id) else { return }
-            seenPaths.insert(artifact.id)
+            guard seenIDs.insert(artifact.id).inserted else { return }
             found.append(artifact)
         }
 
-        // 1. Fixed known specs across Claude, ChatGPT/Codex, Gemini, Grok, Editors & Local LLMs
-        let totalSpecs = Self.specs.count
-        for (index, spec) in Self.specs.enumerated() {
-            if Task.isCancelled { return AIToolsScanResults(artifacts: found) }
-            if let sink, index % 6 == 0 {
-                await sink.report(Double(index) / Double(max(totalSpecs, 1)) * 0.55, "Scanning \(spec.provider.shortName)…")
-            }
-            let targetURL = home.appendingPathComponent(spec.relativePath)
-            guard let attrs = Self.safeAttributes(of: targetURL), attrs.size > 0 else { continue }
-            record(AIToolArtifact(
-                provider: spec.provider,
-                category: spec.category,
-                title: spec.title,
-                subtitle: spec.subtitle,
-                url: targetURL,
-                bytes: attrs.size,
-                modified: attrs.modified,
-                cleanChildrenOnly: spec.cleanChildrenOnly
-            ))
-        }
-
-        // 2. Claude Code per-project transcripts vs auto-memories (~/.claude/projects/*)
-        await sink?.report(0.62, "Inspecting Claude Code project memories & transcripts…")
-        for item in scanClaudeProjects() {
-            record(item)
-        }
-
-        // 3. Inactive Gemini/Antigravity browser evidence & scratch folders (skipping active sessions)
-        await sink?.report(0.72, "Checking inactive agent browser snapshots & scratchpads…")
-        for item in scanInactiveGeminiBrainArtifacts() {
-            record(item)
-        }
-
-        // 4. AI Agent Git Worktrees (central agent pools + linked .git/worktrees/*/gitdir)
-        await sink?.report(0.82, "Discovering AI agent git worktrees…")
-        for item in scanWorktrees() {
-            record(item)
-        }
+        for item in sItems { record(item) }
+        for item in cItems { record(item) }
+        for item in gItems { record(item) }
+        for item in wItems { record(item) }
 
         await sink?.report(1.0, "Done")
         return AIToolsScanResults(artifacts: found)
     }
 
-    // MARK: - Claude Project Memories & Transcripts
+    private func scanFixedSpecs(links: HardLinkRegistry, concurrency: Int, sink: ProgressSink?) async -> [AIToolArtifact] {
+        let specs = Self.specs
+        let total = specs.count
+        guard total > 0 else { return [] }
 
-    private func scanClaudeProjects() -> [AIToolArtifact] {
-        let projectsRoot = home.appendingPathComponent(".claude/projects", isDirectory: true)
-        let fm = FileManager.default
-        guard let projectDirs = try? fm.contentsOfDirectory(
-            at: projectsRoot,
-            includingPropertiesForKeys: [.isDirectoryKey, .isSymbolicLinkKey],
-            options: [.skipsHiddenFiles]
-        ) else { return [] }
-
-        var results: [AIToolArtifact] = []
-
-        for dir in projectDirs where Self.isRealDirectory(dir) {
-            let prettyName = Self.prettyClaudeProjectSlug(dir.lastPathComponent)
-            let memoryDir = dir.appendingPathComponent("memory", isDirectory: true)
-            var memBytes: Int64 = 0
-            if Self.isRealDirectory(memoryDir),
-               let mAttrs = DirectoryWalker.attributes(of: memoryDir),
-               mAttrs.size > 0 {
-                memBytes = mAttrs.size
-                results.append(AIToolArtifact(
-                    provider: .claude,
-                    category: .memoriesAndHistory,
-                    title: "Claude Auto-Memory · \(prettyName)",
-                    subtitle: "Project MEMORY.md notes in ~/.claude/projects/\(dir.lastPathComponent)/memory",
-                    url: memoryDir,
-                    bytes: mAttrs.size,
-                    modified: mAttrs.modified,
-                    cleanChildrenOnly: true
-                ))
-            }
-
-            if let dAttrs = DirectoryWalker.attributes(of: dir) {
-                let transcriptBytes = max(0, dAttrs.size - memBytes)
-                if transcriptBytes > 0 {
-                    results.append(AIToolArtifact(
-                        provider: .claude,
-                        category: .memoriesAndHistory,
-                        title: "Claude Code Transcripts · \(prettyName)",
-                        subtitle: "JSONL conversation & subagent logs in ~/.claude/projects/\(dir.lastPathComponent)",
-                        url: dir,
-                        bytes: transcriptBytes,
-                        modified: dAttrs.modified,
-                        cleanChildrenOnly: true,
-                        excludedChildNames: ["memory"]
+        return await withTaskGroup(of: (String, AIToolArtifact?).self) { group in
+            var cursor = 0
+            func enqueueNext() {
+                guard cursor < total else { return }
+                let spec = specs[cursor]
+                cursor += 1
+                let targetURL = home.appendingPathComponent(spec.relativePath)
+                group.addTask {
+                    if Task.isCancelled { return (spec.provider.shortName, nil) }
+                    guard let attrs = Self.safeAttributes(of: targetURL, links: links), attrs.size > 0 else {
+                        return (spec.provider.shortName, nil)
+                    }
+                    return (spec.provider.shortName, AIToolArtifact(
+                        provider: spec.provider,
+                        category: spec.category,
+                        title: spec.title,
+                        subtitle: spec.subtitle,
+                        url: targetURL,
+                        bytes: attrs.size,
+                        modified: attrs.modified,
+                        cleanChildrenOnly: spec.cleanChildrenOnly
                     ))
                 }
             }
-        }
 
-        return results
+            for _ in 0..<min(concurrency, total) { enqueueNext() }
+
+            var results: [AIToolArtifact] = []
+            var finished = 0
+            for await (shortName, item) in group {
+                finished += 1
+                if let item { results.append(item) }
+                await sink?.report(0.05 + Double(finished) / Double(total) * 0.75, "Scanning \(shortName)…")
+                if !Task.isCancelled { enqueueNext() }
+            }
+            return results
+        }
+    }
+
+    // MARK: - Claude Project Memories & Transcripts
+
+    private func scanClaudeProjects(links: HardLinkRegistry, concurrency: Int) async -> [AIToolArtifact] {
+        let projectsRoot = home.appendingPathComponent(".claude/projects", isDirectory: true)
+        let fm = FileManager.default
+        guard let projectDirs = (try? fm.contentsOfDirectory(
+            at: projectsRoot,
+            includingPropertiesForKeys: [.isDirectoryKey, .isSymbolicLinkKey],
+            options: [.skipsHiddenFiles]
+        ))?.filter({ Self.isRealDirectory($0) }), !projectDirs.isEmpty else { return [] }
+
+        return await withTaskGroup(of: [AIToolArtifact].self) { group in
+            var cursor = 0
+            func enqueueNext() {
+                guard cursor < projectDirs.count else { return }
+                let dir = projectDirs[cursor]
+                cursor += 1
+                group.addTask {
+                    if Task.isCancelled { return [] }
+                    var local: [AIToolArtifact] = []
+                    let prettyName = Self.prettyClaudeProjectSlug(dir.lastPathComponent)
+                    let memoryDir = dir.appendingPathComponent("memory", isDirectory: true)
+                    var memBytes: Int64 = 0
+                    if Self.isRealDirectory(memoryDir),
+                       let mAttrs = DirectoryWalker.attributes(of: memoryDir, links: links),
+                       mAttrs.size > 0 {
+                        memBytes = mAttrs.size
+                        local.append(AIToolArtifact(
+                            provider: .claude,
+                            category: .memoriesAndHistory,
+                            title: "Claude Auto-Memory · \(prettyName)",
+                            subtitle: "Project MEMORY.md notes in ~/.claude/projects/\(dir.lastPathComponent)/memory",
+                            url: memoryDir,
+                            bytes: mAttrs.size,
+                            modified: mAttrs.modified,
+                            cleanChildrenOnly: true
+                        ))
+                    }
+
+                    if let dAttrs = DirectoryWalker.attributes(of: dir) {
+                        let transcriptBytes = max(0, dAttrs.size - memBytes)
+                        if transcriptBytes > 0 {
+                            local.append(AIToolArtifact(
+                                provider: .claude,
+                                category: .memoriesAndHistory,
+                                title: "Claude Code Transcripts · \(prettyName)",
+                                subtitle: "JSONL conversation & subagent logs in ~/.claude/projects/\(dir.lastPathComponent)",
+                                url: dir,
+                                bytes: transcriptBytes,
+                                modified: dAttrs.modified,
+                                cleanChildrenOnly: true,
+                                excludedChildNames: ["memory"]
+                            ))
+                        }
+                    }
+                    return local
+                }
+            }
+
+            for _ in 0..<min(concurrency, projectDirs.count) { enqueueNext() }
+            var results: [AIToolArtifact] = []
+            for await batch in group {
+                results.append(contentsOf: batch)
+                if !Task.isCancelled { enqueueNext() }
+            }
+            return results
+        }
     }
 
     private static func prettyClaudeProjectSlug(_ raw: String) -> String {
@@ -544,7 +580,7 @@ public struct AIToolsScanner: Sendable {
 
     // MARK: - Inactive Gemini / Antigravity Scratch & Browser Evidence
 
-    private func scanInactiveGeminiBrainArtifacts() -> [AIToolArtifact] {
+    private func scanInactiveGeminiBrainArtifacts(links: HardLinkRegistry) -> [AIToolArtifact] {
         let brainRoot = home.appendingPathComponent(".gemini/antigravity/brain", isDirectory: true)
         let fm = FileManager.default
         guard let convDirs = try? fm.contentsOfDirectory(
@@ -566,7 +602,7 @@ public struct AIToolsScanner: Sendable {
             for subName in ["browser_evidence", "scratch"] {
                 let sub = conv.appendingPathComponent(subName, isDirectory: true)
                 guard Self.isRealDirectory(sub),
-                      let attrs = DirectoryWalker.attributes(of: sub),
+                      let attrs = DirectoryWalker.attributes(of: sub, links: links),
                       attrs.size >= 512 * 1024 else { continue }
                 if let mod = attrs.modified, mod > cutoff { continue }
                 let shortID = String(conv.lastPathComponent.prefix(8))
@@ -588,13 +624,19 @@ public struct AIToolsScanner: Sendable {
 
     // MARK: - AI Agent & Linked Git Worktree Discovery
 
-    private func scanWorktrees() -> [AIToolArtifact] {
+    private enum WorktreeJob: Sendable {
+        case central(provider: AIProvider, wtURL: URL, fallbackParent: String, label: String)
+        case inRepoClaude(wtURL: URL, repoName: String)
+        case linkedLive(provider: AIProvider, wtDir: URL, repoName: String, branch: String)
+        case staleMeta(provider: AIProvider, entryDir: URL, missingPath: String, repoName: String, branch: String)
+    }
+
+    private func scanWorktrees(links: HardLinkRegistry, concurrency: Int) async -> [AIToolArtifact] {
         let fm = FileManager.default
-        var results: [AIToolArtifact] = []
+        var jobs: [WorktreeJob] = []
         var visitedWorktreeDirs = Set<String>()
 
         // A. Direct central agent worktree pools (~/.codex/worktrees/*, ~/.cursor/worktrees/*, ~/.claude/worktrees/*)
-        // Supports both 1-level (<pool>/<wt>) and 2-level (<pool>/<shard-or-repo>/<wt>) layouts.
         let centralPools: [(AIProvider, String)] = [
             (.chatgptCodex, ".codex/worktrees"),
             (.editors, ".cursor/worktrees"),
@@ -616,29 +658,14 @@ public struct AIToolsScanner: Sendable {
 
                 for wtURL in candidates {
                     let canonical = wtURL.standardizedFileURL.path
-                    guard !visitedWorktreeDirs.contains(canonical),
-                          let attrs = DirectoryWalker.attributes(of: wtURL),
-                          attrs.size > 0 else { continue }
-                    visitedWorktreeDirs.insert(canonical)
-                    let status = inspectWorktreeDirectory(wtURL, fallbackParentName: child.lastPathComponent)
+                    guard visitedWorktreeDirs.insert(canonical).inserted else { continue }
                     let label = wtURL == child ? child.lastPathComponent : "\(child.lastPathComponent)/\(wtURL.lastPathComponent)"
-                    let subtitle = Self.worktreeSubtitle(status: status, path: canonical)
-                    results.append(AIToolArtifact(
-                        provider: provider,
-                        category: .worktrees,
-                        title: "\(provider.shortName) Worktree · \(label)",
-                        subtitle: subtitle,
-                        url: wtURL,
-                        bytes: attrs.size,
-                        modified: attrs.modified,
-                        cleanChildrenOnly: false,
-                        worktree: status
-                    ))
+                    jobs.append(.central(provider: provider, wtURL: wtURL, fallbackParent: child.lastPathComponent, label: label))
                 }
             }
         }
 
-        // B. Discover repositories inside workspaceRoots and inspect both <repo>/.claude/worktrees/* and <repo>/.git/worktrees/*/gitdir
+        // B. Discover repositories inside workspaceRoots
         let repos = discoverGitRepositories(in: workspaceRoots)
         for repo in repos {
             let repoName = repo.lastPathComponent
@@ -648,22 +675,8 @@ public struct AIToolsScanner: Sendable {
             if let children = try? fm.contentsOfDirectory(at: inRepoClaudeWT, includingPropertiesForKeys: [.isDirectoryKey, .isSymbolicLinkKey], options: [.skipsHiddenFiles]) {
                 for child in children where Self.isRealDirectory(child) {
                     let canonical = child.standardizedFileURL.path
-                    guard !visitedWorktreeDirs.contains(canonical),
-                          let attrs = DirectoryWalker.attributes(of: child),
-                          attrs.size > 0 else { continue }
-                    visitedWorktreeDirs.insert(canonical)
-                    let status = inspectWorktreeDirectory(child, fallbackParentName: repoName)
-                    results.append(AIToolArtifact(
-                        provider: .claude,
-                        category: .worktrees,
-                        title: "Claude Worktree · \(repoName)/\(child.lastPathComponent)",
-                        subtitle: Self.worktreeSubtitle(status: status, path: canonical),
-                        url: child,
-                        bytes: attrs.size,
-                        modified: attrs.modified,
-                        cleanChildrenOnly: false,
-                        worktree: status
-                    ))
+                    guard visitedWorktreeDirs.insert(canonical).inserted else { continue }
+                    jobs.append(.inRepoClaude(wtURL: child, repoName: repoName))
                 }
             }
 
@@ -681,7 +694,6 @@ public struct AIToolsScanner: Sendable {
                 let wtDir = targetGitFile.deletingLastPathComponent()
                 let canonical = wtDir.path
 
-                // Never target the primary repository root itself or the user's home folder!
                 guard canonical != repo.standardizedFileURL.path,
                       canonical != home.standardizedFileURL.path else { continue }
 
@@ -689,55 +701,106 @@ public struct AIToolsScanner: Sendable {
                 let branch = Self.readBranchLabel(fromAdminDir: entry)
 
                 if Self.isRealDirectory(wtDir) {
-                    guard !visitedWorktreeDirs.contains(canonical),
-                          let attrs = DirectoryWalker.attributes(of: wtDir),
-                          attrs.size > 0 else { continue }
-                    visitedWorktreeDirs.insert(canonical)
-                    let dirty = inspectGitStatus ? Self.hasUncommittedGitChanges(at: wtDir) : false
-                    let status = WorktreeStatus(
-                        parentRepoName: repoName,
-                        branchLabel: branch,
-                        hasUncommittedChanges: dirty,
-                        isBrokenMetadataOnly: false
-                    )
-                    results.append(AIToolArtifact(
-                        provider: inferredProvider,
-                        category: .worktrees,
-                        title: "Worktree · \(repoName) (\(wtDir.lastPathComponent))",
-                        subtitle: Self.worktreeSubtitle(status: status, path: canonical),
-                        url: wtDir,
-                        bytes: attrs.size,
-                        modified: attrs.modified,
-                        cleanChildrenOnly: false,
-                        worktree: status
-                    ))
-                } else if let metaAttrs = DirectoryWalker.attributes(of: entry), metaAttrs.size > 0 {
-                    // Target folder was already deleted without `git worktree prune`!
+                    guard visitedWorktreeDirs.insert(canonical).inserted else { continue }
+                    jobs.append(.linkedLive(provider: inferredProvider, wtDir: wtDir, repoName: repoName, branch: branch))
+                } else {
                     let metaCanonical = entry.standardizedFileURL.path
-                    guard !visitedWorktreeDirs.contains(metaCanonical) else { continue }
-                    visitedWorktreeDirs.insert(metaCanonical)
-                    let status = WorktreeStatus(
-                        parentRepoName: repoName,
-                        branchLabel: branch,
-                        hasUncommittedChanges: false,
-                        isBrokenMetadataOnly: true
-                    )
-                    results.append(AIToolArtifact(
-                        provider: inferredProvider,
-                        category: .worktrees,
-                        title: "Stale Worktree Metadata · \(repoName)/\(entry.lastPathComponent)",
-                        subtitle: "Missing checkout (\(canonical)) · safe to prune .git/worktrees/\(entry.lastPathComponent)",
-                        url: entry,
-                        bytes: metaAttrs.size,
-                        modified: metaAttrs.modified,
-                        cleanChildrenOnly: false,
-                        worktree: status
-                    ))
+                    guard visitedWorktreeDirs.insert(metaCanonical).inserted else { continue }
+                    jobs.append(.staleMeta(provider: inferredProvider, entryDir: entry, missingPath: canonical, repoName: repoName, branch: branch))
                 }
             }
         }
 
-        return results
+        guard !jobs.isEmpty else { return [] }
+
+        return await withTaskGroup(of: AIToolArtifact?.self) { group in
+            var cursor = 0
+            func enqueueNext() {
+                guard cursor < jobs.count else { return }
+                let job = jobs[cursor]
+                cursor += 1
+                group.addTask {
+                    if Task.isCancelled { return nil }
+                    switch job {
+                    case let .central(provider, wtURL, fallbackParent, label):
+                        guard let attrs = DirectoryWalker.attributes(of: wtURL, links: links), attrs.size > 0 else { return nil }
+                        let status = self.inspectWorktreeDirectory(wtURL, fallbackParentName: fallbackParent)
+                        return AIToolArtifact(
+                            provider: provider,
+                            category: .worktrees,
+                            title: "\(provider.shortName) Worktree · \(label)",
+                            subtitle: Self.worktreeSubtitle(status: status, path: wtURL.standardizedFileURL.path),
+                            url: wtURL,
+                            bytes: attrs.size,
+                            modified: attrs.modified,
+                            cleanChildrenOnly: false,
+                            worktree: status
+                        )
+                    case let .inRepoClaude(wtURL, repoName):
+                        guard let attrs = DirectoryWalker.attributes(of: wtURL, links: links), attrs.size > 0 else { return nil }
+                        let status = self.inspectWorktreeDirectory(wtURL, fallbackParentName: repoName)
+                        return AIToolArtifact(
+                            provider: .claude,
+                            category: .worktrees,
+                            title: "Claude Worktree · \(repoName)/\(wtURL.lastPathComponent)",
+                            subtitle: Self.worktreeSubtitle(status: status, path: wtURL.standardizedFileURL.path),
+                            url: wtURL,
+                            bytes: attrs.size,
+                            modified: attrs.modified,
+                            cleanChildrenOnly: false,
+                            worktree: status
+                        )
+                    case let .linkedLive(provider, wtDir, repoName, branch):
+                        guard let attrs = DirectoryWalker.attributes(of: wtDir, links: links), attrs.size > 0 else { return nil }
+                        let dirty = self.inspectGitStatus ? Self.hasUncommittedGitChanges(at: wtDir) : false
+                        let status = WorktreeStatus(
+                            parentRepoName: repoName,
+                            branchLabel: branch,
+                            hasUncommittedChanges: dirty,
+                            isBrokenMetadataOnly: false
+                        )
+                        return AIToolArtifact(
+                            provider: provider,
+                            category: .worktrees,
+                            title: "Worktree · \(repoName) (\(wtDir.lastPathComponent))",
+                            subtitle: Self.worktreeSubtitle(status: status, path: wtDir.standardizedFileURL.path),
+                            url: wtDir,
+                            bytes: attrs.size,
+                            modified: attrs.modified,
+                            cleanChildrenOnly: false,
+                            worktree: status
+                        )
+                    case let .staleMeta(provider, entryDir, missingPath, repoName, branch):
+                        guard let metaAttrs = DirectoryWalker.attributes(of: entryDir, links: links), metaAttrs.size > 0 else { return nil }
+                        let status = WorktreeStatus(
+                            parentRepoName: repoName,
+                            branchLabel: branch,
+                            hasUncommittedChanges: false,
+                            isBrokenMetadataOnly: true
+                        )
+                        return AIToolArtifact(
+                            provider: provider,
+                            category: .worktrees,
+                            title: "Stale Worktree Metadata · \(repoName)/\(entryDir.lastPathComponent)",
+                            subtitle: "Missing checkout (\(missingPath)) · safe to prune .git/worktrees/\(entryDir.lastPathComponent)",
+                            url: entryDir,
+                            bytes: metaAttrs.size,
+                            modified: metaAttrs.modified,
+                            cleanChildrenOnly: false,
+                            worktree: status
+                        )
+                    }
+                }
+            }
+
+            for _ in 0..<min(concurrency, jobs.count) { enqueueNext() }
+            var results: [AIToolArtifact] = []
+            for await item in group {
+                if let item { results.append(item) }
+                if !Task.isCancelled { enqueueNext() }
+            }
+            return results
+        }
     }
 
     private func discoverGitRepositories(in roots: [URL]) -> [URL] {
@@ -854,11 +917,7 @@ public struct AIToolsScanner: Sendable {
         return values.isDirectory == true && values.isSymbolicLink != true
     }
 
-    private static func safeAttributes(of url: URL) -> FileAttributes? {
-        guard let values = try? url.resourceValues(forKeys: [.isSymbolicLinkKey]),
-              values.isSymbolicLink != true else {
-            return nil
-        }
-        return DirectoryWalker.attributes(of: url)
+    private static func safeAttributes(of url: URL, links: HardLinkRegistry? = nil) -> FileAttributes? {
+        DirectoryWalker.attributes(of: url, links: links)
     }
 }

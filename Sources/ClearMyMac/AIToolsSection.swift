@@ -680,8 +680,10 @@ private struct AIArtifactRow: View {
                 } label: {
                     Image(systemName: "folder")
                         .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(Theme.textSecondary)
                         .frame(width: 24, height: 24)
                 }
+                .buttonStyle(.plain)
                 .help("Reveal in Finder")
             }
 

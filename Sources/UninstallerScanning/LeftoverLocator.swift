@@ -3,7 +3,11 @@ import Foundation
 import ScanningCore
 
 public struct LeftoverLocator: Sendable {
-    public init() {}
+    private let maxConcurrency: Int
+
+    public init(maxConcurrency: Int = 10) {
+        self.maxConcurrency = max(1, maxConcurrency)
+    }
 
     private static let librarySubdirectories: [(kind: AppFileKind, path: String)] = [
         (.preferences, "Preferences"),
@@ -40,29 +44,58 @@ public struct LeftoverLocator: Sendable {
     ) async -> [AppFileGroup] {
         let root = libraryRoot ?? Self.defaultLibraryRoot
         let needles = Self.needles(for: app)
-        var matched: [String] = []
-        var byKind: [AppFileKind: [AppFile]] = [:]
+        guard !needles.isEmpty else { return [] }
 
-        let directories = Self.librarySubdirectories
-        for (index, entry) in directories.enumerated() {
-            if let sink {
-                await sink.report(Double(index) / Double(directories.count), "Searching \(entry.path)…")
-            }
+        var matchedPaths: [String] = []
+        var pending: [(kind: AppFileKind, url: URL)] = []
+
+        for entry in Self.librarySubdirectories {
             let base = root.appendingPathComponent(entry.path, isDirectory: true)
-            for url in Self.candidates(in: base, kind: entry.kind) {
+            for url in Self.candidates(in: base, kind: entry.kind, includeContainerSubdirs: true) {
                 guard url.path != app.url.path,
                       Self.matches(url.lastPathComponent, needles: needles),
-                      !matched.contains(where: { url.path.hasPrefix($0 + "/") }) else { continue }
-                guard let attributes = DirectoryWalker.attributes(of: url), attributes.size > 0 else { continue }
-                matched.append(url.path)
-                byKind[entry.kind, default: []].append(
-                    AppFile(url: url, bytes: attributes.size, isBundle: attributes.isDirectory)
-                )
+                      !matchedPaths.contains(where: { url.path.hasPrefix($0 + "/") }) else { continue }
+                matchedPaths.append(url.path)
+                pending.append((entry.kind, url))
             }
         }
 
+        guard !pending.isEmpty else { return [] }
+        let links = HardLinkRegistry()
+        let total = pending.count
+
+        let sized = await withTaskGroup(of: (AppFileKind, AppFile?).self) { group in
+            var cursor = 0
+            func enqueueNext() {
+                guard cursor < total else { return }
+                let job = pending[cursor]
+                cursor += 1
+                group.addTask {
+                    if Task.isCancelled { return (job.kind, nil) }
+                    guard let attrs = DirectoryWalker.attributes(of: job.url, links: links), attrs.size > 0 else {
+                        return (job.kind, nil)
+                    }
+                    return (job.kind, AppFile(url: job.url, bytes: attrs.size, isBundle: attrs.isDirectory))
+                }
+            }
+
+            for _ in 0..<min(maxConcurrency, total) { enqueueNext() }
+
+            var byKind: [AppFileKind: [AppFile]] = [:]
+            var finished = 0
+            for await (kind, maybeFile) in group {
+                finished += 1
+                if let file = maybeFile {
+                    byKind[kind, default: []].append(file)
+                }
+                await sink?.report(Double(finished) / Double(total), "Searching \(kind.rawValue)…")
+                if !Task.isCancelled { enqueueNext() }
+            }
+            return byKind
+        }
+
         return AppFileKind.allCases.compactMap { kind in
-            byKind[kind].map { AppFileGroup(kind: kind, items: $0.sorted { $0.bytes > $1.bytes }) }
+            sized[kind].map { AppFileGroup(kind: kind, items: $0.sorted { $0.bytes > $1.bytes }) }
         }
     }
 
@@ -72,30 +105,76 @@ public struct LeftoverLocator: Sendable {
         sink: ProgressSink? = nil
     ) async -> [Leftover] {
         let root = libraryRoot ?? Self.defaultLibraryRoot
-        var seen = Set<String>()
-        var leftovers: [Leftover] = []
+        let lowerInstalled = Set(installedBundleIDs.map { $0.lowercased() })
+        let installedVendors = Set(lowerInstalled.map { $0.split(separator: ".").prefix(2).joined(separator: ".") })
 
-        let directories = Self.librarySubdirectories
-        for (index, entry) in directories.enumerated() {
-            if let sink {
-                await sink.report(Double(index) / Double(directories.count), "Searching \(entry.path)…")
-            }
+        var seenPaths = Set<String>()
+        var registeredCache: [String: Bool] = [:]
+        var candidatesToSize: [(url: URL, bundleID: String, name: String)] = []
+
+        for entry in Self.librarySubdirectories {
             let base = root.appendingPathComponent(entry.path, isDirectory: true)
-            for url in Self.candidates(in: base, kind: entry.kind) {
-                guard let bundleID = Self.orphanBundleID(of: url.lastPathComponent),
-                      !Self.belongsToInstalledApp(bundleID, installed: installedBundleIDs),
-                      !seen.contains(url.path) else { continue }
-                seen.insert(url.path)
-                guard let attributes = DirectoryWalker.attributes(of: url), attributes.size > 0 else { continue }
-                leftovers.append(Leftover(url: url, bundleID: bundleID, name: url.lastPathComponent, bytes: attributes.size))
+            for url in Self.candidates(in: base, kind: entry.kind, includeContainerSubdirs: false) {
+                let fileName = url.lastPathComponent
+                guard let bundleID = Self.orphanBundleID(of: fileName),
+                      seenPaths.insert(url.path).inserted else { continue }
+
+                let norm = Self.normalizedID(bundleID)
+                let lowerNorm = norm.lowercased()
+                let vendor = lowerNorm.split(separator: ".").prefix(2).joined(separator: ".")
+                if installedVendors.contains(vendor) { continue }
+                if lowerInstalled.contains(where: { lowerNorm == $0 || lowerNorm.hasPrefix($0 + ".") || $0.hasPrefix(lowerNorm + ".") }) {
+                    continue
+                }
+                let isReg: Bool
+                if let cached = registeredCache[norm] {
+                    isReg = cached
+                } else {
+                    let probed = Self.isRegisteredWithLaunchServices(norm)
+                    registeredCache[norm] = probed
+                    isReg = probed
+                }
+                if isReg { continue }
+
+                candidatesToSize.append((url, bundleID, fileName))
             }
+        }
+
+        guard !candidatesToSize.isEmpty else { return [] }
+        let total = candidatesToSize.count
+        let links = HardLinkRegistry()
+
+        let leftovers = await withTaskGroup(of: (String, Leftover?).self) { group in
+            var cursor = 0
+            func enqueueNext() {
+                guard cursor < total else { return }
+                let job = candidatesToSize[cursor]
+                cursor += 1
+                group.addTask {
+                    if Task.isCancelled { return (job.name, nil) }
+                    guard let attrs = DirectoryWalker.attributes(of: job.url, links: links), attrs.size > 0 else {
+                        return (job.name, nil)
+                    }
+                    return (job.name, Leftover(url: job.url, bundleID: job.bundleID, name: job.name, bytes: attrs.size))
+                }
+            }
+
+            for _ in 0..<min(maxConcurrency, total) { enqueueNext() }
+
+            var out: [Leftover] = []
+            var finished = 0
+            for await (name, maybeLeftover) in group {
+                finished += 1
+                if let item = maybeLeftover { out.append(item) }
+                await sink?.report(Double(finished) / Double(total), "Sizing \(name)…")
+                if !Task.isCancelled { enqueueNext() }
+            }
+            return out
         }
 
         return leftovers.sorted { $0.bytes > $1.bytes }
     }
 
-    /// The bundle ID a Library entry is named after, or nil when the name is not
-    /// clearly a reverse-DNS bundle ID (e.g. "Claude-api.local") or belongs to Apple.
     static func orphanBundleID(of fileName: String) -> String? {
         let fileExtension = (fileName as NSString).pathExtension.lowercased()
         let stem: String
@@ -107,7 +186,6 @@ public struct LeftoverLocator: Sendable {
         }
         let id = normalizedID(stem)
         let parts = id.split(separator: ".", omittingEmptySubsequences: false)
-        // Reverse-DNS: a short alphabetic first label ("com", "net", "io"…), then at least two more.
         guard parts.count >= 3,
               let first = parts.first, (2...6).contains(first.count), first.allSatisfy(\.isLetter),
               parts.allSatisfy({ !$0.isEmpty && $0.allSatisfy { $0.isLetter || $0.isNumber || $0 == "-" || $0 == "_" } })
@@ -117,8 +195,6 @@ public struct LeftoverLocator: Sendable {
         return stem
     }
 
-    /// Strips what macOS adds around a bundle ID in Library names:
-    /// "group." prefixes and Team ID prefixes ("6N38VWS5BX.ru.keepcoder.Telegram").
     static func normalizedID(_ raw: String) -> String {
         var id = raw
         while true {
@@ -135,13 +211,8 @@ public struct LeftoverLocator: Sendable {
         }
     }
 
-    /// Bundle ID families that belong to macOS itself or to developer tools, not to removable apps.
     static let systemPrefixes = ["com.apple.", "apple.", "is.workflow.", "org.swift."]
 
-    /// True when the entry could belong to anything still on this Mac: the same
-    /// app, one of its helpers/extensions/update caches ("….ShipIt", "….shared"),
-    /// any app from the same vendor, or an app macOS knows about elsewhere.
-    /// Deleting a live app's data is far worse than missing a leftover.
     static func belongsToInstalledApp(_ rawID: String, installed: Set<String>) -> Bool {
         let id = normalizedID(rawID).lowercased()
         let vendor = id.split(separator: ".").prefix(2).joined(separator: ".")
@@ -191,23 +262,19 @@ public struct LeftoverLocator: Sendable {
         return false
     }
 
-    private static func candidates(in base: URL, kind: AppFileKind) -> [URL] {
-        let fm = FileManager.default
-        let keys: Set<URLResourceKey> = [.isDirectoryKey, .isSymbolicLinkKey]
-        guard let entries = try? fm.contentsOfDirectory(
-            at: base, includingPropertiesForKeys: [URLResourceKey](keys), options: []
-        ) else { return [] }
-
+    private static func candidates(in base: URL, kind: AppFileKind, includeContainerSubdirs: Bool) -> [URL] {
+        guard let entries = DirectoryWalker.readDirectory(atPath: base.path) else { return [] }
         var urls: [URL] = []
+        urls.reserveCapacity(entries.count)
         for entry in entries {
-            let name = entry.lastPathComponent
-            guard !name.hasPrefix(".") else { continue }
-            guard let values = try? entry.resourceValues(forKeys: keys),
-                  values.isSymbolicLink != true else { continue }
-            urls.append(entry)
-            if (kind == .containers || kind == .groupContainers), values.isDirectory == true {
+            guard !entry.name.hasPrefix("."), entry.kind != .symlink else { continue }
+            let entryURL = base.appendingPathComponent(entry.name, isDirectory: entry.kind == .directory)
+            urls.append(entryURL)
+            if includeContainerSubdirs,
+               (kind == .containers || kind == .groupContainers),
+               entry.kind == .directory {
                 for subdirectory in containerDataSubdirectories {
-                    urls.append(entry.appendingPathComponent(subdirectory))
+                    urls.append(entryURL.appendingPathComponent(subdirectory))
                 }
             }
         }

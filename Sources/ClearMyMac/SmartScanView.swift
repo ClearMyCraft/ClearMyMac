@@ -105,7 +105,7 @@ private struct StopOrb: View {
     @State private var hover = false
 
     var body: some View {
-        Clock(fps: 24) { t in
+        Clock(fps: 18) { t in
             let pulse = 0.5 + 0.5 * sin(t * 2)
             ZStack {
                 Circle()
@@ -135,16 +135,14 @@ private struct StopOrb: View {
                     )
                     .rotationEffect(.degrees(-90))
                     .frame(width: 124, height: 124)
-                    .shadow(color: section.glow.opacity(0.9), radius: 8)
-                    .animation(.easeOut(duration: 0.4), value: progress)
+                    .shadow(color: section.glow.opacity(0.8), radius: 6)
                 Circle()
                     .fill(.white)
                     .frame(width: 9, height: 9)
-                    .shadow(color: .white, radius: 6)
-                    .shadow(color: section.glow, radius: 10)
+                    .shadow(color: .white, radius: 4)
+                    .shadow(color: section.glow, radius: 8)
                     .offset(y: -62)
                     .rotationEffect(.degrees(360 * fill))
-                    .animation(.easeOut(duration: 0.4), value: progress)
                 // Core
                 Circle()
                     .fill(section.gradient)

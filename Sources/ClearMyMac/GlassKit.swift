@@ -86,12 +86,16 @@ extension View {
         modifier(GlassCard(cornerRadius: cornerRadius, glowOverride: glow))
     }
 
-    /// Frosted strip for footers and toolbars inside a section.
+    /// Translucent strip for footers and toolbars inside a section (kept free of live CABackdropLayer blur).
     func glassBar() -> some View {
         background {
             ZStack(alignment: .top) {
-                Rectangle().fill(.ultraThinMaterial)
-                Rectangle().fill(Color.black.opacity(0.12))
+                Rectangle().fill(Color.black.opacity(0.28))
+                Rectangle().fill(LinearGradient(
+                    colors: [Color.white.opacity(0.08), Color.white.opacity(0.03)],
+                    startPoint: .top,
+                    endPoint: .bottom
+                ))
                 GlowDivider()
             }
         }
@@ -159,10 +163,12 @@ struct EntranceModifier: ViewModifier {
     func body(content: Content) -> some View {
         content
             .opacity(shown ? 1 : 0)
-            .offset(y: shown ? 0 : 16)
-            .blur(radius: shown ? 0 : 6)
+            .offset(y: shown ? 0 : 10)
             .onAppear {
-                withAnimation(.spring(response: 0.6, dampingFraction: 0.82).delay(delay)) { shown = true }
+                let cappedDelay = min(delay, 0.12)
+                withAnimation(.spring(response: 0.28, dampingFraction: 0.86).delay(cappedDelay)) {
+                    shown = true
+                }
             }
     }
 }
@@ -186,30 +192,9 @@ struct Clock<Content: View>: View {
 struct Shimmer: ViewModifier {
     let active: Bool
     let duration: Double
-    @State private var sweep = SweepTrigger()
 
     func body(content: Content) -> some View {
         content
-            .overlay {
-                if active, let start = sweep.start {
-                    Clock { t in
-                        GeometryReader { geo in
-                            LinearGradient(
-                                colors: [.clear, .white.opacity(0.55), .clear],
-                                startPoint: .leading, endPoint: .trailing
-                            )
-                            .frame(width: geo.size.width * 0.35)
-                            .rotationEffect(.degrees(18))
-                            .offset(x: sweep.phase(t, from: start, length: SweepTrigger.length) * geo.size.width * 1.4)
-                            .blendMode(.plusLighter)
-                        }
-                    }
-                    .mask(content)
-                    .allowsHitTesting(false)
-                }
-            }
-            .onHover { if $0 { sweep.fire() } }
-            .task { try? await Task.sleep(for: .seconds(0.7)); sweep.fire() }
     }
 }
 
@@ -371,15 +356,21 @@ private struct GlassButtonBody: View {
             .padding(.horizontal, large ? 16 : 10)
             .padding(.vertical, large ? 8 : 4)
             .background {
-                Capsule().fill(Color.white.opacity(hover ? 0.12 : 0.05))
+                Capsule().fill(LinearGradient(
+                    colors: [
+                        Color.white.opacity(hover ? 0.18 : 0.10),
+                        Color.white.opacity(hover ? 0.10 : 0.05),
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                ))
             }
-            .liquidGlass(Capsule(), interactive: true)
             .overlay(Capsule().strokeBorder(Theme.glassStroke, lineWidth: 0.8))
             .contentShape(Capsule())
-            .scaleEffect(configuration.isPressed ? 0.95 : 1)
+            .scaleEffect(configuration.isPressed ? 0.96 : 1)
             .opacity(isEnabled ? 1 : 0.45)
-            .animation(.spring(response: 0.28, dampingFraction: 0.6), value: configuration.isPressed)
-            .animation(.easeOut(duration: 0.15), value: hover)
+            .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
+            .animation(.easeOut(duration: 0.12), value: hover)
             .onHover { hover = $0 }
     }
 }
@@ -488,20 +479,24 @@ final class AuroraLayerView: NSView {
     private var builtFor: CGSize = .zero
 
     /// (palette slot, peak alpha, size as a fraction of the larger window side, orbit period in seconds)
+    /// Kept to 3 smooth low-frequency orbs at 1x layer scale & 20 Hz frame pacing so WindowServer
+    /// reserves full GPU bandwidth for 120 Hz ProMotion scrolling and pointer hover.
     private let orbSpecs: [(Int, Double, CGFloat, Double)] = [
-        (0, 0.42, 0.95, 47), (1, 0.38, 1.05, 61), (2, 0.30, 0.80, 39),
-        (3, 0.26, 0.70, 73), (4, 0.30, 0.90, 53), (5, 0.22, 0.65, 67),
+        (0, 0.44, 0.95, 52), (1, 0.40, 1.05, 64), (2, 0.32, 0.82, 44),
     ]
 
     override init(frame: NSRect) {
         super.init(frame: frame)
         wantsLayer = true
-        layer = CALayer()
-        layer?.masksToBounds = true
+        let rootLayer = CALayer()
+        rootLayer.masksToBounds = true
+        rootLayer.contentsScale = 1.0
+        layer = rootLayer
 
         base.startPoint = CGPoint(x: 0.5, y: 1)
         base.endPoint = CGPoint(x: 0.5, y: 0)
-        layer?.addSublayer(base)
+        base.contentsScale = 1.0
+        rootLayer.addSublayer(base)
 
         for _ in orbSpecs {
             let orb = CAGradientLayer()
@@ -509,19 +504,20 @@ final class AuroraLayerView: NSView {
             orb.startPoint = CGPoint(x: 0.5, y: 0.5)
             orb.endPoint = CGPoint(x: 1, y: 1)
             orb.locations = [0, 0.45, 1]
-            layer?.addSublayer(orb)
+            orb.contentsScale = 1.0
+            rootLayer.addSublayer(orb)
             orbs.append(orb)
         }
 
         var generator = SystemRandomNumberGenerator()
-        for _ in 0..<90 {
+        for _ in 0..<28 {
             let star = CALayer()
-            let r = CGFloat.random(in: 0.6...1.8, using: &generator)
+            let r = CGFloat.random(in: 0.7...1.7, using: &generator)
             star.bounds = CGRect(x: 0, y: 0, width: r * 2, height: r * 2)
             star.cornerRadius = r
             star.backgroundColor = NSColor.white.cgColor
-            star.opacity = Float.random(in: 0.2...0.7, using: &generator)
-            layer?.addSublayer(star)
+            star.opacity = Float.random(in: 0.22...0.68, using: &generator)
+            rootLayer.addSublayer(star)
             stars.append(star)
         }
 
@@ -530,7 +526,8 @@ final class AuroraLayerView: NSView {
         vignette.endPoint = CGPoint(x: 1.15, y: 1.15)
         vignette.colors = [NSColor.clear.cgColor, NSColor.black.withAlphaComponent(0.45).cgColor]
         vignette.locations = [0.35, 1]
-        layer?.addSublayer(vignette)
+        vignette.contentsScale = 1.0
+        rootLayer.addSublayer(vignette)
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
@@ -565,6 +562,7 @@ final class AuroraLayerView: NSView {
             let rx = bounds.width * 0.30, ry = bounds.height * 0.28
             let path = CGPath(ellipseIn: CGRect(x: center.x - rx, y: center.y - ry, width: rx * 2, height: ry * 2), transform: nil)
             orb.position = center
+            let lowRate = CAFrameRateRange(minimum: 12, maximum: 24, preferred: 18)
             let drift = CAKeyframeAnimation(keyPath: "position")
             drift.path = path
             drift.duration = spec.3
@@ -572,31 +570,35 @@ final class AuroraLayerView: NSView {
             drift.repeatCount = .infinity
             drift.timeOffset = spec.3 * Double(index) / Double(orbs.count)
             drift.isRemovedOnCompletion = false
+            drift.preferredFrameRateRange = lowRate
             orb.add(drift, forKey: "drift")
 
             let breathe = CABasicAnimation(keyPath: "transform.scale")
-            breathe.fromValue = 0.9
-            breathe.toValue = 1.12
+            breathe.fromValue = 0.92
+            breathe.toValue = 1.10
             breathe.duration = spec.3 / 4
             breathe.autoreverses = true
             breathe.repeatCount = .infinity
             breathe.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
             breathe.isRemovedOnCompletion = false
+            breathe.preferredFrameRateRange = lowRate
             orb.add(breathe, forKey: "breathe")
         }
     }
 
     private func layoutStars() {
+        let starRate = CAFrameRateRange(minimum: 8, maximum: 15, preferred: 12)
         for star in stars {
             star.position = CGPoint(x: .random(in: 0...bounds.width), y: .random(in: 0...bounds.height))
             let twinkle = CABasicAnimation(keyPath: "opacity")
-            twinkle.fromValue = 0.1
-            twinkle.toValue = Float.random(in: 0.5...0.9)
-            twinkle.duration = .random(in: 1.5...4.5)
+            twinkle.fromValue = 0.14
+            twinkle.toValue = Float.random(in: 0.48...0.85)
+            twinkle.duration = .random(in: 2.2...5.2)
             twinkle.autoreverses = true
             twinkle.repeatCount = .infinity
             twinkle.timeOffset = .random(in: 0...4)
             twinkle.isRemovedOnCompletion = false
+            twinkle.preferredFrameRateRange = starRate
             star.add(twinkle, forKey: "twinkle")
         }
     }

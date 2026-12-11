@@ -42,25 +42,54 @@ public struct ScannedItem: Identifiable, Hashable, Codable, Sendable {
 }
 
 public struct ScanResults: Sendable {
-    public var items: [ScannedItem]
+    public var items: [ScannedItem] {
+        didSet { rebuildIndex() }
+    }
     public var scannedAt: Date
+
+    public private(set) var totalBytes: Int64 = 0
+    public private(set) var selectedBytes: Int64 = 0
+    public private(set) var selectedCount: Int = 0
+    public private(set) var categories: [JunkCategory] = []
+    private var byCategory: [JunkCategory: [ScannedItem]] = [:]
+    private var bytesByCategory: [JunkCategory: Int64] = [:]
 
     public init(items: [ScannedItem], scannedAt: Date = Date()) {
         self.items = items
         self.scannedAt = scannedAt
+        rebuildIndex()
     }
 
-    public var totalBytes: Int64 { items.map(\.bytes).reduce(0, +) }
+    private mutating func rebuildIndex() {
+        var total: Int64 = 0
+        var selBytes: Int64 = 0
+        var selCount = 0
+        var grouped: [JunkCategory: [ScannedItem]] = [:]
+        var catBytes: [JunkCategory: Int64] = [:]
+
+        for item in items {
+            total += item.bytes
+            if item.isSelected {
+                selBytes += item.bytes
+                selCount += 1
+            }
+            grouped[item.category, default: []].append(item)
+            catBytes[item.category, default: 0] += item.bytes
+        }
+
+        totalBytes = total
+        selectedBytes = selBytes
+        selectedCount = selCount
+        byCategory = grouped
+        bytesByCategory = catBytes
+        categories = JunkCategory.allCases.filter { !(grouped[$0]?.isEmpty ?? true) }
+    }
 
     public func items(in category: JunkCategory) -> [ScannedItem] {
-        items.filter { $0.category == category }
+        byCategory[category] ?? []
     }
 
     public func bytes(in category: JunkCategory) -> Int64 {
-        items(in: category).map(\.bytes).reduce(0, +)
-    }
-
-    public var categories: [JunkCategory] {
-        JunkCategory.allCases.filter { !items(in: $0).isEmpty }
+        bytesByCategory[category] ?? 0
     }
 }

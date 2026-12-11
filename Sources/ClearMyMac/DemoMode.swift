@@ -169,18 +169,129 @@ enum DemoMode {
     }
 }
 
-/// Icons for files in lists. Demo paths don't exist, so in demo mode the icon
-/// comes from the file's type (and a drawn tile for apps) instead of the disk.
+/// Icons for files in lists. Caches downsampled 64×64 thumbnails on real Macs
+/// and avoids synchronous per-file disk/LaunchServices I/O on scroll & hover.
 @MainActor
 enum FileIcon {
-    private static var cache: [String: NSImage] = [:]
+    private static var demoCache: [String: NSImage] = [:]
+    private static var realPathCache: [String: NSImage] = [:]
+    private static var extCache: [String: NSImage] = [:]
+    private static var cachedFolderIcon: NSImage?
+    private static var cachedExecIcon: NSImage?
+
+    private static let bundleExtensions: Set<String> = [
+        "app", "bundle", "prefpane", "framework", "plugin",
+        "photoslibrary", "xcodeproj", "xcworkspace", "playground", "qlgenerator", "saver"
+    ]
+
+    private static let topLevelSpecialFolders: Set<String> = [
+        "Applications", "Desktop", "Documents", "Downloads",
+        "Library", "Movies", "Music", "Pictures", "Public", "Sites", "Developer", ".Trash"
+    ]
 
     static func image(forPath path: String) -> NSImage {
-        guard DemoMode.isEnabled else { return NSWorkspace.shared.icon(forFile: path) }
-        if let cached = cache[path] { return cached }
-        let image = demoIcon(path)
-        cache[path] = image
-        return image
+        if DemoMode.isEnabled {
+            if let cached = demoCache[path] { return cached }
+            let image = demoIcon(path)
+            demoCache[path] = image
+            return image
+        }
+        if let cached = realPathCache[path] { return cached }
+
+        let resolved = resolveRealIcon(forPath: path)
+        if realPathCache.count > 1600 {
+            realPathCache.removeAll(keepingCapacity: true)
+        }
+        realPathCache[path] = resolved
+        return resolved
+    }
+
+    private static func resolveRealIcon(forPath path: String) -> NSImage {
+        // 1. Anything inside or pointing to an .app bundle uses the .app bundle's own icon (cached once).
+        if let appRange = path.range(of: ".app") {
+            let afterApp = appRange.upperBound
+            if afterApp == path.endIndex || path[afterApp] == "/" {
+                let appPath = String(path[..<afterApp])
+                if let cached = realPathCache[appPath] { return cached }
+                let icon = downsample(NSWorkspace.shared.icon(forFile: appPath))
+                realPathCache[appPath] = icon
+                return icon
+            }
+        }
+
+        let nsPath = path as NSString
+        let last = nsPath.lastPathComponent
+        let ext = nsPath.pathExtension.lowercased()
+
+        // 2. Package/bundle directories (.photoslibrary, .prefPane, etc.)
+        if !ext.isEmpty && bundleExtensions.contains(ext) {
+            return downsample(NSWorkspace.shared.icon(forFile: path))
+        }
+
+        // 3. System unix executables (/System/..., /usr/...)
+        if ext.isEmpty && (path.hasPrefix("/System/") || path.hasPrefix("/usr/") || path.contains("/Contents/MacOS/")) {
+            if let cachedExecIcon { return cachedExecIcon }
+            let icon = downsample(NSWorkspace.shared.icon(for: .unixExecutable))
+            cachedExecIcon = icon
+            return icon
+        }
+
+        // 4. Regular files with standard extensions (avoid reverse-DNS folder names like "com.spotify.client")
+        let dotCount = last.reduce(into: 0) { if $1 == "." { $0 += 1 } }
+        if !ext.isEmpty && dotCount == 1, let utType = UTType(filenameExtension: ext), !utType.isDynamic {
+            if let cached = extCache[ext] { return cached }
+            let icon = downsample(NSWorkspace.shared.icon(for: utType))
+            extCache[ext] = icon
+            return icon
+        }
+        if ["plist", "sfl2", "sfl3", "sfl4", "sqlite", "jsonl", "log", "dmg", "pkg", "xip", "zip", "gz", "tar", "iso", "mov", "mp4", "png", "jpg", "jpeg", "pdf", "binarycookies"].contains(ext) {
+            if let cached = extCache[ext] { return cached }
+            let utType = UTType(filenameExtension: ext) ?? .data
+            let icon = downsample(NSWorkspace.shared.icon(for: utType))
+            extCache[ext] = icon
+            return icon
+        }
+
+        // 5. Special home/root folders with custom macOS badges (Downloads, Desktop, Applications, etc.)
+        if topLevelSpecialFolders.contains(last) {
+            return downsample(NSWorkspace.shared.icon(forFile: path))
+        }
+
+        // 6. All other cache/library/worktree subfolders share the standard folder glyph (zero disk I/O!)
+        if let cachedFolderIcon { return cachedFolderIcon }
+        let folder = downsample(NSWorkspace.shared.icon(for: .folder))
+        cachedFolderIcon = folder
+        return folder
+    }
+
+    /// Rasterizes multi-megabyte .icns representations once into a 96×96 px (@2x 48×48 pt) bitmap
+    /// so the heavy source NSImage is immediately released and scrolling never decodes .icns on the main thread.
+    private static func downsample(_ source: NSImage, pointSize: CGFloat = 48) -> NSImage {
+        let px = Int(pointSize * 2)
+        guard let rep = NSBitmapImageRep(
+            bitmapDataPlanes: nil,
+            pixelsWide: px,
+            pixelsHigh: px,
+            bitsPerSample: 8,
+            samplesPerPixel: 4,
+            hasAlpha: true,
+            isPlanar: false,
+            colorSpaceName: .deviceRGB,
+            bytesPerRow: 0,
+            bitsPerPixel: 0
+        ), let ctx = NSGraphicsContext(bitmapImageRep: rep) else {
+            return source
+        }
+        rep.size = NSSize(width: pointSize, height: pointSize)
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = ctx
+        ctx.imageInterpolation = .high
+        source.draw(in: NSRect(x: 0, y: 0, width: pointSize, height: pointSize), from: .zero, operation: .sourceOver, fraction: 1.0)
+        NSGraphicsContext.restoreGraphicsState()
+
+        let out = NSImage(size: NSSize(width: pointSize, height: pointSize))
+        out.addRepresentation(rep)
+        return out
     }
 
     private static func demoIcon(_ path: String) -> NSImage {
