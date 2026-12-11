@@ -247,10 +247,19 @@ private struct LensSunburst: View {
     let canGoUp: Bool
     let onOpen: (SpaceLensNode) -> Void
     let onUp: () -> Void
+    private let precomputedSlices: [Slice]
 
     @State private var hovered: Int?
     @State private var hoverCenter = false
     @State private var appeared = false
+
+    init(node: SpaceLensNode, canGoUp: Bool, onOpen: @escaping (SpaceLensNode) -> Void, onUp: @escaping () -> Void) {
+        self.node = node
+        self.canGoUp = canGoUp
+        self.onOpen = onOpen
+        self.onUp = onUp
+        self.precomputedSlices = Self.buildSlices(for: node)
+    }
 
     struct Slice {
         let node: SpaceLensNode?
@@ -270,19 +279,20 @@ private struct LensSunburst: View {
         Color(red: 0.45, green: 0.95, blue: 0.45), Color(red: 1.0, green: 0.50, blue: 0.42),
     ]
 
-    private var slices: [Slice] {
+    private static func buildSlices(for node: SpaceLensNode) -> [Slice] {
         let total = Double(max(node.size, 1))
         var result: [Slice] = []
         var cursor = 0.0
         var colorIndex = 0
+        var ring0Count = 0
         var otherBytes: Int64 = node.looseFileBytes
         for child in node.children {
             let share = Double(child.size) / total
-            // Slivers under ~1.5° go into "Other" so every slice is clickable.
-            guard share >= 0.004, result.filter({ $0.ring == 0 }).count < 16 else {
+            guard share >= 0.004, ring0Count < 16 else {
                 otherBytes += child.size
                 continue
             }
+            ring0Count += 1
             let color = Self.palette[colorIndex % Self.palette.count]
             colorIndex += 1
             let start = cursor, end = cursor + share
@@ -306,7 +316,7 @@ private struct LensSunburst: View {
     }
 
     var body: some View {
-        let slices = self.slices
+        let slices = precomputedSlices
         GeometryReader { geo in
             let side = min(geo.size.width, geo.size.height)
             let c = CGPoint(x: geo.size.width / 2, y: geo.size.height / 2)

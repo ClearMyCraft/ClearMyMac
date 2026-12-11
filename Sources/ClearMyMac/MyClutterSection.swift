@@ -65,7 +65,8 @@ final class ClutterEngine: ObservableObject {
         progress = 0
         progressText = "Preparing…"
         phase = .scanning
-        scanTask = Task {
+        scanTask = Task { [weak self] in
+            guard let self else { return }
             let sink = ProgressSink { [weak self] fraction, text in
                 await MainActor.run { self?.applyProgress(fraction, text) }
             }
@@ -73,13 +74,13 @@ final class ClutterEngine: ObservableObject {
                 await ClutterScanner().scan(sink: sink)
             }
             guard !Task.isCancelled else { return }
-            results = outcome
+            self.results = outcome
             // These are the user's own files: nothing is picked until they choose.
-            selectedFiles = []
-            selectedGroups = Set(outcome.duplicates.map(\.id))
-            progress = 1
-            showOverview = true
-            phase = .browsing
+            self.selectedFiles = []
+            self.selectedGroups = Set(outcome.duplicates.map(\.id))
+            self.progress = 1
+            self.showOverview = true
+            self.phase = .browsing
         }
     }
 

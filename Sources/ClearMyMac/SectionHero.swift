@@ -152,7 +152,7 @@ struct HeroIllustration: View {
     ]
 
     var body: some View {
-        Clock(fps: 24) { t in
+        Clock(fps: 18) { t in
             let bob = sin(t * 1.1)
             ZStack {
                 // Backdrop bloom
@@ -200,7 +200,6 @@ struct HeroIllustration: View {
                 }
             }
         }
-        .drawingGroup()
     }
 
     private func tilt(shearX: Double, shearY: Double, squash: Double, size: CGSize) -> CGAffineTransform {
@@ -294,7 +293,7 @@ struct HeroScanButton: View {
     @State private var hover = false
 
     var body: some View {
-        Clock(fps: 24) { t in
+        Clock(fps: 18) { t in
             let pulse = 0.5 + 0.5 * sin(t * 2.2)
             Button {
                 action()

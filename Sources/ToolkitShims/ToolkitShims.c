@@ -12,6 +12,8 @@
 #include <mach/host_info.h>
 #include <mach/vm_statistics.h>
 
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
 CFStringRef ToolkitSessionLoginItemsKind(void) {
     return kLSSharedFileListSessionLoginItems;
 }
@@ -20,8 +22,6 @@ int ToolkitRemoveLoginItem(CFURLRef target) {
     LSSharedFileListRef list = LSSharedFileListCreate(kCFAllocatorDefault, kLSSharedFileListSessionLoginItems, NULL);
     if (!list) return 0;
     int removed = 0;
-#pragma clang diagnostic push
-#pragma clang diagnostic ignored "-Wdeprecated-declarations"
     CFArrayRef snapshot = LSSharedFileListCopySnapshot(list, NULL);
     if (snapshot) {
         for (CFIndex i = 0; i < CFArrayGetCount(snapshot); i++) {
@@ -37,10 +37,10 @@ int ToolkitRemoveLoginItem(CFURLRef target) {
         }
         CFRelease(snapshot);
     }
-#pragma clang diagnostic pop
     CFRelease(list);
     return removed;
 }
+#pragma clang diagnostic pop
 
 int ToolkitLivePids(pid_t *outPids, int maxPids) {
     int mib[3] = { CTL_KERN, KERN_PROC, KERN_PROC_ALL };
@@ -124,6 +124,15 @@ double ToolkitSystemCPUPercent(double windowSeconds) {
     double total = busy + (i2 - i1);
     if (total <= 0) return 0.0;
     return busy / total * 100.0;
+}
+
+int ToolkitReadCPUTicks(double *outBusy, double *outTotal) {
+    double u = 0, s = 0, i = 0, n = 0;
+    if (!outBusy || !outTotal) return 0;
+    if (read_cpu_ticks(&u, &s, &i, &n) == 0) return 0;
+    *outBusy = u + s + n;
+    *outTotal = *outBusy + i;
+    return 1;
 }
 
 void ToolkitSystemMemory(int64_t *outUsed, int64_t *outTotal) {

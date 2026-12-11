@@ -1,5 +1,6 @@
-import Foundation
 import CryptoKit
+import Darwin
+import Foundation
 import ScanningCore
 
 public struct ClutterFile: Identifiable, Hashable, Sendable {
@@ -86,37 +87,58 @@ public struct ClutterScanner: Sendable {
     ]
 
     public func scan(sink: ProgressSink) async -> ClutterScanResults {
-        var candidates: [ClutterFile] = []
         let roots = Self.searchRoots
-        let steps = roots.count + 2
         let cutoff = Date().addingTimeInterval(-Double(oldFileAgeDays) * 86400)
+        let links = HardLinkRegistry()
+        let minDuplicate = duplicateMinBytes
 
-        for (index, rawRoot) in roots.enumerated() {
-            let root = URL(fileURLWithPath: NSString(string: rawRoot).expandingTildeInPath)
-            await sink.report(Double(index) / Double(steps), "Scanning \(root.lastPathComponent)…")
-            DirectoryWalker.walk(root) { attributes in
-                let isOld = attributes.modified.map { $0 < cutoff } ?? false
-                guard attributes.isDirectory == false,
-                      attributes.size >= 1_000_000 || isOld else { return }
-                candidates.append(ClutterFile(
-                    url: attributes.url,
-                    name: attributes.name,
-                    bytes: attributes.size,
-                    modified: attributes.modified
-                ))
+        await sink.report(0.05, "Scanning user folders…")
+
+        // Walk all 6 roots concurrently via getattrlistbulk
+        let candidates = await withTaskGroup(of: (String, [ClutterFile]).self) { group in
+            for rawRoot in roots {
+                let root = URL(fileURLWithPath: NSString(string: rawRoot).expandingTildeInPath)
+                group.addTask {
+                    var found: [ClutterFile] = []
+                    DirectoryWalker.walk(root, links: links) { attributes in
+                        let isOld = attributes.modified.map { $0 < cutoff } ?? false
+                        guard !attributes.isDirectory,
+                              attributes.size >= minDuplicate || isOld else { return }
+                        found.append(ClutterFile(
+                            url: attributes.url,
+                            name: attributes.name,
+                            bytes: attributes.size,
+                            modified: attributes.modified
+                        ))
+                    }
+                    return (root.lastPathComponent, found)
+                }
             }
+
+            var all: [ClutterFile] = []
+            var finished = 0
+            for await (folderName, batch) in group {
+                finished += 1
+                all.append(contentsOf: batch)
+                await sink.report(Double(finished) / Double(roots.count + 2), "Scanned \(folderName)…")
+            }
+            return all
         }
 
-        let duplicatesBase = Double(steps - 2) / Double(steps)
-        let duplicatesSpan = Double(steps - 1) / Double(steps) - duplicatesBase
+        if Task.isCancelled {
+            return ClutterScanResults(largeFiles: [], oldFiles: [], duplicates: [])
+        }
+
+        let duplicatesBase = Double(roots.count) / Double(roots.count + 2)
+        let duplicatesSpan = 1.0 / Double(roots.count + 2)
         let duplicates = await findDuplicates(
             in: candidates,
-            sink: ProgressSink { fraction, text in
+            sink: ProgressSink(minInterval: 0) { fraction, text in
                 await sink.report(duplicatesBase + fraction * duplicatesSpan, text)
             }
         )
 
-        await sink.report(Double(steps - 1) / Double(steps), "Sorting results…")
+        await sink.report(0.95, "Sorting results…")
         let large = Array(candidates
             .filter { $0.bytes >= largeFileBytes }
             .sorted { $0.bytes > $1.bytes }
@@ -134,25 +156,40 @@ public struct ClutterScanner: Sendable {
     }
 
     func findDuplicates(in files: [ClutterFile], sink: ProgressSink) async -> [DuplicateGroup] {
+        // Stage 1: Group by exact byte size
         var groupsBySize: [Int64: [ClutterFile]] = [:]
         for file in files where file.bytes >= duplicateMinBytes {
             groupsBySize[file.bytes, default: []].append(file)
         }
 
-        var hashedGroups: [(ClutterFile, String)] = []
-        var hashed = 0
-        let candidateFiles = groupsBySize.values
+        // Stage 2: Fast 32 KB edge fingerprint (first 16 KB + last 16 KB) eliminates non-identical same-size files in microseconds
+        var edgeBuckets: [String: [ClutterFile]] = [:]
+        for (size, sameSizeFiles) in groupsBySize where sameSizeFiles.count > 1 {
+            if Task.isCancelled { return [] }
+            for file in sameSizeFiles {
+                guard let edge = Self.edgeFingerprint(of: file.url, fileBytes: size) else { continue }
+                edgeBuckets["\(size):\(edge)", default: []].append(file)
+            }
+        }
+
+        let candidateFiles = edgeBuckets.values
             .filter { $0.count > 1 }
             .flatMap { $0 }
             .sorted { $0.bytes > $1.bytes }
+
+        guard !candidateFiles.isEmpty else { return [] }
         let totalCandidateBytes = max(candidateFiles.map(\.bytes).reduce(0, +), 1)
 
+        // Stage 3: Full SHA-256 verification only on files matching both exact size and 32 KB edge fingerprint
+        var hashedGroups: [(ClutterFile, String)] = []
+        var hashed: Int64 = 0
+
         for file in candidateFiles {
-            guard hashed < hashBudgetBytes else { break }
+            if Task.isCancelled || hashed >= hashBudgetBytes { break }
             let fraction = Double(hashed) / Double(totalCandidateBytes)
-            await sink.report(fraction, "Hashing \(file.name)…")
+            await sink.report(fraction, "Verifying \(file.name)…")
             guard let digest = Self.contentHash(of: file.url) else { continue }
-            hashed += Int(file.bytes)
+            hashed += file.bytes
             hashedGroups.append((file, digest))
         }
 
@@ -166,15 +203,59 @@ public struct ClutterScanner: Sendable {
             .sorted { $0.wastedBytes > $1.wastedBytes }
     }
 
-    static func contentHash(of url: URL) -> String? {
-        guard let handle = try? FileHandle(forReadingFrom: url) else { return nil }
-        defer { try? handle.close() }
-        var hasher = SHA256()
-        while true {
-            let chunk = try? handle.read(upToCount: 1 << 20)
-            guard let chunk, !chunk.isEmpty else { break }
-            hasher.update(data: chunk)
+    private static func edgeFingerprint(of url: URL, fileBytes: Int64) -> UInt64? {
+        let fd = open(url.path, O_RDONLY | O_NOFOLLOW | O_CLOEXEC)
+        guard fd >= 0 else { return nil }
+        defer { close(fd) }
+
+        let sampleSize = 16 * 1024
+        var buf = [UInt8](repeating: 0, count: sampleSize)
+        let n1 = buf.withUnsafeMutableBytes { raw in
+            pread(fd, raw.baseAddress, sampleSize, 0)
         }
+        guard n1 > 0 else { return nil }
+
+        // FNV-1a 64-bit over head + tail sample
+        var hash: UInt64 = 14_695_981_039_346_656_037
+        for i in 0..<n1 {
+            hash ^= UInt64(buf[i])
+            hash &*= 1_099_511_628_211
+        }
+        if fileBytes > Int64(sampleSize) {
+            let tailOffset = off_t(max(0, fileBytes - Int64(sampleSize)))
+            let n2 = buf.withUnsafeMutableBytes { raw in
+                pread(fd, raw.baseAddress, sampleSize, tailOffset)
+            }
+            if n2 > 0 {
+                for i in 0..<n2 {
+                    hash ^= UInt64(buf[i])
+                    hash &*= 1_099_511_628_211
+                }
+            }
+        }
+        return hash
+    }
+
+    static func contentHash(of url: URL) -> String? {
+        let fd = open(url.path, O_RDONLY | O_NOFOLLOW | O_CLOEXEC)
+        guard fd >= 0 else { return nil }
+        defer { close(fd) }
+
+        var hasher = SHA256()
+        let chunkSize = 1 << 20
+        var buffer = [UInt8](repeating: 0, count: chunkSize)
+
+        while !Task.isCancelled {
+            let n = buffer.withUnsafeMutableBytes { raw in
+                read(fd, raw.baseAddress, chunkSize)
+            }
+            if n < 0 { return nil }
+            if n == 0 { break }
+            buffer.withUnsafeBytes { raw in
+                hasher.update(bufferPointer: UnsafeRawBufferPointer(start: raw.baseAddress, count: n))
+            }
+        }
+        if Task.isCancelled { return nil }
         return hasher.finalize().map { String(format: "%02x", $0) }.joined()
     }
 }

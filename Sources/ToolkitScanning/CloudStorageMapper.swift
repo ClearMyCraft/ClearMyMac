@@ -1,3 +1,4 @@
+import Darwin
 import Foundation
 import ScanningCore
 
@@ -38,59 +39,90 @@ public struct CloudStorageScanResults: Sendable {
 public struct CloudStorageMapper: Sendable {
     public init() {}
 
-    static let providers: [(String, URL)] = {
+    private static func discoverProviders() -> [(String, URL)] {
         let home = FileManager.default.homeDirectoryForCurrentUser
-        return [
+        var list: [(String, URL)] = [
             ("iCloud Drive", home.appendingPathComponent("Library/Mobile Documents/com~apple~CloudDocs")),
             ("Dropbox", home.appendingPathComponent("Dropbox")),
             ("Google Drive", home.appendingPathComponent("Google Drive")),
             ("OneDrive", home.appendingPathComponent("OneDrive")),
         ]
-    }()
+        let cloudStorage = home.appendingPathComponent("Library/CloudStorage")
+        if let entries = DirectoryWalker.readDirectory(atPath: cloudStorage.path) {
+            for entry in entries where entry.kind == .directory && !entry.name.hasPrefix(".") {
+                let lower = entry.name.lowercased()
+                let label: String
+                if lower.contains("dropbox") { label = "Dropbox" }
+                else if lower.contains("googledrive") || lower.contains("google") { label = "Google Drive" }
+                else if lower.contains("onedrive") { label = "OneDrive" }
+                else { label = entry.name }
+                if !list.contains(where: { $0.0 == label && FileManager.default.fileExists(atPath: $0.1.path) }) {
+                    list.append((label, cloudStorage.appendingPathComponent(entry.name)))
+                }
+            }
+        }
+        return list
+    }
 
     public func scan(sink: ProgressSink) async -> CloudStorageScanResults {
+        let candidates = Self.discoverProviders()
         var summaries: [CloudProviderSummary] = []
-        let steps = Self.providers.count + 1
+        var seenNames = Set<String>()
+        let steps = max(candidates.count + 1, 1)
 
-        for (index, provider) in Self.providers.enumerated() {
+        for (index, provider) in candidates.enumerated() {
+            if Task.isCancelled { break }
             let (name, url) = provider
+            guard !seenNames.contains(name) else { continue }
+            var st = stat()
+            guard lstat(url.path, &st) == 0, (st.st_mode & S_IFMT) == S_IFDIR else { continue }
+            seenNames.insert(name)
+
             await sink.report(Double(index) / Double(steps), "Measuring \(name)…")
 
-            var isDir: ObjCBool = false
-            guard FileManager.default.fileExists(atPath: url.path, isDirectory: &isDir), isDir.boolValue else { continue }
-
+            let rootDev = Int32(st.st_dev)
+            let links = HardLinkRegistry()
             var localBytes: Int64 = 0
             var cloudOnlyBytes: Int64 = 0
             var itemCount = 0
             var datalessCount = 0
+            var stack: [String] = [url.path]
 
-            DirectoryWalker.walk(url) { attributes in
-                itemCount += 1
-                localBytes += attributes.size
-                if Self.isDataless(attributes.url) {
-                    datalessCount += 1
+            while let dirPath = stack.popLast() {
+                if Task.isCancelled { break }
+                guard let entries = DirectoryWalker.readDirectory(atPath: dirPath) else { continue }
+                let prefix = dirPath.hasSuffix("/") ? dirPath : dirPath + "/"
+                for entry in entries {
+                    switch entry.kind {
+                    case .symlink, .other:
+                        continue
+                    case .directory:
+                        guard entry.dev == rootDev else { continue }
+                        stack.append(prefix + entry.name)
+                    case .regularFile:
+                        itemCount += 1
+                        let first = entry.linkCount > 1 ? links.isFirstSighting(dev: entry.dev, ino: entry.ino) : true
+                        if entry.onDiskBytes == 0 && entry.logicalBytes >= 4096 {
+                            datalessCount += 1
+                            if first { cloudOnlyBytes += entry.logicalBytes }
+                        } else if first {
+                            localBytes += entry.onDiskBytes
+                        }
+                    }
                 }
             }
 
-            // dataless files still report their logical size, subtract from local
-            if DirectoryWalker.attributes(of: url) != nil {
-                summaries.append(CloudProviderSummary(
-                    name: name,
-                    url: url,
-                    localBytes: localBytes,
-                    cloudOnlyBytes: cloudOnlyBytes,
-                    itemCount: itemCount,
-                    datalessCount: datalessCount
-                ))
-            }
+            summaries.append(CloudProviderSummary(
+                name: name,
+                url: url,
+                localBytes: localBytes,
+                cloudOnlyBytes: cloudOnlyBytes,
+                itemCount: itemCount,
+                datalessCount: datalessCount
+            ))
         }
 
         await sink.report(1, "Scan complete")
         return CloudStorageScanResults(providers: summaries)
-    }
-
-    static func isDataless(_ url: URL) -> Bool {
-        let values = try? url.resourceValues(forKeys: [.ubiquitousItemDownloadingStatusKey])
-        return values?.ubiquitousItemDownloadingStatus == nil
     }
 }

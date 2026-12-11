@@ -1,3 +1,4 @@
+import AppKit
 import Darwin
 import IOKit.ps
 import SwiftUI
@@ -9,7 +10,6 @@ final class SystemStatusMonitor: ObservableObject {
         var percent: Int
         var isCharging: Bool
         var onACPower: Bool
-        /// Minutes until empty (or full while charging); nil while macOS is still estimating.
         var minutesRemaining: Int?
     }
 
@@ -20,7 +20,6 @@ final class SystemStatusMonitor: ObservableObject {
         var diskFree: Int64 = 0
         var diskTotal: Int64 = 0
         var battery: Battery?
-        /// Bytes per second across Wi-Fi/Ethernet interfaces.
         var netUp: Double = 0
         var netDown: Double = 0
         var uptime: TimeInterval = 0
@@ -48,7 +47,6 @@ final class SystemStatusMonitor: ObservableObject {
     }
 
     @Published private(set) var reading = Reading()
-    /// Recent CPU samples (oldest first) for sparklines.
     @Published private(set) var cpuHistory: [Double] = []
 
     enum MemoryAction: Equatable {
@@ -59,28 +57,28 @@ final class SystemStatusMonitor: ObservableObject {
 
     @Published private(set) var memoryAction = MemoryAction.idle
 
-    /// Frees RAM right here, then shows how much was released for a few seconds.
     func freeUpMemory() {
         if case .freeing = memoryAction { return }
-        guard !DemoMode.isEnabled else { return } // demo mode leaves real memory alone
+        guard !DemoMode.isEnabled else { return }
         memoryAction = .freeing(0)
-        Task {
+        let onProgress: @Sendable (Double) -> Void = { [weak self] fraction in
+            Task { @MainActor in
+                if case .freeing = self?.memoryAction { self?.memoryAction = .freeing(fraction) }
+            }
+        }
+        Task { [weak self] in
             let freed = await Task.detached(priority: .userInitiated) {
-                MemoryFreer.freeUp { fraction in
-                    Task { @MainActor [weak self] in
-                        if case .freeing = self?.memoryAction { self?.memoryAction = .freeing(fraction) }
-                    }
-                }
+                MemoryFreer.freeUp(progress: onProgress)
             }.value
-            memoryAction = .freed(freed)
+            guard let self else { return }
+            self.memoryAction = .freed(freed)
             SoundFX.play(.success)
-            refresh()
+            self.refresh()
             try? await Task.sleep(for: .seconds(5))
-            if case .freed = memoryAction { memoryAction = .idle }
+            if case .freed = self.memoryAction { self.memoryAction = .idle }
         }
     }
 
-    /// Rough overall health from free disk, memory and CPU load.
     var health: Health {
         let r = reading
         guard r.diskTotal > 0 else { return .good }
@@ -98,18 +96,44 @@ final class SystemStatusMonitor: ObservableObject {
 
     private var timer: Timer?
     private var lastNet: (up: UInt64, down: UInt64, at: Date)?
+    private var lastCPUTicks: (busy: Double, total: Double)?
+    private var activeObserver: NSObjectProtocol?
 
     func start() {
         guard timer == nil else { return }
         if DemoMode.isEnabled {
-            // Fixed, made-up readings: nothing about this Mac shows.
             reading = DemoData.reading
             cpuHistory = DemoData.cpuHistory
             return
         }
+        // Prime initial CPU tick baseline without blocking any thread
+        var b0 = 0.0, t0 = 0.0
+        if ToolkitReadCPUTicks(&b0, &t0) == 1 {
+            lastCPUTicks = (b0, t0)
+        }
         refresh()
-        timer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
-            Task { @MainActor in self?.refresh() }
+        let scheduled = Timer(timeInterval: 3.0, repeats: true) { [weak self] _ in
+            Task { @MainActor in
+                guard let self else { return }
+                // Skip polling when app is in background and no menu bar popover is key
+                guard NSApp.isActive || NSApp.windows.contains(where: { $0.isVisible && $0.level == .popUpMenu }) else {
+                    return
+                }
+                self.refresh()
+            }
+        }
+        scheduled.tolerance = 0.6
+        RunLoop.main.add(scheduled, forMode: .common)
+        timer = scheduled
+
+        if activeObserver == nil {
+            activeObserver = NotificationCenter.default.addObserver(
+                forName: NSApplication.didBecomeActiveNotification,
+                object: nil,
+                queue: .main
+            ) { [weak self] _ in
+                Task { @MainActor in self?.refresh() }
+            }
         }
     }
 
@@ -120,12 +144,25 @@ final class SystemStatusMonitor: ObservableObject {
 
     private func refresh() {
         let previousNet = lastNet
-        // ToolkitSystemCPUPercent samples ticks ~0.4s apart, so run it off the main thread.
+        let previousTicks = lastCPUTicks
+        let prevReading = reading
+
         Task.detached(priority: .utility) { [weak self] in
             var used: Int64 = 0
             var total: Int64 = 0
             ToolkitSystemMemory(&used, &total)
-            let cpu = ToolkitSystemCPUPercent(0.4)
+
+            var busyTicks = 0.0
+            var totalTicks = 0.0
+            let hasTicks = ToolkitReadCPUTicks(&busyTicks, &totalTicks) == 1
+            var cpu = prevReading.cpuPercent
+            if hasTicks, let prev = previousTicks {
+                let dTotal = totalTicks - prev.total
+                let dBusy = busyTicks - prev.busy
+                if dTotal > 0 {
+                    cpu = min(max(dBusy / dTotal * 100.0, 0), 100)
+                }
+            }
 
             let values = try? URL(fileURLWithPath: "/").resourceValues(
                 forKeys: [.volumeAvailableCapacityForImportantUsageKey, .volumeTotalCapacityKey]
@@ -135,14 +172,14 @@ final class SystemStatusMonitor: ObservableObject {
             var up = 0.0, down = 0.0
             if let previousNet {
                 let dt = max(now.timeIntervalSince(previousNet.at), 0.1)
-                up = Double(net.up &- previousNet.up) / dt
-                down = Double(net.down &- previousNet.down) / dt
-                // Counters reset or wrapped: drop the sample.
-                if net.up < previousNet.up || net.down < previousNet.down { up = 0; down = 0 }
+                if net.up >= previousNet.up && net.down >= previousNet.down {
+                    up = Double(net.up - previousNet.up) / dt
+                    down = Double(net.down - previousNet.down) / dt
+                }
             }
 
             let sample = Reading(
-                cpuPercent: max(cpu, 0),
+                cpuPercent: cpu,
                 memoryUsed: used,
                 memoryTotal: total,
                 diskFree: Int64(values?.volumeAvailableCapacityForImportantUsage ?? 0),
@@ -152,13 +189,29 @@ final class SystemStatusMonitor: ObservableObject {
                 netDown: down,
                 uptime: ProcessInfo.processInfo.systemUptime
             )
+
             await MainActor.run {
-                self?.lastNet = (net.up, net.down, now)
-                self?.reading = sample
-                if var history = self?.cpuHistory {
-                    history.append(sample.cpuPercent)
-                    if history.count > 40 { history.removeFirst(history.count - 40) }
-                    self?.cpuHistory = history
+                guard let self else { return }
+                self.lastNet = (net.up, net.down, now)
+                if hasTicks { self.lastCPUTicks = (busyTicks, totalTicks) }
+
+                var history = self.cpuHistory
+                history.append(sample.cpuPercent)
+                if history.count > 40 { history.removeFirst(history.count - 40) }
+                self.cpuHistory = history
+
+                // Only trigger SwiftUI gauge invalidations when visible rounded metrics changed
+                let meaningfullyChanged =
+                    self.reading.diskTotal == 0
+                    || Int(sample.cpuPercent.rounded()) != Int(self.reading.cpuPercent.rounded())
+                    || Int(sample.memoryPercent.rounded()) != Int(self.reading.memoryPercent.rounded())
+                    || Int(sample.diskPercent.rounded()) != Int(self.reading.diskPercent.rounded())
+                    || sample.battery != self.reading.battery
+                    || Int(sample.netDown / 1024) != Int(self.reading.netDown / 1024)
+                    || Int(sample.netUp / 1024) != Int(self.reading.netUp / 1024)
+
+                if meaningfullyChanged {
+                    self.reading = sample
                 }
             }
         }
@@ -188,7 +241,6 @@ final class SystemStatusMonitor: ObservableObject {
         return nil
     }
 
-    /// Total bytes sent/received on en* interfaces (Wi-Fi and Ethernet).
     nonisolated private static func networkCounters() -> (up: UInt64, down: UInt64) {
         var head: UnsafeMutablePointer<ifaddrs>?
         guard getifaddrs(&head) == 0, let first = head else { return (0, 0) }
@@ -198,7 +250,8 @@ final class SystemStatusMonitor: ObservableObject {
         while let entry = cursor {
             let ifa = entry.pointee
             if let addr = ifa.ifa_addr, addr.pointee.sa_family == UInt8(AF_LINK),
-               String(cString: ifa.ifa_name).hasPrefix("en"),
+               let namePtr = ifa.ifa_name,
+               namePtr[0] == 101 && namePtr[1] == 110, // "en"
                let data = ifa.ifa_data?.assumingMemoryBound(to: if_data.self) {
                 up += UInt64(data.pointee.ifi_obytes)
                 down += UInt64(data.pointee.ifi_ibytes)

@@ -50,7 +50,7 @@ struct SidebarView: View {
                 }
             }
         ) {
-            withAnimation(.spring(response: 0.38, dampingFraction: 0.82)) {
+            withAnimation(.spring(response: 0.22, dampingFraction: 0.88)) {
                 selection = section
             }
         }
@@ -183,11 +183,18 @@ private struct SidebarRow: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .animation(.spring(response: 0.3, dampingFraction: 0.7), value: hover)
-        .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(SidebarHint.space)) } action: { frame = $0 }
+        .animation(.easeOut(duration: 0.12), value: hover)
+        .background {
+            if collapsed {
+                Color.clear
+                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(SidebarHint.space)) } action: { frame = $0 }
+            }
+        }
         .onHover { inside in
             hover = inside
-            onHover(inside ? frame : nil)
+            if collapsed {
+                onHover(inside ? frame : nil)
+            }
         }
         .accessibilityLabel(section.rawValue)
     }

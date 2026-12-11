@@ -69,13 +69,15 @@ public enum ProcessScanner {
             if index % 128 == 0 {
                 await sink.report(Double(index) / visible, "Inspecting running processes…")
             }
-            var pathBuffer = [CChar](repeating: 0, count: 4096)
-            let hasPath = pathBuffer.withUnsafeMutableBufferPointer { buffer -> Bool in
-                ToolkitProcPath(pid, buffer.baseAddress, 4096) == 1
+            var pathBuffer = [UInt8](repeating: 0, count: 4096)
+            let hasPath = pathBuffer.withUnsafeMutableBytes { raw -> Bool in
+                guard let base = raw.baseAddress?.assumingMemoryBound(to: CChar.self) else { return false }
+                return ToolkitProcPath(pid, base, 4096) == 1
             }
             guard hasPath else { continue }
 
-            let path = String(cString: pathBuffer)
+            let len = pathBuffer.firstIndex(of: 0) ?? pathBuffer.count
+            let path = String(decoding: pathBuffer[..<len], as: UTF8.self)
             guard path.hasPrefix("/") else { continue }
 
             var cpuSeconds = 0.0

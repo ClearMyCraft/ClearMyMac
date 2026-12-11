@@ -13,7 +13,12 @@ let package = Package(
         .library(name: "CleaningCore", targets: ["CleaningCore"]),
     ],
     targets: [
-        .target(name: "ScanningCore"),
+        .target(
+            name: "ScanningShims",
+            path: "Sources/ScanningShims",
+            publicHeadersPath: "include"
+        ),
+        .target(name: "ScanningCore", dependencies: ["ScanningShims"]),
         .target(name: "JunkScanning", dependencies: ["ScanningCore"]),
         .target(name: "SpaceLensScanning", dependencies: ["ScanningCore"]),
         .target(name: "CleaningCore", dependencies: ["ScanningCore"]),

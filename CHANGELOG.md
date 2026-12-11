@@ -12,6 +12,11 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   - Discovers central agent worktree pools (`~/.codex/worktrees`, `~/.cursor/worktrees`, `~/.claude/worktrees`), in-repo `.claude/worktrees`, external linked `<repo>/.git/worktrees/*/gitdir` checkouts, and stale deleted worktree metadata, flagging branches with uncommitted local edits.
   - Hard-excludes logins, API keys, MCP configs, and rule files (`auth.json`, `.credentials.json`, `settings.json`, `config.toml`, `mcp.json`, `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`).
 
+### Performance
+- **Kernel-Batched Filesystem Engine (`ScanningShims`)**: Replaced per-file `Foundation.FileManager` / `URLResourceValues` traversal with a C `getattrlistbulk` + 8-worker `dispatch_apply` work-stealing subtree walker (`CMMSumTree` / `CMMReadDirBulk`) using integer `(dev, ino)` hard-link deduplication (`os_unfair_lock`).
+- **Concurrent Multi-Stage Scanners**: Removed the 4-second Smart Care floor; overlapped `CompoundScanTask` categories, `UninstallScanner` `.app` sizing + `~/Library` leftover lookup (`quickInstalledBundleIDs()`), `AIToolsScanner` providers/worktrees, shallow-parallel + deep-sync `SpaceLensScanner`, single-pass dataless-aware `CloudStorageMapper`, and 32 KB `pread` edge-prehashed `ClutterScanner`.
+- **120 Hz Smooth SwiftUI & Glass Pipeline**: Isolated root busy-state observation (`BusyStateObserver`) so progress ticks no longer invalidate all 8 section engines; added bounded `@2x` `96×96` rasterized `FileIcon` caching (`UTType` zero-I/O fast path); replaced `ByteCountFormatter` ICU allocations with zero-allocation `Theme.byteString`; eliminated per-pill live `CABackdropLayer` `.liquidGlass(interactive: true)` & Gaussian entrance blurs; downscaled `AuroraLayerView` to `1.0×` at 18 Hz; precomputed `LensSunburst` hover geometry; and switched `SystemStatusMonitor` to non-blocking Mach CPU tick deltas (`ToolkitReadCPUTicks`) paused when inactive.
+
 ## [0.1.0] - 2026-12-11
 
 ### Added

@@ -202,4 +202,38 @@ final class AIToolsScannerTests: XCTestCase {
         XCTAssertTrue(geminiItems[0].title.contains("22222222"))
         XCTAssertFalse(geminiItems.contains { $0.url.path.contains("11111111-active") })
     }
+
+    func testBulkDirectoryWalkerDeduplicatesHardLinksAndSkipsSymlinks() throws {
+        let root = try makeTempHome()
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let fileA = root.appendingPathComponent("sub/original.bin")
+        try writeBytes(16_384, to: fileA)
+
+        // Hard link to original.bin inside the same tree must only be counted once!
+        let hardLinkB = root.appendingPathComponent("sub/hardlink.bin")
+        try FileManager.default.linkItem(at: fileA, to: hardLinkB)
+
+        // Symlink to outside directory must be ignored
+        let outside = try makeTempHome()
+        defer { try? FileManager.default.removeItem(at: outside) }
+        try writeBytes(65_536, to: outside.appendingPathComponent("external.bin"))
+        try FileManager.default.createSymbolicLink(
+            at: root.appendingPathComponent("sub/escaped-link"),
+            withDestinationURL: outside
+        )
+
+        let attrs = DirectoryWalker.attributes(of: root)
+        XCTAssertNotNil(attrs)
+        XCTAssertEqual(attrs?.size, 16_384)
+
+        var walkedBytes: Int64 = 0
+        var walkedCount = 0
+        DirectoryWalker.walk(root) { item in
+            walkedBytes += item.size
+            walkedCount += 1
+        }
+        XCTAssertEqual(walkedCount, 2)
+        XCTAssertEqual(walkedBytes, 16_384)
+    }
 }
