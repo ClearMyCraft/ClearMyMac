@@ -11,7 +11,7 @@ Only the latest release receives security fixes.
 **Please don't open a public issue for security problems.**
 
 Report it privately through GitHub:
-[**Report a vulnerability**](https://github.com/ClearMyCraft/clearmymac/security/advisories/new).
+[**Report a vulnerability**](https://github.com/ClearMyCraft/ClearMyMac/security/advisories/new).
 
 Please include what you found, how to reproduce it and the version you tested. You'll get an answer within
 7 days, and we'll keep you updated while a fix is prepared. We're happy to credit you in the release notes.

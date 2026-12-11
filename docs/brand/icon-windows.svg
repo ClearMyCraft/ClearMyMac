@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96" fill="none">
+  <defs>
+    <linearGradient id="win-bezel" x1="10" y1="8" x2="86" y2="86" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ffffff" />
+      <stop offset="48%" stop-color="#e3d5ff" />
+      <stop offset="100%" stop-color="#b89ef8" />
+    </linearGradient>
+    <linearGradient id="win-aurora" x1="14" y1="14" x2="82" y2="70" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ff6ac6" />
+      <stop offset="48%" stop-color="#7548ff" />
+      <stop offset="85%" stop-color="#2a166d" />
+      <stop offset="100%" stop-color="#e13ca2" />
+    </linearGradient>
+    <mask id="win-hole">
+      <rect width="96" height="96" fill="#fff" />
+      <circle cx="65.5" cy="63" r="2.2" fill="#000" />
+    </mask>
+  </defs>
+  <path d="M36 73h24l4 9H32l4-9Z" fill="url(#win-bezel)" />
+  <rect x="27" y="81" width="42" height="4.5" rx="2.25" fill="#d9c8ff" />
+  <rect x="8" y="12" width="80" height="62" rx="13" fill="url(#win-bezel)" />
+  <rect x="13" y="17" width="70" height="49" rx="8.5" fill="url(#win-aurora)" />
+  <path d="M48 19v45M15 41.5h66" stroke="#ffffff" stroke-opacity="0.22" stroke-width="1.6" />
+  <path d="M27 21c2 15 8 27 16 36l25-17c-6-7-10-13-11-19H27Z" fill="#ffffff" fill-opacity="0.18" />
+  <path d="M41 37l2-5 2 5 5 2-5 2-2 5-2-5-5-2 5-2Z" fill="#fff" />
+  <path d="M51 27l1.4-3.4 1.4 3.4 3.4 1.4-3.4 1.4-1.4 3.4-1.4-3.4-3.4-1.4 3.4-1.4Z" fill="#fff" />
+  <path d="M33 46l1.3-3 1.3 3 3 1.3-3 1.3-1.3 3-1.3-3-3-1.3 3-1.3Z" fill="#fff" />
+  <path d="M52 42l1.3-3 1.3 3 3 1.3-3 1.3-1.3 3-1.3-3-3-1.3 3-1.3Z" fill="#fff" />
+  <g mask="url(#win-hole)">
+    <path d="M39 56.5 69 36" stroke="#f7f2ff" stroke-width="7" stroke-linecap="round" />
+    <path d="M54.5 46.5 67 64.5" stroke="#ece2ff" stroke-width="6.8" stroke-linecap="round" />
+  </g>
+</svg>
