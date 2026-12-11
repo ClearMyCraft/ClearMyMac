@@ -22,11 +22,11 @@ struct SidebarView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             header
-            VStack(spacing: 4) {
+            VStack(spacing: 3) {
                 ForEach(mainSections) { row($0) }
             }
             .padding(.horizontal, collapsed ? 12 : 14)
-            Spacer(minLength: 12)
+            Spacer(minLength: 8)
             row(.assistant)
                 .padding(.horizontal, collapsed ? 12 : 14)
             footer
@@ -78,7 +78,7 @@ struct SidebarView: View {
         .padding(.horizontal, collapsed ? 0 : 24)
         // Room for the window's close/minimize/zoom buttons above.
         .padding(.top, 46)
-        .padding(.bottom, 22)
+        .padding(.bottom, 16)
     }
 
     private var footer: some View {
@@ -95,8 +95,8 @@ struct SidebarView: View {
         }
         .frame(maxWidth: .infinity, alignment: collapsed ? .center : .leading)
         .padding(.horizontal, collapsed ? 0 : 24)
-        .padding(.top, 10)
-        .padding(.bottom, 16)
+        .padding(.top, 8)
+        .padding(.bottom, 14)
     }
 }
 
@@ -122,6 +122,7 @@ private struct SidebarRow: View {
         case .myClutter: return "folder.fill"
         case .spaceLens: return "magnifyingglass.circle.fill"
         case .cloudCleanup: return "cloud.fill"
+        case .aiTools: return "brain.head.profile.fill"
         case .assistant: return "bubble.left.and.bubble.right.fill"
         }
     }
@@ -163,7 +164,7 @@ private struct SidebarRow: View {
             }
             .frame(maxWidth: .infinity, alignment: collapsed ? .center : .leading)
             .padding(.horizontal, collapsed ? 0 : 14)
-            .padding(.vertical, 12)
+            .padding(.vertical, 10)
             .background {
                 if isSelected {
                     RoundedRectangle(cornerRadius: 16, style: .continuous)

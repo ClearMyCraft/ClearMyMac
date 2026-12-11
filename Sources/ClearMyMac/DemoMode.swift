@@ -37,6 +37,16 @@ enum DemoMode {
 
     static var opensMenuBarPanel: Bool { sectionArgument == "menuBar" }
 
+    /// `--demo-snapshot=<path.png>`: renders the active demo window to a 1600×1071 PNG
+    /// (with rounded macOS frame & drop shadow) after animations settle, then exits.
+    static let snapshotPath: String? = {
+        guard isEnabled else { return nil }
+        let prefix = "--demo-snapshot="
+        return ProcessInfo.processInfo.arguments
+            .first { $0.hasPrefix(prefix) }
+            .map { String($0.dropFirst(prefix.count)) }
+    }()
+
     /// The made-up user's home folder; no real paths appear in demo mode.
     static let home = URL(fileURLWithPath: "/Users/jane", isDirectory: true)
     static let windowSize = NSSize(width: 1280, height: 820)
@@ -57,8 +67,80 @@ enum DemoMode {
         if let window = NSApp.windows.first(where: { $0.identifier?.rawValue.hasPrefix("main") == true }) {
             window.setContentSize(windowSize)
             window.center()
+            NSApp.activate(ignoringOtherApps: true)
+            window.makeKeyAndOrderFront(nil)
+            if let outPath = snapshotPath {
+                Task { @MainActor in
+                    try? await Task.sleep(for: .seconds(2.4))
+                    NSApp.activate(ignoringOtherApps: true)
+                    window.makeKeyAndOrderFront(nil)
+                    writeWindowSnapshot(window: window, to: outPath)
+                    NSApp.terminate(nil)
+                }
+            }
         }
         if opensMenuBarPanel { showMenuBarPanel(menuBarPanel) }
+    }
+
+    @MainActor
+    private static func writeWindowSnapshot(window: NSWindow, to outputPath: String) {
+        guard let view = window.contentView?.superview ?? window.contentView else { return }
+        view.layoutSubtreeIfNeeded()
+        guard let captured = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return }
+        view.cacheDisplay(in: view.bounds, to: captured)
+        let windowImage = NSImage(size: view.bounds.size)
+        windowImage.addRepresentation(captured)
+
+        let canvasW = 1600, canvasH = 1071
+        let winRect = NSRect(x: 65, y: 85, width: 1470, height: 942)
+        let cornerRadius: CGFloat = 15
+
+        guard let outRep = NSBitmapImageRep(
+            bitmapDataPlanes: nil,
+            pixelsWide: canvasW,
+            pixelsHigh: canvasH,
+            bitsPerSample: 8,
+            samplesPerPixel: 4,
+            hasAlpha: true,
+            isPlanar: false,
+            colorSpaceName: .deviceRGB,
+            bytesPerRow: 0,
+            bitsPerPixel: 0
+        ), let ctx = NSGraphicsContext(bitmapImageRep: outRep) else { return }
+
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = ctx
+        ctx.imageInterpolation = .high
+
+        let rounded = NSBezierPath(roundedRect: winRect, xRadius: cornerRadius, yRadius: cornerRadius)
+
+        // 1. macOS ambient + directional drop shadow
+        NSGraphicsContext.saveGraphicsState()
+        let shadow = NSShadow()
+        shadow.shadowOffset = NSSize(width: 0, height: -20)
+        shadow.shadowBlurRadius = 46
+        shadow.shadowColor = NSColor(calibratedWhite: 0, alpha: 0.52)
+        shadow.set()
+        NSColor(calibratedRed: 0.04, green: 0.04, blue: 0.09, alpha: 1).setFill()
+        rounded.fill()
+        NSGraphicsContext.restoreGraphicsState()
+
+        // 2. Clipped window content
+        NSGraphicsContext.saveGraphicsState()
+        rounded.addClip()
+        windowImage.draw(in: winRect, from: .zero, operation: .sourceOver, fraction: 1.0)
+        NSGraphicsContext.restoreGraphicsState()
+
+        // 3. Subtle window rim matching macOS dark-mode glass border
+        NSColor(calibratedWhite: 1.0, alpha: 0.14).setStroke()
+        rounded.lineWidth = 1.0
+        rounded.stroke()
+
+        NSGraphicsContext.restoreGraphicsState()
+
+        if let png = outRep.representation(using: .png, properties: [:]) {
+            try? png.write(to: URL(fileURLWithPath: outputPath))
+        }
     }
 
     @MainActor private static var panelWindow: NSPanel?
@@ -548,6 +630,164 @@ enum DemoData {
               (url("~/Library/Caches/com.dropbox.DropboxMac"), 306 * MB)]),
             (provider("Google Drive", "~/Library/CloudStorage/GoogleDrive", local: 2.3, cloudOnly: 9.4, items: 1_904, dataless: 860),
              [(url("~/Library/Application Support/Google/DriveFS"), 884 * MB)]),
+        ]
+    }
+
+    // MARK: AI Tools
+
+    static var aiArtifacts: [AIToolArtifact] {
+        [
+            // 1. Reconstructible Caches, Logs & VM Sandboxes (defaultSelected: true)
+            AIToolArtifact(
+                provider: .claude,
+                category: .cachesAndLogs,
+                title: "Claude Desktop Linux VM Sandbox",
+                subtitle: "Headless Cowork VM image; recreated on demand if Cowork runs",
+                url: url("~/Library/Application Support/Claude/vm_bundles"),
+                bytes: gb(6.84),
+                modified: daysAgo(1.2),
+                cleanChildrenOnly: true
+            ),
+            AIToolArtifact(
+                provider: .claude,
+                category: .cachesAndLogs,
+                title: "Claude Desktop Simulator Builds",
+                subtitle: "Cached local preview & simulator bundles",
+                url: url("~/Library/Application Support/Claude/simulator-builds"),
+                bytes: gb(1.92),
+                modified: daysAgo(3.0),
+                cleanChildrenOnly: true
+            ),
+            AIToolArtifact(
+                provider: .chatgptCodex,
+                category: .cachesAndLogs,
+                title: "OpenAI Codex App Cache",
+                subtitle: "Desktop Codex app cache & update bundles",
+                url: url("~/Library/Caches/Codex"),
+                bytes: 642 * MB,
+                modified: daysAgo(0.4),
+                cleanChildrenOnly: true
+            ),
+            AIToolArtifact(
+                provider: .editors,
+                category: .cachesAndLogs,
+                title: "Cursor CachedData & VSIX Archives",
+                subtitle: "Versioned Electron V8 snapshots & downloaded extension packages",
+                url: url("~/Library/Application Support/Cursor/CachedData"),
+                bytes: 486 * MB,
+                modified: daysAgo(0.8),
+                cleanChildrenOnly: true
+            ),
+            AIToolArtifact(
+                provider: .gemini,
+                category: .cachesAndLogs,
+                title: "Google Gemini macOS Cache",
+                subtitle: "Official Gemini desktop app cache",
+                url: url("~/Library/Caches/com.google.GeminiMacOS"),
+                bytes: 238 * MB,
+                modified: daysAgo(0.5),
+                cleanChildrenOnly: true
+            ),
+            AIToolArtifact(
+                provider: .grok,
+                category: .cachesAndLogs,
+                title: "xAI Grok Desktop & CLI Cache",
+                subtitle: "~/.grok/cache (preserves auth.json & config.toml)",
+                url: url("~/.grok/cache"),
+                bytes: 164 * MB,
+                modified: daysAgo(1.5),
+                cleanChildrenOnly: true
+            ),
+
+            // 2. Agent Git Worktrees (opt-in, dirty branch protected)
+            AIToolArtifact(
+                provider: .claude,
+                category: .worktrees,
+                title: "Claude Worktree · weather-app (feat-liquid-glass)",
+                subtitle: "Clean checkout · branch claude/feat-liquid-glass · ~/Developer/weather-app/.claude/worktrees/feat-liquid-glass",
+                url: url("~/Developer/weather-app/.claude/worktrees/feat-liquid-glass"),
+                bytes: gb(2.34),
+                modified: daysAgo(4.0),
+                cleanChildrenOnly: false,
+                worktree: WorktreeStatus(parentRepoName: "weather-app", branchLabel: "claude/feat-liquid-glass", hasUncommittedChanges: false)
+            ),
+            AIToolArtifact(
+                provider: .chatgptCodex,
+                category: .worktrees,
+                title: "OpenAI Worktree · tracker-ios (refactor-sync)",
+                subtitle: "Clean checkout · branch codex/refactor-sync · ~/.codex/worktrees/8a2c/tracker-ios",
+                url: url("~/.codex/worktrees/8a2c/tracker-ios"),
+                bytes: gb(1.78),
+                modified: daysAgo(6.5),
+                cleanChildrenOnly: false,
+                worktree: WorktreeStatus(parentRepoName: "tracker-ios", branchLabel: "codex/refactor-sync", hasUncommittedChanges: false)
+            ),
+            AIToolArtifact(
+                provider: .editors,
+                category: .worktrees,
+                title: "AI Editors Worktree · portfolio-site (wip-theme)",
+                subtitle: "⚠️ Has uncommitted edits · branch cursor/wip-theme · ~/.cursor/worktrees/portfolio-site/wip-theme",
+                url: url("~/.cursor/worktrees/portfolio-site/wip-theme"),
+                bytes: 612 * MB,
+                modified: daysAgo(0.2),
+                cleanChildrenOnly: false,
+                worktree: WorktreeStatus(parentRepoName: "portfolio-site", branchLabel: "cursor/wip-theme", hasUncommittedChanges: true)
+            ),
+
+            // 3. Opt-in Memories, Sessions & Generated Media
+            AIToolArtifact(
+                provider: .claude,
+                category: .memoriesAndHistory,
+                title: "Claude Code Transcripts · Developer/weather-app",
+                subtitle: "JSONL conversation & subagent logs in ~/.claude/projects/-Users-jane-Developer-weather-app",
+                url: url("~/.claude/projects/-Users-jane-Developer-weather-app"),
+                bytes: gb(1.86),
+                modified: daysAgo(0.3),
+                cleanChildrenOnly: true,
+                excludedChildNames: ["memory"]
+            ),
+            AIToolArtifact(
+                provider: .chatgptCodex,
+                category: .memoriesAndHistory,
+                title: "Codex Generated Images",
+                subtitle: "Local images generated during Codex sessions",
+                url: url("~/.codex/generated_images"),
+                bytes: gb(1.42),
+                modified: daysAgo(2.1),
+                cleanChildrenOnly: true
+            ),
+            AIToolArtifact(
+                provider: .claude,
+                category: .memoriesAndHistory,
+                title: "Claude Auto-Memory · Developer/weather-app",
+                subtitle: "Project MEMORY.md notes in ~/.claude/projects/-Users-jane-Developer-weather-app/memory",
+                url: url("~/.claude/projects/-Users-jane-Developer-weather-app/memory"),
+                bytes: 18 * MB,
+                modified: daysAgo(1.0),
+                cleanChildrenOnly: true
+            ),
+
+            // 4. Opt-in Local Model Weights
+            AIToolArtifact(
+                provider: .localModels,
+                category: .modelWeights,
+                title: "HuggingFace Hub Downloaded Models",
+                subtitle: "Cached weights & datasets in ~/.cache/huggingface/hub (opt-in)",
+                url: url("~/.cache/huggingface/hub"),
+                bytes: gb(4.80),
+                modified: daysAgo(8.0),
+                cleanChildrenOnly: true
+            ),
+            AIToolArtifact(
+                provider: .localModels,
+                category: .modelWeights,
+                title: "Ollama Local LLM Weights",
+                subtitle: "Pulled Ollama models in ~/.ollama/models (opt-in)",
+                url: url("~/.ollama/models"),
+                bytes: gb(3.64),
+                modified: daysAgo(11.0),
+                cleanChildrenOnly: true
+            ),
         ]
     }
 

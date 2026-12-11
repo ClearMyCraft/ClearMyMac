@@ -40,6 +40,7 @@ enum Section: String, CaseIterable, Identifiable {
     case myClutter = "My Clutter"
     case spaceLens = "Space Lens"
     case cloudCleanup = "Cloud Cleanup"
+    case aiTools = "AI Tools"
     case assistant = "Assistant"
 
     var id: String { rawValue }
@@ -53,6 +54,7 @@ enum Section: String, CaseIterable, Identifiable {
         case .myClutter: return "folder.badge.gearshape"
         case .spaceLens: return "circle.hexagongrid.circle"
         case .cloudCleanup: return "cloud"
+        case .aiTools: return "brain.head.profile"
         case .assistant: return "bubble.left.and.text.bubble.right"
         }
     }

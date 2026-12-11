@@ -17,8 +17,8 @@ ClearMyMac is a native **Swift 6** package (`Package.swift`) compiled as a singl
 ### Layer 1 — Executable SwiftUI App (`Sources/ClearMyMac`)
 
 - **`GlassKit.swift` & `Theme.swift`:** Implements macOS 26 native Liquid Glass materials with automatic translucent fallback on macOS 14 Sonoma and macOS 15 Sequoia.
-- **Section Engines & Views:** Nine dedicated feature views (`SmartScanView`, `UninstallerView`, `SpaceLensView`, `PerformanceSection`, `ProtectionSection`, `MyClutterSection`, `CloudCleanupSection`, `AssistantSection`, and `MenuBarPanel`).
-- **`DemoMode.swift` (`--demo`):** Injects deterministic synthetic findings across all nine tools without reading the local disk, and turns every destructive button into a safe no-op for UI testing and `scripts/screenshots.sh`.
+- **Section Engines & Views:** Ten dedicated feature views (`SmartScanView`, `UninstallerView`, `SpaceLensView`, `PerformanceSection`, `ProtectionSection`, `MyClutterSection`, `CloudCleanupSection`, `AIToolsSection`, `AssistantSection`, and `MenuBarPanel`).
+- **`DemoMode.swift` (`--demo`):** Injects deterministic synthetic findings across all ten tools without reading the local disk, and turns every destructive button into a safe no-op for UI testing and `scripts/screenshots.sh`.
 
 ### Layer 2 — Domain Scanner Modules
 
@@ -27,7 +27,7 @@ ClearMyMac is a native **Swift 6** package (`Package.swift`) compiled as a singl
 | `JunkScanning` | System caches, logs, Trash bins, and Xcode/developer caches | `JunkKnowledgeBase`, `CategoryScanTask`, `SmartScanTaskFactory` |
 | `UninstallerScanning` | Installed `.app` enumeration & 13-folder `~/Library` leftover matching | `ApplicationsMapper`, `LeftoverLocator`, `ApplicationsTerminator` |
 | `SpaceLensScanning` | Concurrent hierarchical disk-usage tree & directory size aggregation | `SpaceLensScanner`, `SpaceLensNode` |
-| `ToolkitScanning` (+ `ToolkitShims` C target) | Login items, background agents, live processes, browser extensions, privacy traces, cloud caches, and large/old clutter | `StartupItemsScanner`, `ProcessScanner`, `BrowserExtensionScanner`, `CloudStorageMapper`, `ClutterScanner` |
+| `ToolkitScanning` (+ `ToolkitShims` C target) | Login items, background agents, live processes, browser extensions, privacy traces, cloud caches, large/old clutter, and AI tools & coding-agent worktrees | `StartupItemsScanner`, `ProcessScanner`, `BrowserExtensionScanner`, `CloudStorageMapper`, `ClutterScanner`, `AIToolsScanner` |
 
 ### Layer 3 — Composable Foundation & Safe Removal
 

@@ -39,6 +39,7 @@ extension Section {
         case .myClutter: colors = [Color(red: 1.0, green: 0.45, blue: 0.70), Color(red: 0.70, green: 0.35, blue: 1.0)]
         case .spaceLens: colors = [Color(red: 0.45, green: 0.45, blue: 1.0), Color(red: 0.25, green: 0.85, blue: 1.0)]
         case .cloudCleanup: colors = [Color(red: 0.45, green: 0.80, blue: 1.0), Color(red: 0.35, green: 0.50, blue: 0.95)]
+        case .aiTools: colors = [Color(red: 0.62, green: 0.38, blue: 1.0), Color(red: 1.0, green: 0.36, blue: 0.68)]
         case .assistant: colors = [Color(red: 1.0, green: 0.50, blue: 0.45), Color(red: 0.95, green: 0.30, blue: 0.75)]
         }
         return LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing)
@@ -53,6 +54,7 @@ extension Section {
         case .myClutter: return Theme.glowPink
         case .spaceLens: return Color(red: 0.35, green: 0.65, blue: 1.0)
         case .cloudCleanup: return Color(red: 0.40, green: 0.70, blue: 1.0)
+        case .aiTools: return Color(red: 0.72, green: 0.42, blue: 1.0)
         case .assistant: return Color(red: 1.0, green: 0.40, blue: 0.60)
         }
     }
@@ -432,6 +434,8 @@ extension Section {
             return AuroraPalette(primary: RGB(r: 0.42, g: 0.42, b: 1.0), secondary: RGB(r: 0.22, g: 0.82, b: 1.0), accent: RGB(r: 0.75, g: 0.45, b: 1.0))
         case .cloudCleanup:
             return AuroraPalette(primary: RGB(r: 0.45, g: 0.78, b: 1.0), secondary: RGB(r: 0.35, g: 0.48, b: 0.95), accent: RGB(r: 0.80, g: 0.70, b: 1.0))
+        case .aiTools:
+            return AuroraPalette(primary: RGB(r: 0.56, g: 0.36, b: 1.0), secondary: RGB(r: 0.96, g: 0.34, b: 0.70), accent: RGB(r: 0.25, g: 0.86, b: 1.0))
         case .assistant:
             return AuroraPalette(primary: RGB(r: 1.0, g: 0.48, b: 0.42), secondary: RGB(r: 0.95, g: 0.28, b: 0.72), accent: RGB(r: 1.0, g: 0.72, b: 0.40))
         }

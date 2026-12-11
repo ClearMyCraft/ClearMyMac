@@ -98,6 +98,21 @@ func testMyNewVendorHelperIsProtectedWhileInstalled() {
 
 ---
 
+## Recipe C: Adding an AI Tool or Coding Agent Path (`ToolkitScanning`)
+
+Open [`Sources/ToolkitScanning/AIToolsScanner.swift`](../Sources/ToolkitScanning/AIToolsScanner.swift).
+
+`AIToolsScanner` categorizes AI desktop app and CLI coding-agent storage (Claude & Claude Code, ChatGPT & Codex, Gemini & Antigravity, xAI Grok, Cursor/Windsurf/Copilot, and Ollama/LM Studio/HuggingFace) into four strict safety tiers:
+
+- **`.cachesAndLogs` (`defaultSelected: true`):** 100% reconstructible caches, logs, shell snapshots, and VM sandboxes.
+- **`.worktrees` (`defaultSelected: false`):** Parallel agent git worktrees (with automatic uncommitted-change detection via `git status --porcelain`).
+- **`.memoriesAndHistory` (`defaultSelected: false`):** Opt-in local transcripts, auto-memories, and generated media.
+- **`.modelWeights` (`defaultSelected: false`):** Opt-in multi-gigabyte local LLM downloads.
+
+To add a new AI tool cache or opt-in artifact, append a `Spec` entry to `AIToolsScanner.specs` (never targeting credentials, `auth.json`, `settings.json`, `config.toml`, `mcp.json`, or `CLAUDE.md` / `AGENTS.md` / `GEMINI.md` instruction files), and add a test in [`Tests/ToolkitScanningTests/AIToolsScannerTests.swift`](../Tests/ToolkitScanningTests/AIToolsScannerTests.swift).
+
+---
+
 ## Verify Locally & Open Your PR
 
 ```bash
