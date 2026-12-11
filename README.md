@@ -1,94 +1,85 @@
-<p align="center">
-  <a href="https://clearmycraft.com">
-    <img src="docs/brand/clearmycraft-logo-tight-1024.png" width="34" height="34" alt="Clear My Craft crest" align="absmiddle">
-    &nbsp;<b>CLEAR MY CRAFT</b>
-  </a>
-</p>
+<div align="center">
 
-<p align="center">
-  <img src="Resources/LogoMark.png" width="132" height="132" alt="ClearMyMac icon: a 3D Mac display with aurora liquid-glass screen, squeegee sweep and four sparkles">
-</p>
+<a href="https://clearmycraft.com/clearmymac">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/brand/banners/clearmymac-hero-dark.png">
+    <source media="(prefers-color-scheme: light)" srcset="docs/brand/banners/clearmymac-hero-light.png">
+    <img alt="ClearMyMac — Free, open-source macOS cleaner, app uninstaller & Space Lens disk map in pure Swift 6" src="docs/brand/banners/clearmymac-hero-dark.png" width="100%">
+  </picture>
+</a>
 
-<h1 align="center">ClearMyMac</h1>
+<br>
 
-<p align="center">
-  <b>A free, open-source Mac cleaner, app uninstaller, and disk space visualizer with a native liquid-glass interface.</b><br>
-  Clean system junk and developer caches, uninstall apps with scattered <code>~/Library</code> leftovers, map your SSD,<br>
-  and monitor live Mac health — built in pure Swift 6, 100% offline, and yours.
-</p>
-
-<p align="center">
+<p>
   <a href="https://github.com/ClearMyCraft/ClearMyMac/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/ClearMyCraft/ClearMyMac/actions/workflows/ci.yml/badge.svg?style=flat-square"></a>
   <a href="https://github.com/ClearMyCraft/ClearMyMac/releases"><img alt="Release" src="https://img.shields.io/github/v/release/ClearMyCraft/ClearMyMac?include_prereleases&sort=semver&style=flat-square&color=7a5af8"></a>
   <a href="https://github.com/ClearMyCraft/ClearMyMac/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/ClearMyCraft/ClearMyMac/total?style=flat-square&color=10b981"></a>
   <img alt="100% Swift 6" src="https://img.shields.io/badge/100%25-Swift%206-F05138?style=flat-square&logo=swift&logoColor=white">
   <img alt="macOS 14+ · Apple Silicon & Intel" src="https://img.shields.io/badge/macOS%2014%2B-Apple%20Silicon%20%26%20Intel-111827?style=flat-square&logo=apple">
+  <img alt="Privacy: 100% Offline" src="https://img.shields.io/badge/privacy-0%20network%20calls-0ea5e9?style=flat-square">
   <a href="LICENSE"><img alt="License: GPL-3.0-or-later" src="https://img.shields.io/badge/license-GPL--3.0--or--later-2563eb?style=flat-square"></a>
 </p>
 
-<p align="center">
-  <a href="https://clearmycraft.com/clearmymac"><b>ClearMyMac on clearmycraft.com</b></a> ·
-  <a href="https://github.com/ClearMyCraft/ClearMyMac/releases/latest"><b>Download (.dmg)</b></a> ·
-  <a href="https://github.com/ClearMyCraft/ClearMyMac/releases/tag/nightly">Nightly Build</a> ·
-  <a href="https://clearmycraft.com/roadmap">All Clear My Craft Apps</a>
+<p>
+  <a href="https://clearmycraft.com/clearmymac"><b>Official Page</b></a> ·
+  <a href="https://github.com/ClearMyCraft/ClearMyMac/releases"><b>Download (.dmg)</b></a> ·
+  <a href="https://github.com/ClearMyCraft/ClearMyMac/releases/tag/nightly"><b>Nightly Build</b></a> ·
+  <a href="docs/ADDING_RULES.md"><b>Add a Rule in 5 Min</b></a> ·
+  <a href="docs/ARCHITECTURE.md"><b>Architecture</b></a> ·
+  <a href="https://github.com/ClearMyCraft/ClearMyMac/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22"><b>Good First Issues</b></a> ·
+  <a href="https://github.com/ClearMyCraft/ClearMyMac/discussions"><b>Discussions</b></a>
 </p>
 
-<br>
+</div>
 
-<p align="center">
-  <img src="docs/screenshots/smart-care.png" width="920" alt="ClearMyMac Smart Care screen showing 11.65 GB of system junk, Trash bins and development caches grouped into transparent selection cards">
-  <br>
-  <sub><b>Smart Care</b> — One scan across system junk, Trash bins, and developer build caches, with per-category review cards.<br>
-  <i>All screenshots are rendered in built-in <code>--demo</code> mode using synthetic sample data.</i></sub>
-</p>
-
-> [!NOTE]
-> **ClearMyMac is built in the open for the whole world to participate in.** System cleaners touch your most personal files, so every path rule, predicate, and universal build is public and auditable. [**Propose a cleanup rule**](https://github.com/ClearMyCraft/ClearMyMac/issues/new/choose), [**join Discussions**](https://github.com/ClearMyCraft/ClearMyMac/discussions), or read [**CONTRIBUTING.md**](CONTRIBUTING.md).
-
-<p align="center">
-  <a href="#features">Features</a> ·
-  <a href="#visual-tour">Visual Tour</a> ·
-  <a href="#install">Install</a> ·
-  <a href="#build-from-source">Build from Source</a> ·
-  <a href="#architecture">Architecture</a> ·
-  <a href="#roadmap">Roadmap</a> ·
-  <a href="#the-clear-my-craft-family">Clear My Craft Family</a> ·
-  <a href="CONTRIBUTING.md">Contributing</a>
-</p>
-
-<br>
+> [!TIP]
+> **Want to contribute your first open-source Swift PR in 5 minutes?** Read our step-by-step [**Adding a Cleanup or Uninstaller Rule tutorial (`docs/ADDING_RULES.md`)**](docs/ADDING_RULES.md) or grab an open [**`good first issue`**](https://github.com/ClearMyCraft/ClearMyMac/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22). Not writing Swift today? [**Propose a safe app cache / leftover path**](https://github.com/ClearMyCraft/ClearMyMac/issues/new?template=scanner_rule.yml)!
 
 <table>
   <tr>
     <td width="25%" valign="top">
       <h3>🔒 100% Local &amp; Private</h3>
-      Every scanner runs exclusively on your Mac. Zero analytics, zero accounts, zero crash beacons, and zero network calls.
+      Every scanner runs exclusively on your Mac. Zero analytics, zero accounts, zero crash beacons, and zero network code in the binary.
     </td>
     <td width="25%" valign="top">
       <h3>🗑️ Trash-First Safety</h3>
-      Nothing is deleted until you inspect and confirm it. Removals go to macOS Trash wherever possible so you stay in control.
+      Nothing is deleted until you inspect and confirm it. Removals go to macOS Trash first via <code>FileManager.trashItem</code> wherever possible.
     </td>
     <td width="25%" valign="top">
       <h3>⚡ Pure Swift 6 (~5.5 MB)</h3>
-      A featherweight native SwiftUI universal binary (<code>arm64</code> + <code>x86_64</code>) with macOS 26 Liquid Glass — no Electron, no background bloat.
+      A featherweight native SwiftUI universal binary (<code>arm64</code> + <code>x86_64</code>) with macOS 26 Liquid Glass — no Electron, no root daemons.
     </td>
     <td width="25%" valign="top">
       <h3>🧩 Composable Rules</h3>
-      Every cleanup rule is a small, unit-tested Swift predicate (path, age, size, bundle ID) that anyone can audit or extend.
+      Every cleanup rule is a small, symlink-safe, unit-tested Swift predicate (path, age, size, bundle ID) anyone can audit or extend.
     </td>
   </tr>
 </table>
 
-<br>
+<p align="center">
+  <img src="docs/screenshots/smart-care.png" width="940" alt="ClearMyMac Smart Care screen showing 11.65 GB of system junk, Trash bins and development caches grouped into transparent selection cards">
+  <br>
+  <sub><b>Smart Care</b> — Unified scan across system junk, Trash bins, and developer build caches, with per-category review cards.<br>
+  <i>All repository screenshots are captured in built-in <code>--demo</code> mode using synthetic sample data.</i></sub>
+</p>
 
-## Features
+## Why ClearMyMac Exists
 
-Nine focused tools inside one native macOS app:
+| Capability | **ClearMyMac (Open Source)** | Commercial Cleaners | Manual Finder / `rm -rf` |
+| :--- | :--- | :--- | :--- |
+| **Cost &amp; License** | **100% Free forever · `GPL-3.0-or-later`** | \$35–\$90/yr subscription or 500 MB trial cap | Free |
+| **Telemetry &amp; Privacy** | **0 network calls · 100% offline** | Analytics SDKs, accounts, upsell popups | Offline |
+| **Deletion Safety** | **Explicit review + macOS Trash-first** | Opaque one-click cleanup rules | High risk of permanent data loss |
+| **App Footprint** | **~5.5 MB pure Swift 6 universal binary** | 150–400 MB bundle + persistent root helpers | Built-in |
+| **App Uninstaller** | **Groups `.app` + 13 `~/Library` locations** | Closed proprietary database | Leaves orphan caches &amp; containers |
+| **Auditability** | **Every predicate &amp; CI build open on GitHub** | Closed-source binary | Manual inspection |
+
+## Nine Native Tools in One App
 
 | Tool | What it does |
 | :--- | :--- |
 | ✨ **Smart Care** | Unified scan across system junk, app caches, logs, development build artifacts (`DerivedData`, simulators), and Trash bins with per-category selection cards. |
-| 📦 **Applications** | Complete app uninstaller that locates the `.app` bundle alongside scattered preferences, caches, containers, and `Application Support` leftovers in `~/Library`. |
+| 📦 **Applications** | Complete app uninstaller that locates the `.app` bundle alongside scattered preferences, caches, containers, and `Application Support` leftovers across 13 `~/Library` directories. |
 | 🔭 **Space Lens** | Interactive multi-level visual map of folders and files filling your drive so multi-gigabyte directories stand out immediately. |
 | ⚡ **Performance** | Review login items and background launch agents, inspect heavy CPU/memory processes, and free up purgeable memory. |
 | 🛡️ **Protection** | Clear local privacy traces and audit installed browser extensions from a single screen. |
@@ -96,8 +87,6 @@ Nine focused tools inside one native macOS app:
 | ☁️ **Cloud Cleanup** | Spot local copies of synced cloud-storage files occupying physical SSD space. |
 | 💬 **Assistant** | At-a-glance digest of findings across every scanner with one-click shortcuts to review or clean. |
 | 📊 **Menu Bar Panel** | Live CPU, memory, battery, disk capacity, Wi-Fi throughput, and uptime gauges always one click away in the macOS menu bar. |
-
-<br>
 
 ## Visual Tour
 
@@ -108,14 +97,14 @@ Nine focused tools inside one native macOS app:
       <br>
       <sub><b>Space Lens</b> — Drill down interactively into folders and files occupying your disk.</sub>
       <h3>See where every gigabyte went</h3>
-      Navigate your home folder or external volumes visually without waiting on clunky terminal trees. Spot bloated caches, forgotten VM images, and oversized media folders in seconds, then reveal in Finder or move straight to Trash.
+      Navigate your home folder or external volumes visually without waiting on terminal trees. Spot bloated caches, forgotten VM images, and oversized media folders in seconds, then reveal in Finder or move straight to Trash.
     </td>
     <td width="50%" valign="top">
       <img src="docs/screenshots/applications.png" alt="ClearMyMac Applications uninstaller showing associated ~/Library leftovers" width="100%">
       <br>
       <sub><b>Applications</b> — Uninstall apps cleanly together with hidden <code>~/Library</code> leftovers.</sub>
       <h3>Uninstall without orphan clutter</h3>
-      Dragging an app to the Trash leaves megabytes or gigabytes behind in <code>Application Support</code>, <code>Caches</code>, <code>Containers</code>, and <code>Preferences</code>. ClearMyMac groups every associated path under each app so you can review and remove them together.
+      Dragging an app to the Trash leaves megabytes or gigabytes behind in <code>Application Support</code>, <code>Caches</code>, <code>Containers</code>, and <code>Preferences</code>. ClearMyMac groups every associated path under each app while protecting shared vendor helpers.
     </td>
   </tr>
   <tr>
@@ -140,7 +129,7 @@ Nine focused tools inside one native macOS app:
       <br>
       <sub><b>My Clutter</b> — Filter large, stale downloads and archives by size and age.</sub>
       <h3>Reclaim space from forgotten files</h3>
-      Quickly surface multi-gigabyte `.dmg` installers, `.zip` archives, old recordings, and stale downloads sitting untouched for months.
+      Quickly surface multi-gigabyte <code>.dmg</code> installers, <code>.zip</code> archives, old screen recordings, and stale downloads sitting untouched for months.
     </td>
     <td width="50%" valign="top">
       <img src="docs/screenshots/assistant.png" alt="ClearMyMac Assistant overview screen summarizing scanner findings" width="100%">
@@ -160,79 +149,51 @@ Nine focused tools inside one native macOS app:
 
 ## Install
 
-### Download Prebuilt Universal Binary (macOS 14 Sonoma+)
-
-| Channel | Artifact | Architecture | Checksums |
+| Channel | Artifact | Architecture | Integrity |
 | :--- | :--- | :--- | :--- |
 | **Latest Release** | [`ClearMyMac-<ver>.dmg`](https://github.com/ClearMyCraft/ClearMyMac/releases/latest) / `.zip` | Universal (`arm64` Apple Silicon + `x86_64` Intel) | `SHA256SUMS.txt` |
-| **Rolling Nightly** | [`ClearMyMac Nightly`](https://github.com/ClearMyCraft/ClearMyMac/releases/tag/nightly) (`.dmg` & `.zip`) | Universal (`arm64` + `x86_64`) from `main` | `SHA256SUMS.txt` |
+| **Rolling Nightly** | [`ClearMyMac Nightly`](https://github.com/ClearMyCraft/ClearMyMac/releases/tag/nightly) (`.dmg` &amp; `.zip`) | Universal (`arm64` + `x86_64`) from `main` | `SHA256SUMS.txt` |
 
-1. Download the latest `.dmg` from [**GitHub Releases**](https://github.com/ClearMyCraft/ClearMyMac/releases) (stable or rolling [**Nightly**](https://github.com/ClearMyCraft/ClearMyMac/releases/tag/nightly)).
-2. *(Optional)* Verify the download against `SHA256SUMS.txt`:
+1. Download the `.dmg` from [**GitHub Releases**](https://github.com/ClearMyCraft/ClearMyMac/releases) (stable or rolling [**Nightly**](https://github.com/ClearMyCraft/ClearMyMac/releases/tag/nightly)).
+2. *(Optional)* Verify your download checksum:
    ```bash
    shasum -a 256 -c SHA256SUMS.txt --ignore-missing
    ```
 3. Open the `.dmg` and drag **ClearMyMac** into **Applications**.
-4. **First launch note:** Community builds that are ad-hoc signed rather than signed with a paid Apple Developer ID certificate will show a macOS Gatekeeper prompt on first launch. Open **System Settings → Privacy & Security** and click **Open Anyway** once.
+4. **First launch on macOS Gatekeeper:** Community builds that are ad-hoc signed without an Apple Developer ID certificate show a one-time notice on first launch. Open **System Settings → Privacy &amp; Security** and click **Open Anyway** once.
+5. **Optional Full Disk Access:** Grant **Full Disk Access** under **System Settings → Privacy &amp; Security → Full Disk Access** so Smart Care can inspect protected third-party app caches and Trash bins.
 
-> [!TIP]
-> **Full Disk Access (optional):** To scan protected third-party app caches and Trash bins across your user profile, open **System Settings → Privacy & Security → Full Disk Access** and enable **ClearMyMac**.
->
-> **macOS compatibility:** Requires **macOS 14 Sonoma** or newer. The native Liquid Glass material activates automatically on **macOS 26** and falls back cleanly on macOS 14 and 15.
+## Build from Source &amp; Demo Mode
 
-## Build from Source
-
-Requires **Xcode 26** (Swift 6.2 or later).
+Requires **Xcode 26** (Swift 6.2+) on macOS 14 Sonoma or newer:
 
 ```bash
 git clone https://github.com/ClearMyCraft/ClearMyMac.git
 cd ClearMyMac
-swift test                  # run the unit test suite
-./build_app.sh              # build build/ClearMyMac.app
+swift test --parallel                 # run unit tests in temporary fixtures
+UNIVERSAL=1 ./build_app.sh            # build universal arm64 + x86_64 app bundle
 open build/ClearMyMac.app
 ```
 
-Packaging & universal build options:
+Launch synthetic **`--demo` mode** (zero disk scanning, all destructive operations disabled — safe for UI work and `scripts/screenshots.sh`):
 
 ```bash
-UNIVERSAL=1 ./build_app.sh            # universal arm64 + x86_64 release bundle
-VERSION=1.0.0 ./build_app.sh          # stamp semantic version into Info.plist
-scripts/package.sh 1.0.0              # create dist/*.dmg, *.zip, and SHA256SUMS.txt
-scripts/screenshots.sh                # recapture all README screenshots in --demo mode
-```
-
-### Safe Synthetic Demo Mode (`--demo`)
-
-```bash
-open build/ClearMyMac.app --args --demo
 open build/ClearMyMac.app --args --demo --demo-section=spaceLens
 ```
 
-`--demo` populates every section with deterministic synthetic sample data without scanning your disk, and disables all destructive clean/remove/uninstall/quit operations so it is 100% safe for UI development, reviews, and screenshots (`smartCare`, `applications`, `performance`, `protection`, `myClutter`, `spaceLens`, `cloudCleanup`, `assistant`).
+## Modular Swift 6 Architecture
 
-## Architecture
+<p align="center">
+  <a href="docs/ARCHITECTURE.md">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="docs/brand/banners/architecture-dark.png">
+      <source media="(prefers-color-scheme: light)" srcset="docs/brand/banners/architecture-light.png">
+      <img alt="ClearMyMac Swift 6 modular package architecture" src="docs/brand/banners/architecture-dark.png" width="100%">
+    </picture>
+  </a>
+</p>
 
-ClearMyMac is structured as a modular **Swift 6** package (`Package.swift`) with strict concurrency and focused, testable targets:
-
-```text
-ClearMyMac (SwiftUI app & liquid-glass UI kit)
-├── JunkScanning          system junk, developer caches & logs knowledge base
-├── SpaceLensScanning     concurrent disk-usage tree builder
-├── UninstallerScanning   app bundle discovery & ~/Library leftover matcher
-├── ToolkitScanning       login items, processes, privacy, extensions, cloud, clutter
-├── CleaningCore          Trash-first removal & system-path safety guards
-└── ScanningCore          composable scan tasks, predicates & typed results
-```
-
-## Roadmap
-
-Near-term priorities (see [`ROADMAP.md`](ROADMAP.md) and [open issues](https://github.com/ClearMyCraft/ClearMyMac/issues)):
-
-- [ ] **Open Malware & Adware Scanner** built on transparent open-source engines and community signature sets
-- [ ] **Expanded App Leftover Knowledge Base** covering hundreds of popular macOS & developer apps
-- [ ] **Scheduled Background Health Checks** (opt-in, lightweight, zero background bloat)
-- [ ] **Finder Extension & macOS Shortcuts Actions**
-- [ ] **Global Localization & VoiceOver / RTL Polish**
+Read the full deep dive in [**`docs/ARCHITECTURE.md`**](docs/ARCHITECTURE.md) and learn how to extend `JunkScanning` or `UninstallerScanning` in [**`docs/ADDING_RULES.md`**](docs/ADDING_RULES.md).
 
 ## The Clear My Craft Family
 
@@ -252,26 +213,24 @@ Near-term priorities (see [`ROADMAP.md`](ROADMAP.md) and [open issues](https://g
 <h3 align="center">Come build with us</h3>
 
 <p align="center">
-  Whether you want to add a single <code>~/Library</code> leftover rule for your favorite Mac app, write Swift unit tests,
-  translate the UI into your language, audit filesystem safety, or co-architect <b>Clear My Windows/PC</b>, <b>Linux</b>,
-  <b>Android</b>, <b>iPhone</b>, or <b>Android TV</b> — you're welcome here.
+  Add a single <code>~/Library</code> leftover rule, expand developer cache predicates, translate the interface into your native language,
+  audit filesystem safety, or co-architect <b>Clear My Windows/PC</b>, <b>Linux</b>, <b>Android</b>, <b>iPhone</b>, or <b>Android TV</b>.
 </p>
 
 <p align="center">
+  <a href="docs/ADDING_RULES.md"><b>5-Minute Rule Tutorial</b></a> ·
+  <a href="https://github.com/ClearMyCraft/ClearMyMac/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22"><b>Good First Issues</b></a> ·
   <a href="CONTRIBUTING.md"><b>Contributing Guide</b></a> ·
-  <a href="https://github.com/ClearMyCraft/ClearMyMac/issues/new/choose"><b>Propose a Cleanup Rule</b></a> ·
+  <a href="ROADMAP.md"><b>Roadmap</b></a> ·
   <a href="https://github.com/ClearMyCraft/ClearMyMac/discussions"><b>Discussions</b></a> ·
-  <a href="SECURITY.md"><b>Security Policy</b></a> ·
-  <a href="https://clearmycraft.com"><b>clearmycraft.com</b></a>
+  <a href="SECURITY.md"><b>Security Policy</b></a>
 </p>
 
 ---
 
-## License & Independence
+## License &amp; Independence
 
-ClearMyMac is free software licensed under the [GNU General Public License v3.0 or later](LICENSE) (`GPL-3.0-or-later`). You can use, study, audit, share, and modify it freely; any distributed derivative must remain free and open source under the same license.
-
-The Clear My Craft crest and brand assets in [`docs/brand/`](docs/brand/BRAND.md) identify official Clear My Craft distributions; see <https://clearmycraft.com/brand> for press and brand usage guidelines.
+ClearMyMac is free software licensed under the [GNU General Public License v3.0 or later](LICENSE) (`GPL-3.0-or-later`). The Clear My Craft crest and brand assets in [`docs/brand/`](docs/brand/BRAND.md) identify official Clear My Craft distributions; see <https://clearmycraft.com/brand>.
 
 <sub>macOS, Finder, Swift, SwiftUI, Xcode, and Apple Silicon are trademarks of Apple Inc. ClearMyMac and Clear My Craft are independent open-source projects and are not affiliated with, endorsed by, or connected to Apple Inc. or any commercial Mac cleaner vendor.</sub>
 
