@@ -137,81 +137,78 @@ private struct FeatureRow: View {
 // MARK: - Illustration
 
 /// A floating, slowly tilting glass slab with the section's symbol, a string of
-/// orbiting lights and glass chips drifting around it.
+/// orbiting lights and glass chips drifting around it — composited via CoreAnimation
+/// layers on WindowServer so idle animations cost 0% main-thread CPU.
 struct HeroIllustration: View {
     let section: Section
     let satellites: [String]
     /// Rock the slab side to side (used while a scan is running).
     var sway = false
-
-    private let chipSpots: [CGSize] = [
-        CGSize(width: -118, height: -92),
-        CGSize(width: 122, height: -70),
-        CGSize(width: -104, height: 96),
-        CGSize(width: 116, height: 102),
-    ]
+    @Environment(\.motionActive) private var motionActive
 
     var body: some View {
-        Clock(fps: 18) { t in
-            let bob = sin(t * 1.1)
-            ZStack {
-                // Backdrop bloom
-                Circle()
-                    .fill(RadialGradient(
-                        colors: [section.glow.opacity(0.55), section.glow.opacity(0.12), .clear],
-                        center: .center, startRadius: 0, endRadius: 170
-                    ))
-                    .frame(width: 340, height: 340)
-                    .scaleEffect(1 + 0.04 * sin(t * 0.8))
+        HeroIllustrationRepresentable(section: section, satellites: satellites, sway: sway, motionActive: motionActive)
+            .frame(width: 300, height: 300)
+            .allowsHitTesting(false)
+    }
+}
 
-                // Floor shadow follows the float
-                Ellipse()
-                    .fill(Color.black.opacity(0.5))
-                    .frame(width: 170, height: 26)
-                    .blur(radius: 12)
-                    .offset(y: 122)
-                    .scaleEffect(1 - 0.06 * bob)
+@MainActor
+private enum HeroAssetCache {
+    static var blooms: [Section: CGImage] = [:]
+    static var floorShadow: CGImage?
+    static var orbitsBehind: [Section: CGImage] = [:]
+    static var orbitsFront: [Section: CGImage] = [:]
+    static var slabs: [Section: CGImage] = [:]
+    static var chips: [String: CGImage] = [:]
+    static var scanGlows: [Section: CGImage] = [:]
+    static var scanRings: [Section: CGImage] = [:]
 
-                OrbitLights(t: t, color: section.glow, behind: true)
-
-                // Faux-3D tilt with a centered 2D shear + squash: renders reliably
-                // everywhere, unlike layer-backed 3D rotation.
-                slab
-                    .transformEffect(tilt(
-                        shearX: -0.10 + 0.07 * sin(t * 0.37),
-                        shearY: 0.08 + 0.05 * sin(t * 0.6),
-                        squash: 0.9 + 0.03 * sin(t * 0.5),
-                        size: CGSize(width: 200, height: 180)
-                    ))
-                    .frame(width: 200, height: 180)
-                    .rotationEffect(.degrees(sway ? 7 * sin(t * 1.5) : 0))
-                    .offset(x: sway ? 12 * sin(t * 0.75) : 0, y: -10 * bob)
-
-                OrbitLights(t: t, color: section.glow, behind: false)
-
-                ForEach(Array(satellites.prefix(chipSpots.count).enumerated()), id: \.offset) { index, icon in
-                    let phase = Double(index) * 1.7
-                    SatelliteChip(icon: icon, section: section)
-                        .rotationEffect(.degrees(6 * sin(t * 0.7 + phase)))
-                        .offset(
-                            x: chipSpots[index].width + 4 * cos(t * 0.9 + phase),
-                            y: chipSpots[index].height + 8 * sin(t * 1.2 + phase)
-                        )
-                }
-            }
-        }
+    private static func rasterize<V: View>(_ view: V) -> CGImage? {
+        let renderer = ImageRenderer(content: view)
+        renderer.scale = 2.0
+        return renderer.cgImage
     }
 
-    private func tilt(shearX: Double, shearY: Double, squash: Double, size: CGSize) -> CGAffineTransform {
-        let cx = size.width / 2, cy = size.height / 2
-        return CGAffineTransform(translationX: -cx, y: -cy)
-            .concatenating(CGAffineTransform(a: 1, b: shearY, c: shearX, d: squash, tx: 0, ty: 0))
-            .concatenating(CGAffineTransform(translationX: cx, y: cy))
+    static func bloom(for section: Section) -> CGImage? {
+        if let hit = blooms[section] { return hit }
+        let view = Circle()
+            .fill(RadialGradient(
+                colors: [section.glow.opacity(0.55), section.glow.opacity(0.12), .clear],
+                center: .center, startRadius: 0, endRadius: 170
+            ))
+            .frame(width: 340, height: 340)
+        let img = rasterize(view)
+        blooms[section] = img
+        return img
     }
 
-    private var slab: some View {
+    static func shadow() -> CGImage? {
+        if let hit = floorShadow { return hit }
+        let view = Ellipse()
+            .fill(Color.black.opacity(0.5))
+            .frame(width: 170, height: 26)
+            .blur(radius: 12)
+            .frame(width: 220, height: 74)
+        let img = rasterize(view)
+        floorShadow = img
+        return img
+    }
+
+    static func orbit(for section: Section, behind: Bool) -> CGImage? {
+        if behind, let hit = orbitsBehind[section] { return hit }
+        if !behind, let hit = orbitsFront[section] { return hit }
+        let view = OrbitLights(t: 0.4, color: section.glow, behind: behind)
+            .frame(width: 320, height: 300)
+        let img = rasterize(view)
+        if behind { orbitsBehind[section] = img } else { orbitsFront[section] = img }
+        return img
+    }
+
+    static func slab(for section: Section) -> CGImage? {
+        if let hit = slabs[section] { return hit }
         let shape = RoundedRectangle(cornerRadius: 38, style: .continuous)
-        return ZStack {
+        let view = ZStack {
             shape.fill(section.gradient)
             shape.fill(LinearGradient(colors: [.white.opacity(0.5), .white.opacity(0.0)], startPoint: .topLeading, endPoint: .center))
             shape.fill(RadialGradient(colors: [.white.opacity(0.35), .clear], center: UnitPoint(x: 0.25, y: 0.15), startRadius: 0, endRadius: 120))
@@ -223,15 +220,225 @@ struct HeroIllustration: View {
                 .shadow(color: .white.opacity(0.6), radius: 2)
         }
         .frame(width: 180, height: 160)
-        // Thickness: a darker copy peeking out underneath.
         .background {
             shape
                 .fill(section.gradient)
                 .brightness(-0.35)
                 .offset(x: 8, y: 12)
         }
-        .shadow(color: section.glow.opacity(0.75), radius: 36)
-        .frame(width: 200, height: 180)
+        .shadow(color: section.glow.opacity(0.75), radius: 34)
+        .transformEffect(
+            CGAffineTransform(translationX: -90, y: -80)
+                .concatenating(CGAffineTransform(a: 1, b: 0.08, c: -0.10, d: 0.91, tx: 0, ty: 0))
+                .concatenating(CGAffineTransform(translationX: 90, y: 80))
+        )
+        .frame(width: 280, height: 260)
+        let img = rasterize(view)
+        slabs[section] = img
+        return img
+    }
+
+    static func chip(for section: Section, icon: String) -> CGImage? {
+        let key = "\(section.rawValue):\(icon)"
+        if let hit = chips[key] { return hit }
+        let view = SatelliteChip(icon: icon, section: section)
+            .frame(width: 92, height: 92)
+        let img = rasterize(view)
+        chips[key] = img
+        return img
+    }
+
+    static func scanGlow(for section: Section) -> CGImage? {
+        if let hit = scanGlows[section] { return hit }
+        let view = Circle()
+            .fill(RadialGradient(colors: [section.glow.opacity(0.9), section.glow.opacity(0)], center: .center, startRadius: 30, endRadius: 85))
+            .frame(width: 170, height: 170)
+        let img = rasterize(view)
+        scanGlows[section] = img
+        return img
+    }
+
+    static func scanRing(for section: Section) -> CGImage? {
+        if let hit = scanRings[section] { return hit }
+        let view = Circle()
+            .strokeBorder(AngularGradient(colors: section.palette.colors + [section.palette.primary.color], center: .center), lineWidth: 5)
+            .frame(width: 116, height: 116)
+        let img = rasterize(view)
+        scanRings[section] = img
+        return img
+    }
+}
+
+private struct HeroIllustrationRepresentable: NSViewRepresentable {
+    let section: Section
+    let satellites: [String]
+    let sway: Bool
+    let motionActive: Bool
+
+    func makeNSView(context: Context) -> HeroIllustrationNSView {
+        let view = HeroIllustrationNSView()
+        view.configure(section: section, satellites: satellites, sway: sway)
+        view.setRunning(motionActive)
+        return view
+    }
+
+    func updateNSView(_ view: HeroIllustrationNSView, context: Context) {
+        view.configure(section: section, satellites: satellites, sway: sway)
+        view.setRunning(motionActive)
+    }
+}
+
+@MainActor
+private final class HeroIllustrationNSView: NSView {
+    private static let chipSpots: [CGSize] = [
+        CGSize(width: -118, height: -92),
+        CGSize(width: 122, height: -70),
+        CGSize(width: -104, height: 96),
+        CGSize(width: 116, height: 102),
+    ]
+
+    private let bloomLayer = CALayer()
+    private let shadowLayer = CALayer()
+    private let orbitBehindLayer = CALayer()
+    private let slabLayer = CALayer()
+    private let orbitFrontLayer = CALayer()
+    private var chipLayers: [CALayer] = []
+
+    private var currentKey = ""
+
+    override var isFlipped: Bool { true }
+
+    override init(frame frameRect: NSRect) {
+        super.init(frame: frameRect)
+        wantsLayer = true
+        guard let root = layer else { return }
+        for sub in [bloomLayer, shadowLayer, orbitBehindLayer, slabLayer, orbitFrontLayer] {
+            sub.contentsScale = 2.0
+            root.addSublayer(sub)
+        }
+        for _ in 0..<Self.chipSpots.count {
+            let chip = CALayer()
+            chip.contentsScale = 2.0
+            root.addSublayer(chip)
+            chipLayers.append(chip)
+        }
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+    override func layout() {
+        super.layout()
+        positionLayers()
+    }
+
+    private func positionLayers() {
+        guard bounds.width > 0, bounds.height > 0 else { return }
+        let cx = bounds.midX, cy = bounds.midY
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        bloomLayer.bounds = CGRect(x: 0, y: 0, width: 340, height: 340)
+        bloomLayer.position = CGPoint(x: cx, y: cy)
+
+        shadowLayer.bounds = CGRect(x: 0, y: 0, width: 220, height: 74)
+        shadowLayer.position = CGPoint(x: cx, y: cy + 122)
+
+        orbitBehindLayer.bounds = CGRect(x: 0, y: 0, width: 320, height: 300)
+        orbitBehindLayer.position = CGPoint(x: cx, y: cy)
+
+        slabLayer.bounds = CGRect(x: 0, y: 0, width: 280, height: 260)
+        slabLayer.position = CGPoint(x: cx, y: cy)
+
+        orbitFrontLayer.bounds = CGRect(x: 0, y: 0, width: 320, height: 300)
+        orbitFrontLayer.position = CGPoint(x: cx, y: cy)
+
+        for (index, chip) in chipLayers.enumerated() {
+            let spot = Self.chipSpots[index]
+            chip.bounds = CGRect(x: 0, y: 0, width: 92, height: 92)
+            chip.position = CGPoint(x: cx + spot.width, y: cy + spot.height)
+        }
+        CATransaction.commit()
+    }
+
+    func configure(section: Section, satellites: [String], sway: Bool) {
+        let key = "\(section.rawValue)|\(satellites.joined(separator: ","))|\(sway)"
+        guard key != currentKey else { return }
+        currentKey = key
+
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        bloomLayer.contents = HeroAssetCache.bloom(for: section)
+        shadowLayer.contents = HeroAssetCache.shadow()
+        orbitBehindLayer.contents = HeroAssetCache.orbit(for: section, behind: true)
+        slabLayer.contents = HeroAssetCache.slab(for: section)
+        orbitFrontLayer.contents = HeroAssetCache.orbit(for: section, behind: false)
+
+        for (index, chip) in chipLayers.enumerated() {
+            if index < satellites.count {
+                chip.isHidden = false
+                chip.contents = HeroAssetCache.chip(for: section, icon: satellites[index])
+            } else {
+                chip.isHidden = true
+                chip.contents = nil
+            }
+        }
+        positionLayers()
+        installAnimations(sway: sway)
+        CATransaction.commit()
+    }
+
+    private func installAnimations(sway: Bool) {
+        let rate = CAFrameRateRange(minimum: 15, maximum: 30, preferred: 24)
+        let ease = CAMediaTimingFunction(name: .easeInEaseOut)
+
+        func loop(_ keyPath: String, from: Double, to: Double, duration: Double, offset: Double = 0) -> CABasicAnimation {
+            let anim = CABasicAnimation(keyPath: keyPath)
+            anim.fromValue = from
+            anim.toValue = to
+            anim.duration = duration
+            anim.timeOffset = offset
+            anim.autoreverses = true
+            anim.repeatCount = .infinity
+            anim.timingFunction = ease
+            anim.isRemovedOnCompletion = false
+            anim.preferredFrameRateRange = rate
+            return anim
+        }
+
+        bloomLayer.removeAllAnimations()
+        bloomLayer.add(loop("transform.scale", from: 0.96, to: 1.04, duration: 3.9), forKey: "scale")
+
+        shadowLayer.removeAllAnimations()
+        shadowLayer.add(loop("transform.scale", from: 1.05, to: 0.94, duration: 2.85), forKey: "scale")
+
+        orbitBehindLayer.removeAllAnimations()
+        orbitBehindLayer.add(loop("opacity", from: 0.62, to: 1.0, duration: 2.4), forKey: "twinkle")
+
+        orbitFrontLayer.removeAllAnimations()
+        orbitFrontLayer.add(loop("opacity", from: 1.0, to: 0.62, duration: 2.4), forKey: "twinkle")
+
+        slabLayer.removeAllAnimations()
+        slabLayer.add(loop("transform.translation.y", from: -9, to: 9, duration: 2.85), forKey: "bob")
+        slabLayer.add(
+            loop("transform.rotation.z", from: sway ? -0.12 : -0.04, to: sway ? 0.12 : 0.04, duration: sway ? 2.1 : 4.6),
+            forKey: "tilt"
+        )
+        if sway {
+            slabLayer.add(loop("transform.translation.x", from: -11, to: 11, duration: 4.2), forKey: "sway")
+        }
+
+        for (index, chip) in chipLayers.enumerated() {
+            chip.removeAllAnimations()
+            guard !chip.isHidden else { continue }
+            let phase = Double(index) * 0.85
+            chip.add(loop("transform.translation.y", from: -7, to: 7, duration: 2.6, offset: phase), forKey: "bobY")
+            chip.add(loop("transform.translation.x", from: -3.5, to: 3.5, duration: 3.5, offset: phase), forKey: "bobX")
+            chip.add(loop("transform.rotation.z", from: -0.09, to: 0.09, duration: 4.4, offset: phase), forKey: "rot")
+        }
+    }
+
+    func setRunning(_ running: Bool) {
+        layer?.setAnimationsRunning(running)
     }
 }
 
@@ -291,48 +498,129 @@ struct HeroScanButton: View {
     let section: Section
     let action: () -> Void
     @State private var hover = false
+    @Environment(\.motionActive) private var motionActive
 
     var body: some View {
-        Clock(fps: 18) { t in
-            let pulse = 0.5 + 0.5 * sin(t * 2.2)
-            Button {
-                action()
-            } label: {
-                ZStack {
-                    Circle()
-                        .fill(RadialGradient(colors: [section.glow.opacity(0.9), section.glow.opacity(0)], center: .center, startRadius: 30, endRadius: 85))
-                        .frame(width: 170, height: 170)
-                        .scaleEffect(0.9 + 0.15 * pulse)
-                        .opacity(hover ? 1 : 0.7)
-                    Circle()
-                        .strokeBorder(AngularGradient(colors: section.palette.colors + [section.palette.primary.color], center: .center), lineWidth: 5)
-                        .frame(width: 116, height: 116)
-                        .rotationEffect(.degrees(t * 50))
-                    Circle()
-                        .fill(section.gradient)
-                        .frame(width: 106, height: 106)
-                    Circle()
-                        .fill(RadialGradient(colors: [.white.opacity(0.5), .clear], center: UnitPoint(x: 0.3, y: 0.2), startRadius: 0, endRadius: 70))
-                        .frame(width: 106, height: 106)
-                    Circle()
-                        .strokeBorder(.white.opacity(0.55), lineWidth: 1.2)
-                        .frame(width: 106, height: 106)
-                    Text(title)
-                        .font(.system(size: 17, weight: .bold, design: .rounded))
-                        .foregroundStyle(.white)
-                        .multilineTextAlignment(.center)
-                        .lineLimit(2)
-                        .minimumScaleFactor(0.7)
-                        .frame(maxWidth: 84)
-                        .shadow(color: .black.opacity(0.25), radius: 4, y: 2)
-                }
-                .contentShape(Circle())
+        Button {
+            action()
+        } label: {
+            ZStack {
+                HeroScanHaloRepresentable(section: section, hover: hover, motionActive: motionActive)
+                    .frame(width: 170, height: 170)
+                    .allowsHitTesting(false)
+                Circle()
+                    .fill(section.gradient)
+                    .frame(width: 106, height: 106)
+                Circle()
+                    .fill(RadialGradient(colors: [.white.opacity(0.5), .clear], center: UnitPoint(x: 0.3, y: 0.2), startRadius: 0, endRadius: 70))
+                    .frame(width: 106, height: 106)
+                Circle()
+                    .strokeBorder(.white.opacity(0.55), lineWidth: 1.2)
+                    .frame(width: 106, height: 106)
+                Text(title)
+                    .font(.system(size: 17, weight: .bold, design: .rounded))
+                    .foregroundStyle(.white)
+                    .multilineTextAlignment(.center)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.7)
+                    .frame(maxWidth: 84)
+                    .shadow(color: .black.opacity(0.25), radius: 4, y: 2)
             }
-            .buttonStyle(OrbPressStyle())
-            .scaleEffect(hover ? 1.08 : 1 + 0.015 * pulse)
-            .animation(.spring(response: 0.35, dampingFraction: 0.6), value: hover)
-            .onHover { hover = $0 }
+            .contentShape(Circle())
         }
+        .buttonStyle(OrbPressStyle())
+        .scaleEffect(hover ? 1.08 : 1.0)
+        .animation(.spring(response: 0.35, dampingFraction: 0.6), value: hover)
+        .onHover { hover = $0 }
         .frame(width: 170, height: 150)
+    }
+}
+
+private struct HeroScanHaloRepresentable: NSViewRepresentable {
+    let section: Section
+    let hover: Bool
+    let motionActive: Bool
+
+    func makeNSView(context: Context) -> HeroScanHaloNSView {
+        let view = HeroScanHaloNSView()
+        view.configure(section: section, hover: hover)
+        view.setRunning(motionActive)
+        return view
+    }
+
+    func updateNSView(_ view: HeroScanHaloNSView, context: Context) {
+        view.configure(section: section, hover: hover)
+        view.setRunning(motionActive)
+    }
+}
+
+@MainActor
+private final class HeroScanHaloNSView: NSView {
+    private let glowLayer = CALayer()
+    private let ringLayer = CALayer()
+    private var currentSection: Section?
+
+    override init(frame frameRect: NSRect) {
+        super.init(frame: frameRect)
+        wantsLayer = true
+        guard let root = layer else { return }
+        glowLayer.contentsScale = 2.0
+        ringLayer.contentsScale = 2.0
+        root.addSublayer(glowLayer)
+        root.addSublayer(ringLayer)
+
+        let rate = CAFrameRateRange(minimum: 15, maximum: 30, preferred: 24)
+
+        let pulse = CABasicAnimation(keyPath: "transform.scale")
+        pulse.fromValue = 0.90
+        pulse.toValue = 1.05
+        pulse.duration = 1.45
+        pulse.autoreverses = true
+        pulse.repeatCount = .infinity
+        pulse.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+        pulse.isRemovedOnCompletion = false
+        pulse.preferredFrameRateRange = rate
+        glowLayer.add(pulse, forKey: "pulse")
+
+        let spin = CABasicAnimation(keyPath: "transform.rotation.z")
+        spin.fromValue = 0.0
+        spin.toValue = Double.pi * 2.0
+        spin.duration = 7.2
+        spin.repeatCount = .infinity
+        spin.isRemovedOnCompletion = false
+        spin.preferredFrameRateRange = rate
+        ringLayer.add(spin, forKey: "spin")
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+    override func layout() {
+        super.layout()
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        let center = CGPoint(x: bounds.midX, y: bounds.midY)
+        glowLayer.bounds = CGRect(x: 0, y: 0, width: 170, height: 170)
+        glowLayer.position = center
+        ringLayer.bounds = CGRect(x: 0, y: 0, width: 116, height: 116)
+        ringLayer.position = center
+        CATransaction.commit()
+    }
+
+    func configure(section: Section, hover: Bool) {
+        CATransaction.begin()
+        CATransaction.setAnimationDuration(0.18)
+        glowLayer.opacity = hover ? 1.0 : 0.72
+        if currentSection != section {
+            CATransaction.setDisableActions(true)
+            currentSection = section
+            glowLayer.contents = HeroAssetCache.scanGlow(for: section)
+            ringLayer.contents = HeroAssetCache.scanRing(for: section)
+        }
+        CATransaction.commit()
+    }
+
+    func setRunning(_ running: Bool) {
+        layer?.setAnimationsRunning(running)
     }
 }

@@ -105,72 +105,68 @@ private struct StopOrb: View {
     @State private var hover = false
 
     var body: some View {
-        Clock(fps: 18) { t in
-            let pulse = 0.5 + 0.5 * sin(t * 2)
-            ZStack {
-                Circle()
-                    .fill(RadialGradient(colors: [section.glow.opacity(0.75), section.glow.opacity(0)], center: .center, startRadius: 40, endRadius: 75))
-                    .frame(width: 150, height: 150)
-                    .scaleEffect(0.92 + 0.1 * pulse)
-                // Track: dark and thick, so the filled part stands out clearly.
-                Circle()
-                    .stroke(Color.black.opacity(0.38), lineWidth: 12)
-                    .frame(width: 124, height: 124)
-                Circle()
-                    .stroke(Color.white.opacity(0.10), lineWidth: 12)
-                    .frame(width: 124, height: 124)
-                // Progress: bright gradient that runs from the start to the current point,
-                // ending in a white glowing head.
-                let fill = max(0.02, min(progress, 1))
-                Circle()
-                    .trim(from: 0, to: fill)
-                    .stroke(
-                        AngularGradient(
-                            colors: [section.palette.primary.color, section.palette.accent.color, .white],
-                            center: .center,
-                            startAngle: .degrees(0),
-                            endAngle: .degrees(360 * fill)
-                        ),
-                        style: StrokeStyle(lineWidth: 12, lineCap: .round)
-                    )
-                    .rotationEffect(.degrees(-90))
-                    .frame(width: 124, height: 124)
-                    .shadow(color: section.glow.opacity(0.8), radius: 6)
-                Circle()
-                    .fill(.white)
-                    .frame(width: 9, height: 9)
-                    .shadow(color: .white, radius: 4)
-                    .shadow(color: section.glow, radius: 8)
-                    .offset(y: -62)
-                    .rotationEffect(.degrees(360 * fill))
-                // Core
-                Circle()
-                    .fill(section.gradient)
-                    .frame(width: 92, height: 92)
-                Circle()
-                    .fill(RadialGradient(colors: [.white.opacity(0.45), .clear], center: UnitPoint(x: 0.3, y: 0.2), startRadius: 0, endRadius: 60))
-                    .frame(width: 92, height: 92)
-                Circle()
-                    .strokeBorder(.white.opacity(0.5), lineWidth: 1)
-                    .frame(width: 92, height: 92)
-                if onStop != nil {
-                    Text("Stop")
-                        .font(.system(size: 18, weight: .bold, design: .rounded))
-                        .foregroundStyle(.white)
-                        .shadow(color: .black.opacity(0.25), radius: 3, y: 1)
-                } else {
-                    Image(systemName: "sparkles")
-                        .font(.system(size: 28, weight: .bold))
-                        .foregroundStyle(.white)
-                        .rotationEffect(.degrees(sin(t * 1.6) * 10))
-                }
+        let fill = max(0.02, min(progress, 1))
+        ZStack {
+            Circle()
+                .fill(RadialGradient(colors: [section.glow.opacity(0.75), section.glow.opacity(0)], center: .center, startRadius: 40, endRadius: 75))
+                .frame(width: 150, height: 150)
+            // Track: dark and thick, so the filled part stands out clearly.
+            Circle()
+                .stroke(Color.black.opacity(0.38), lineWidth: 12)
+                .frame(width: 124, height: 124)
+            Circle()
+                .stroke(Color.white.opacity(0.10), lineWidth: 12)
+                .frame(width: 124, height: 124)
+            // Progress: bright gradient that runs from the start to the current point,
+            // ending in a white glowing head.
+            Circle()
+                .trim(from: 0, to: fill)
+                .stroke(
+                    AngularGradient(
+                        colors: [section.palette.primary.color, section.palette.accent.color, .white],
+                        center: .center,
+                        startAngle: .degrees(0),
+                        endAngle: .degrees(360 * fill)
+                    ),
+                    style: StrokeStyle(lineWidth: 12, lineCap: .round)
+                )
+                .rotationEffect(.degrees(-90))
+                .frame(width: 124, height: 124)
+                .shadow(color: section.glow.opacity(0.8), radius: 6)
+            Circle()
+                .fill(.white)
+                .frame(width: 9, height: 9)
+                .shadow(color: .white, radius: 4)
+                .shadow(color: section.glow, radius: 8)
+                .offset(y: -62)
+                .rotationEffect(.degrees(360 * fill))
+            // Core
+            Circle()
+                .fill(section.gradient)
+                .frame(width: 92, height: 92)
+            Circle()
+                .fill(RadialGradient(colors: [.white.opacity(0.45), .clear], center: UnitPoint(x: 0.3, y: 0.2), startRadius: 0, endRadius: 60))
+                .frame(width: 92, height: 92)
+            Circle()
+                .strokeBorder(.white.opacity(0.5), lineWidth: 1)
+                .frame(width: 92, height: 92)
+            if onStop != nil {
+                Text("Stop")
+                    .font(.system(size: 18, weight: .bold, design: .rounded))
+                    .foregroundStyle(.white)
+                    .shadow(color: .black.opacity(0.25), radius: 3, y: 1)
+            } else {
+                Image(systemName: "sparkles")
+                    .font(.system(size: 28, weight: .bold))
+                    .foregroundStyle(.white)
             }
-            .scaleEffect(hover && onStop != nil ? 1.06 : 1)
-            .animation(.spring(response: 0.3, dampingFraction: 0.6), value: hover)
-            .contentShape(Circle().inset(by: 30))
-            .onTapGesture { onStop?() }
-            .onHover { hover = $0 }
         }
+        .animation(.easeOut(duration: 0.08), value: fill)
+        .scaleEffect(hover && onStop != nil ? 1.06 : 1)
+        .animation(.spring(response: 0.3, dampingFraction: 0.6), value: hover)
+        .contentShape(Circle().inset(by: 30))
+        .onTapGesture { onStop?() }
+        .onHover { hover = $0 }
         .frame(width: 150, height: 150)
     }
 }

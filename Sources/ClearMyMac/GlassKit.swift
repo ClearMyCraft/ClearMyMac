@@ -633,17 +633,22 @@ final class AuroraLayerView: NSView {
 
     /// Pauses every layer animation in place (and resumes where it stopped).
     func setRunning(_ running: Bool) {
-        guard let layer else { return }
-        if running, layer.speed == 0 {
-            let paused = layer.timeOffset
-            layer.speed = 1
-            layer.timeOffset = 0
-            layer.beginTime = 0
-            layer.beginTime = layer.convertTime(CACurrentMediaTime(), from: nil) - paused
-        } else if !running, layer.speed != 0 {
-            let now = layer.convertTime(CACurrentMediaTime(), from: nil)
-            layer.speed = 0
-            layer.timeOffset = now
+        layer?.setAnimationsRunning(running)
+    }
+}
+
+extension CALayer {
+    func setAnimationsRunning(_ running: Bool) {
+        if running, speed == 0 {
+            let paused = timeOffset
+            speed = 1
+            timeOffset = 0
+            beginTime = 0
+            beginTime = convertTime(CACurrentMediaTime(), from: nil) - paused
+        } else if !running, speed != 0 {
+            let now = convertTime(CACurrentMediaTime(), from: nil)
+            speed = 0
+            timeOffset = now
         }
     }
 }
@@ -676,12 +681,9 @@ struct GlowRing: View {
     var body: some View {
         let clamped = max(0.015, min(progress, 1))
         ZStack {
-            // Outer dashed orbit
-            Circle()
-                .stroke(style: StrokeStyle(lineWidth: 1.2, dash: [2, 7]))
-                .foregroundStyle(.white.opacity(0.25))
-                .frame(width: size + 46, height: size + 46)
-                .modifier(SpinEffect(period: 30))
+            // Outer dashed orbit (CoreAnimation GPU rotation — 0% main-thread CPU)
+            SpinningDashedOrbit(diameter: size + 46, period: 30)
+                .frame(width: size + 50, height: size + 50)
 
             // Glass track
             Circle()
@@ -726,13 +728,61 @@ struct GlowRing: View {
     }
 }
 
-private struct SpinEffect: ViewModifier {
+private struct SpinningDashedOrbit: NSViewRepresentable {
+    let diameter: CGFloat
     let period: Double
+    @Environment(\.motionActive) private var motionActive
 
-    func body(content: Content) -> some View {
-        Clock { t in
-            content.rotationEffect(.degrees((t / period).truncatingRemainder(dividingBy: 1) * 360))
-        }
+    func makeNSView(context: Context) -> SpinningDashedOrbitNSView {
+        SpinningDashedOrbitNSView(diameter: diameter, period: period)
+    }
+
+    func updateNSView(_ view: SpinningDashedOrbitNSView, context: Context) {
+        view.setRunning(motionActive)
+    }
+}
+
+final class SpinningDashedOrbitNSView: NSView {
+    private let ring = CAShapeLayer()
+    private let diameter: CGFloat
+    private let period: Double
+
+    init(diameter: CGFloat, period: Double) {
+        self.diameter = diameter
+        self.period = period
+        super.init(frame: .zero)
+        wantsLayer = true
+        ring.fillColor = nil
+        ring.strokeColor = NSColor.white.withAlphaComponent(0.25).cgColor
+        ring.lineWidth = 1.2
+        ring.lineDashPattern = [2, 7]
+        layer?.addSublayer(ring)
+
+        let spin = CABasicAnimation(keyPath: "transform.rotation.z")
+        spin.fromValue = 0.0
+        spin.toValue = Double.pi * 2.0
+        spin.duration = period
+        spin.repeatCount = .infinity
+        spin.isRemovedOnCompletion = false
+        spin.preferredFrameRateRange = CAFrameRateRange(minimum: 12, maximum: 24, preferred: 18)
+        ring.add(spin, forKey: "spin")
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+    override func layout() {
+        super.layout()
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        ring.bounds = CGRect(x: 0, y: 0, width: diameter, height: diameter)
+        ring.position = CGPoint(x: bounds.midX, y: bounds.midY)
+        ring.path = CGPath(ellipseIn: ring.bounds, transform: nil)
+        CATransaction.commit()
+    }
+
+    func setRunning(_ running: Bool) {
+        layer?.setAnimationsRunning(running)
     }
 }
 
@@ -780,9 +830,10 @@ struct SuccessBadge: View {
 private struct ConfettiBurst: View {
     let start: Date
     private let count = 90
+    @State private var finished = false
 
     var body: some View {
-        TimelineView(.animation) { timeline in
+        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: finished)) { timeline in
             let elapsed = timeline.date.timeIntervalSince(start)
             Canvas { context, size in
                 guard elapsed < 3.2 else { return }
@@ -812,6 +863,11 @@ private struct ConfettiBurst: View {
             }
         }
         .allowsHitTesting(false)
+        .task(id: start) {
+            finished = false
+            try? await Task.sleep(for: .seconds(3.25))
+            finished = true
+        }
     }
 }
 
@@ -844,11 +900,11 @@ final class WindowDragView: NSView {
 
 // MARK: - Render isolation
 
-/// Hosts a continuously animating view in its own NSHostingView. Its frames then
-/// only redraw that view, instead of making SwiftUI lay out and re-commit the
-/// whole window 15–30 times a second.
-struct Isolated<Content: View>: NSViewRepresentable {
-    var interactive = false
+/// Lightweight render container. Avoids nested `NSHostingView` instances, which on
+/// macOS 15+ / 26 trigger `needsUpdateConstraints` and `CoreAutoLayout` (`NSISEngine`)
+/// full-window passes on every `TimelineView` tick.
+struct Isolated<Content: View>: View {
+    var interactive = true
     let content: Content
 
     init(interactive: Bool = false, @ViewBuilder _ content: () -> Content) {
@@ -856,23 +912,9 @@ struct Isolated<Content: View>: NSViewRepresentable {
         self.content = content()
     }
 
-    func makeNSView(context: Context) -> IsolatedHostingView<Content> {
-        let view = IsolatedHostingView(rootView: content)
-        view.passesThroughClicks = !interactive
-        view.sizingOptions = []
-        return view
-    }
-
-    func updateNSView(_ view: IsolatedHostingView<Content>, context: Context) {
-        view.rootView = content
-    }
-}
-
-final class IsolatedHostingView<Content: View>: NSHostingView<Content> {
-    var passesThroughClicks = true
-
-    override func hitTest(_ point: NSPoint) -> NSView? {
-        passesThroughClicks ? nil : super.hitTest(point)
+    var body: some View {
+        content
+            .allowsHitTesting(interactive)
     }
 }
 
