@@ -14,17 +14,17 @@
   <a href="https://github.com/ClearMyCraft/ClearMyMac/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/ClearMyCraft/ClearMyMac/actions/workflows/ci.yml/badge.svg?style=flat-square"></a>
   <a href="https://github.com/ClearMyCraft/ClearMyMac/releases"><img alt="Release" src="https://img.shields.io/github/v/release/ClearMyCraft/ClearMyMac?include_prereleases&sort=semver&style=flat-square&color=7a5af8"></a>
   <a href="https://github.com/ClearMyCraft/ClearMyMac/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/ClearMyCraft/ClearMyMac/total?style=flat-square&color=10b981"></a>
-  <img alt="100% Swift 6" src="https://img.shields.io/badge/100%25-Swift%206-F05138?style=flat-square&logo=swift&logoColor=white">
-  <img alt="macOS 14+ · Apple Silicon & Intel" src="https://img.shields.io/badge/macOS%2014%2B-Apple%20Silicon%20%26%20Intel-111827?style=flat-square&logo=apple">
-  <img alt="Privacy: 100% Offline" src="https://img.shields.io/badge/privacy-0%20network%20calls-0ea5e9?style=flat-square">
-  <a href="LICENSE"><img alt="License: GPL-3.0-or-later" src="https://img.shields.io/badge/license-GPL--3.0--or--later-2563eb?style=flat-square"></a>
+  <img alt="Swift 6" src="https://img.shields.io/badge/Swift-6-F05138?style=flat-square&logo=swift&logoColor=white">
+  <img alt="macOS 14+ Universal" src="https://img.shields.io/badge/macOS%2014%2B-Universal-111827?style=flat-square&logo=apple">
+  <img alt="0 Network Calls" src="https://img.shields.io/badge/privacy-offline-0ea5e9?style=flat-square">
+  <a href="LICENSE"><img alt="License: GPL-3.0" src="https://img.shields.io/badge/license-GPL--3.0-2563eb?style=flat-square"></a>
 </p>
 
 <p>
-  <a href="https://clearmycraft.com/clearmymac"><b>Official Page</b></a> ·
+  <a href="https://clearmycraft.com/clearmymac"><b>Website</b></a> ·
   <a href="https://github.com/ClearMyCraft/ClearMyMac/releases"><b>Download (.dmg)</b></a> ·
-  <a href="https://github.com/ClearMyCraft/ClearMyMac/releases/tag/nightly"><b>Nightly Build</b></a> ·
-  <a href="docs/ADDING_RULES.md"><b>Add a Rule in 5 Min</b></a> ·
+  <a href="https://github.com/ClearMyCraft/ClearMyMac/releases/tag/nightly"><b>Nightly</b></a> ·
+  <a href="docs/ADDING_RULES.md"><b>5-Min Rule Guide</b></a> ·
   <a href="docs/ARCHITECTURE.md"><b>Architecture</b></a> ·
   <a href="https://github.com/ClearMyCraft/ClearMyMac/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22"><b>Good First Issues</b></a> ·
   <a href="https://github.com/ClearMyCraft/ClearMyMac/discussions"><b>Discussions</b></a>
