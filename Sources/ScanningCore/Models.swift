@@ -2,6 +2,8 @@ import Foundation
 
 public enum JunkCategory: String, Codable, Hashable, CaseIterable, Sendable {
     case systemJunk = "System Junk"
+    case creativeAndMessaging = "Creative & Messaging Caches"
+    case systemData = "System Data & Backups"
     case trashBins = "Trash Bins"
     case devJunk = "Development Junk"
     case appLanguages = "App Languages"
@@ -10,6 +12,8 @@ public enum JunkCategory: String, Codable, Hashable, CaseIterable, Sendable {
     public var symbol: String {
         switch self {
         case .systemJunk: return "trash.circle"
+        case .creativeAndMessaging: return "film.stack"
+        case .systemData: return "externaldrive.badge.timemachine"
         case .trashBins: return "trash"
         case .devJunk: return "hammer"
         case .appLanguages: return "globe"

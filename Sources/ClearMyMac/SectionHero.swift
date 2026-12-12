@@ -7,7 +7,7 @@ struct HeroFeature: Identifiable {
     var id: String { title }
 }
 
-/// Section section intro: a floating 3D-tilted glass centerpiece on the
+/// Section intro: a floating 3D-tilted glass centerpiece on the
 /// left, a crisp SF Pro title + animated feature rows on the right, and a glowing round
 /// Scan orb anchored at the bottom center.
 struct SectionHero<Accessory: View>: View {
@@ -504,7 +504,7 @@ private struct OrbitLights: View {
     }
 }
 
-// MARK: - Liquid-glass Round Bottom Scan Orb
+// MARK: - Round Bottom Scan Orb
 
 struct HeroScanButton: View {
     let title: String

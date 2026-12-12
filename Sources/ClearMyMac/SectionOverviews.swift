@@ -107,6 +107,8 @@ struct SmartCareOverview: View {
     private static func icon(_ category: JunkCategory) -> String {
         switch category {
         case .systemJunk: return "trash.circle.fill"
+        case .creativeAndMessaging: return "film.stack.fill"
+        case .systemData: return "externaldrive.fill.badge.timemachine"
         case .trashBins: return "trash.fill"
         case .devJunk: return "hammer.fill"
         case .appLanguages: return "globe"
@@ -117,10 +119,12 @@ struct SmartCareOverview: View {
     private static func blurb(_ category: JunkCategory) -> String {
         switch category {
         case .systemJunk: return "Caches, logs and temp files apps rebuild on their own."
+        case .creativeAndMessaging: return "Regenerable video render caches and messaging media caches."
+        case .systemData: return "Local iOS backups, Mail downloads and Messages attachments."
         case .trashBins: return "Files already sitting in your Trash."
         case .devJunk: return "Build caches, DerivedData and old simulators."
         case .appLanguages: return "Translations for languages you don't use."
-        case .brokenPrefs: return "Settings files that can no longer be read."
+        case .brokenPrefs: return "Corrupt settings files and dead symlinks."
         }
     }
 }
@@ -263,6 +267,8 @@ struct PerformanceOverview: View {
                     .entrance(delay: 0.08)
                 memoryCard(processes)
                     .entrance(delay: 0.14)
+                snapshotsCard()
+                    .entrance(delay: 0.20)
             }
         }
     }
@@ -322,6 +328,32 @@ struct PerformanceOverview: View {
                 .disabled(processes.isEmpty)
         }
     }
+
+    private func snapshotsCard() -> some View {
+        let snaps = engine.snapshots?.snapshots ?? []
+        let vms = engine.snapshots?.virtualDisks ?? []
+        let vmBytes = engine.snapshots?.totalVirtualDiskBytes ?? 0
+        var entries: [OverviewEntry] = snaps.prefix(3).map {
+            OverviewEntry(id: $0.id, icon: .symbol("clock.arrow.2.circlepath"), name: $0.displayDate, value: "APFS")
+        }
+        entries.append(contentsOf: vms.prefix(max(1, 5 - entries.count)).map {
+            OverviewEntry(id: $0.id, icon: .file($0.url.path), name: $0.title, value: Theme.byteString($0.bytes))
+        })
+        return OverviewCard(
+            icon: "externaldrive.fill.badge.timemachine",
+            tint: OverviewTint.ocean,
+            title: snaps.isEmpty && vms.isEmpty
+                ? "No local snapshots"
+                : "\(plural(snaps.count, "snapshot")) · \(Theme.byteString(vmBytes)) VMs",
+            detail: "Local Time Machine APFS snapshots and virtual machine disk images hidden inside System Data.",
+            minHeight: 300
+        ) {
+            OverviewEntries(entries: entries, tint: OverviewTint.ocean)
+        } actions: {
+            Button("Review") { engine.open(.snapshots) }
+                .buttonStyle(.glow)
+        }
+    }
 }
 
 // MARK: - Protection
@@ -330,22 +362,30 @@ struct ProtectionOverview: View {
     @EnvironmentObject private var engine: ProtectionEngine
 
     var body: some View {
+        let pushSites = engine.allPushPermissions
+        let riskyPush = engine.pushResults?.highRiskCount ?? 0
         let groups = engine.privacy?.groups ?? []
         let extensions = engine.allExtensions
         OverviewPage {
             OverviewHeadline(
-                value: "\(engine.allTraces.count)",
-                label: engine.allTraces.count == 1 ? "privacy trace found" : "privacy traces found",
-                subtitle: "\(Theme.byteString(engine.privacy?.totalBytes ?? 0)) of history and website data · \(plural(extensions.count, "browser extension")) installed"
+                value: riskyPush > 0 ? "\(riskyPush)" : "\(engine.allTraces.count)",
+                label: riskyPush > 0
+                    ? (riskyPush == 1 ? "suspicious push alert site" : "suspicious push alert sites")
+                    : (engine.allTraces.count == 1 ? "privacy trace found" : "privacy traces found"),
+                subtitle: "\(plural(pushSites.count, "allowed push site")) · \(Theme.byteString(engine.privacy?.totalBytes ?? 0)) of traces · \(plural(extensions.count, "browser extension"))"
             ) {
                 Button {
-                    engine.open(.privacy)
+                    engine.open(riskyPush > 0 ? .pushAlerts : .privacy)
                 } label: {
-                    Label("Review Traces", systemImage: "eye.slash.fill")
+                    Label(riskyPush > 0 ? "Review Web Push Alerts" : "Review Traces", systemImage: riskyPush > 0 ? "bell.slash.fill" : "eye.slash.fill")
                         .padding(.horizontal, 6)
                 }
                 .buttonStyle(.glow)
-                .disabled(groups.isEmpty)
+                Button {
+                    engine.open(.scrubber)
+                } label: {
+                    Label("Metadata & Links", systemImage: "location.slash.fill")
+                }
                 Button {
                     engine.startOver()
                 } label: {
@@ -357,11 +397,37 @@ struct ProtectionOverview: View {
 
             OverviewRow {
                 OverviewCard(
+                    icon: "bell.slash.fill",
+                    tint: OverviewTint.rose,
+                    title: pushSites.isEmpty ? "No web push sites" : "\(plural(pushSites.count, "push site")) (\(riskyPush) risky)",
+                    detail: pushSites.isEmpty
+                        ? "No websites are permitted to send desktop push alerts."
+                        : "Websites permitted to send desktop notifications across Safari, Chrome, Brave, Edge, Arc and Firefox.",
+                    minHeight: 265
+                ) {
+                    OverviewEntries(
+                        entries: pushSites.prefix(4).map {
+                            OverviewEntry(
+                                id: $0.id,
+                                icon: .symbol($0.risk >= .suspicious ? "exclamationmark.triangle.fill" : "bell.fill"),
+                                name: $0.displayHost,
+                                value: "\($0.browser.rawValue) · \($0.risk.rawValue)"
+                            )
+                        },
+                        tint: OverviewTint.rose
+                    )
+                } actions: {
+                    Button("Review") { engine.open(.pushAlerts) }
+                        .buttonStyle(.glow)
+                }
+                .entrance(delay: 0.08)
+
+                OverviewCard(
                     icon: "eye.slash.fill",
                     tint: OverviewTint.violet,
                     title: groups.isEmpty ? "No traces left" : "\(Theme.byteString(engine.privacy?.totalBytes ?? 0)) of traces",
                     detail: groups.isEmpty ? "Nothing to wipe." : "Recent items, download history and website data apps keep about you.",
-                    minHeight: 280
+                    minHeight: 265
                 ) {
                     OverviewEntries(
                         entries: groups.map {
@@ -374,14 +440,16 @@ struct ProtectionOverview: View {
                         .buttonStyle(.glow)
                         .disabled(groups.isEmpty)
                 }
-                .entrance(delay: 0.08)
+                .entrance(delay: 0.12)
+            }
 
+            OverviewRow {
                 OverviewCard(
                     icon: "puzzlepiece.extension.fill",
                     tint: OverviewTint.mint,
                     title: extensions.isEmpty ? "No extensions" : plural(extensions.count, "browser extension"),
                     detail: extensions.isEmpty ? "Your browsers run without add-ons." : "Add-ons can read the pages you visit. Remove the ones you don't recognise.",
-                    minHeight: 280
+                    minHeight: 265
                 ) {
                     OverviewEntries(
                         entries: BrowserKind.allCases.compactMap { browser in
@@ -396,7 +464,28 @@ struct ProtectionOverview: View {
                         .buttonStyle(.glow)
                         .disabled(extensions.isEmpty)
                 }
-                .entrance(delay: 0.14)
+                .entrance(delay: 0.16)
+
+                OverviewCard(
+                    icon: "location.slash.fill",
+                    tint: OverviewTint.ocean,
+                    title: "Metadata & Link Scrubber",
+                    detail: "Strip GPS coordinates, camera serials and PDF author tags locally, or clean utm_* & fbclid trackers from copied links.",
+                    minHeight: 265
+                ) {
+                    OverviewEntries(
+                        entries: [
+                            OverviewEntry(id: "exif", icon: .symbol("photo.badge.checkmark.fill"), name: "Photo EXIF & GPS Stripper", value: "JPEG · HEIC · PNG · WebP"),
+                            OverviewEntry(id: "pdf", icon: .symbol("doc.badge.gearshape.fill"), name: "PDF Author & Producer Scrubber", value: "PDFKit Local"),
+                            OverviewEntry(id: "url", icon: .symbol("link"), name: "Clipboard URL Tracker Cleaner", value: "utm_* · fbclid · gclid"),
+                        ],
+                        tint: OverviewTint.ocean
+                    )
+                } actions: {
+                    Button("Open Scrubber") { engine.open(.scrubber) }
+                        .buttonStyle(.glow)
+                }
+                .entrance(delay: 0.20)
             }
         }
     }

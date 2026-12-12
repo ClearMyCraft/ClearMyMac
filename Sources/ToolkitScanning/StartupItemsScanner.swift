@@ -1,4 +1,5 @@
 import Foundation
+import Security
 import ScanningCore
 import ToolkitShims
 
@@ -19,10 +20,14 @@ public struct StartupItem: Identifiable, Hashable, Sendable {
     public let bundleID: String?
     public let isDisabled: Bool
     public let isApple: Bool
+    public let isOrphaned: Bool
+    public let isUnsigned: Bool
+    public let isSuspiciousLocation: Bool
 
     public init(
         url: URL, name: String, type: LaunchItemType, bytes: Int64,
-        program: String?, bundleID: String?, isDisabled: Bool, isApple: Bool
+        program: String?, bundleID: String?, isDisabled: Bool, isApple: Bool,
+        isOrphaned: Bool = false, isUnsigned: Bool = false, isSuspiciousLocation: Bool = false
     ) {
         self.url = url
         self.name = name
@@ -32,6 +37,9 @@ public struct StartupItem: Identifiable, Hashable, Sendable {
         self.bundleID = bundleID
         self.isDisabled = isDisabled
         self.isApple = isApple
+        self.isOrphaned = isOrphaned
+        self.isUnsigned = isUnsigned
+        self.isSuspiciousLocation = isSuspiciousLocation
     }
 
     public var id: String { url.path }
@@ -100,14 +108,30 @@ public struct StartupItemsScanner: Sendable {
         guard let plistDictionary = NSDictionary(contentsOf: plist) as? [String: Any] else { return nil }
         let label = (plistDictionary["Label"] as? String) ?? plist.deletingPathExtension().lastPathComponent
         let arguments = plistDictionary["ProgramArguments"] as? [Any]
-        let programPath = (plistDictionary["Program"] as? String)
+        let rawProgramPath = (plistDictionary["Program"] as? String)
             ?? arguments?.compactMap { $0 as? String }.first
+        let programPath = rawProgramPath.map { NSString(string: $0).expandingTildeInPath }
         let disabled = plistDictionary["Disabled"] as? BooleanLiteralType ?? false
+        let fm = FileManager.default
         var bytes: Int64 = 0
+        var isOrphaned = false
+        var isUnsigned = false
+        var isSuspiciousLocation = false
+        let isApple = programPath.map { $0.hasPrefix("/System/") || $0.hasPrefix("/Library/Apple/") || $0.hasPrefix("/usr/libexec/") || $0.hasPrefix("/usr/sbin/") } ?? label.hasPrefix("com.apple.")
+
         if let programPath {
-            bytes = ToolkitSizing.fileTreeBytes(atPath: programPath)
+            if programPath.hasPrefix("/") {
+                let exists = fm.fileExists(atPath: programPath)
+                isOrphaned = !exists && !isApple
+                if exists {
+                    bytes = ToolkitSizing.fileTreeBytes(atPath: programPath)
+                    if !isApple {
+                        isUnsigned = !Self.hasValidCodeSignature(atPath: programPath)
+                    }
+                }
+            }
+            isSuspiciousLocation = Self.isSuspiciousExecutablePath(programPath)
         }
-        let isApple = programPath.map { $0.hasPrefix("/System/") || $0.hasPrefix("/Library/Apple/") } ?? label.hasPrefix("com.apple.")
         return StartupItem(
             url: plist,
             name: label,
@@ -116,8 +140,31 @@ public struct StartupItemsScanner: Sendable {
             program: programPath,
             bundleID: programPath.flatMap { Bundle(path: $0)?.bundleIdentifier },
             isDisabled: disabled,
-            isApple: isApple
+            isApple: isApple,
+            isOrphaned: isOrphaned,
+            isUnsigned: isUnsigned,
+            isSuspiciousLocation: isSuspiciousLocation
         )
+    }
+
+    public static func isSuspiciousExecutablePath(_ path: String) -> Bool {
+        let prefixes = ["/tmp/", "/private/tmp/", "/var/tmp/", "/private/var/tmp/", "/Users/Shared/"]
+        if prefixes.contains(where: { path.hasPrefix($0) }) { return true }
+        // Hidden folder execution under Library or user home
+        let components = path.split(separator: "/")
+        return components.contains { comp in
+            comp.hasPrefix(".") && comp != ".app" && comp != ".bundle" && comp != ".local"
+        }
+    }
+
+    private static func hasValidCodeSignature(atPath path: String) -> Bool {
+        let url = URL(fileURLWithPath: path) as CFURL
+        var staticCode: SecStaticCode?
+        guard SecStaticCodeCreateWithPath(url, SecCSFlags(), &staticCode) == errSecSuccess,
+              let code = staticCode else {
+            return false
+        }
+        return SecStaticCodeCheckValidity(code, SecCSFlags(), nil) == errSecSuccess
     }
 }
 

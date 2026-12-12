@@ -210,6 +210,9 @@ public struct SmartScanTaskFactory {
                 targets: DeveloperToolchainsKnowledgeBase().targets,
                 weight: 1.5
             ),
+            CreativeAndMessagingScanTask(),
+            SystemDataScanTask(),
+            BrokenPreferencesScanTask(),
         ], minimumDuration: minimumDuration)
     }
 }

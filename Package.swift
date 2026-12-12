@@ -45,7 +45,7 @@ let package = Package(
         ),
         .testTarget(
             name: "ToolkitScanningTests",
-            dependencies: ["ToolkitScanning", "ScanningCore", "CleaningCore"]
+            dependencies: ["ToolkitScanning", "JunkScanning", "ScanningCore", "CleaningCore"]
         )
     ]
 )

@@ -468,6 +468,19 @@ enum DemoData {
             item("~/Library/Developer/CoreSimulator", "Caches", .devJunk, 684 * MB),
             item("~/.npm", "_cacache", .devJunk, 618 * MB),
             item("~/Library/Developer/Xcode", "Archives", .devJunk, 458 * MB),
+            item("~/Library/Application Support/Adobe/Common", "Media Cache Files", .creativeAndMessaging, gb(1.84)),
+            item("~/Library/Application Support/discord", "Cache", .creativeAndMessaging, 612 * MB),
+            item("~/Library/Application Support/Slack", "Service Worker/CacheStorage", .creativeAndMessaging, 384 * MB),
+            ScannedItem(
+                path: url("~/Library/Application Support/MobileSync/Backup/00008130-001C4591"),
+                name: "Device Backup · iPhone 15 Pro (iOS 17.6)",
+                detail: "Last backup Aug 14, 2025 · 00008130-001C4591",
+                category: .systemData,
+                bytes: gb(9.64),
+                isSelected: false
+            ),
+            item("~/Library/Containers/com.apple.mail/Data/Library", "Mail Downloads", .systemData, 742 * MB),
+            item("~/Library/Preferences", "com.oldvendor.helper.plist", .brokenPrefs, 8 * KB),
         ].sorted { $0.bytes > $1.bytes }
     }
 
@@ -543,12 +556,33 @@ enum DemoData {
     // MARK: Performance
 
     static var startupItems: [StartupItem] {
-        func item(_ path: String, _ type: LaunchItemType, program: String? = nil, bundleID: String? = nil, bytes: Int64 = 2 * KB, apple: Bool = false) -> StartupItem {
+        func item(
+            _ path: String,
+            _ type: LaunchItemType,
+            program: String? = nil,
+            bundleID: String? = nil,
+            bytes: Int64 = 2 * KB,
+            apple: Bool = false,
+            orphaned: Bool = false,
+            unsigned: Bool = false
+        ) -> StartupItem {
             let itemURL = url(path)
-            return StartupItem(url: itemURL, name: itemURL.deletingPathExtension().lastPathComponent, type: type, bytes: bytes, program: program,
-                               bundleID: bundleID, isDisabled: false, isApple: apple)
+            return StartupItem(
+                url: itemURL,
+                name: itemURL.deletingPathExtension().lastPathComponent,
+                type: type,
+                bytes: bytes,
+                program: program,
+                bundleID: bundleID,
+                isDisabled: false,
+                isApple: apple,
+                isOrphaned: orphaned,
+                isUnsigned: unsigned
+            )
         }
         return [
+            item("~/Library/LaunchAgents/com.legacyapp.updater.plist", .launchAgent,
+                 program: "/Applications/LegacyConverter.app/Contents/MacOS/Updater", orphaned: true),
             item("~/Library/LaunchAgents/com.spotify.webhelper.plist", .launchAgent,
                  program: "/Applications/Spotify.app/Contents/Resources/SpotifyWebHelper", bundleID: "com.spotify.client"),
             item("~/Library/LaunchAgents/com.google.keystone.agent.plist", .launchAgent,
@@ -588,7 +622,121 @@ enum DemoData {
         ]
     }
 
+    static var systemSnapshots: SystemSnapshotsScanResults {
+        SystemSnapshotsScanResults(
+            snapshots: [
+                LocalTimeMachineSnapshot(
+                    fullName: "com.apple.TimeMachine.2026-12-12-090418.local",
+                    dateToken: "2026-12-12-090418",
+                    displayDate: "Dec 12, 2026 at 9:04 AM"
+                ),
+                LocalTimeMachineSnapshot(
+                    fullName: "com.apple.TimeMachine.2026-12-11-184210.local",
+                    dateToken: "2026-12-11-184210",
+                    displayDate: "Dec 11, 2026 at 6:42 PM"
+                ),
+                LocalTimeMachineSnapshot(
+                    fullName: "com.apple.TimeMachine.2026-12-10-121504.local",
+                    dateToken: "2026-12-10-121504",
+                    displayDate: "Dec 10, 2026 at 12:15 PM"
+                ),
+            ],
+            virtualDisks: [
+                VirtualDiskFootprint(
+                    title: "Docker Desktop Virtual Disk",
+                    subtitle: "Linux VM sparse image · reclaim inside Docker via `docker system prune`",
+                    url: url("~/Library/Containers/com.docker.docker/Data/vms/0/data/Docker.raw"),
+                    bytes: gb(31.4)
+                ),
+                VirtualDiskFootprint(
+                    title: "OrbStack Container & Linux Storage",
+                    subtitle: "Container & Linux machine images stored under ~/.orbstack",
+                    url: url("~/.orbstack/data"),
+                    bytes: gb(8.2)
+                ),
+            ]
+        )
+    }
+
     // MARK: Protection
+
+    static var pushPermissions: BrowserPushScanResults {
+        let chromePrefs = url("~/Library/Application Support/Google/Chrome/Default/Preferences")
+        let safariPlist = url("~/Library/Safari/UserNotificationPermissions.plist")
+        return BrowserPushScanResults(
+            permissions: [
+                BrowserPushPermission(
+                    browser: .chrome,
+                    profileName: "Default",
+                    origin: "https://virus-security-alert.xyz:443",
+                    rawKey: "https://virus-security-alert.xyz:443,*",
+                    storeURL: chromePrefs,
+                    storeKind: .chromiumPreferences,
+                    risk: .highRisk,
+                    riskReason: "Scareware / captcha-trap domain keyword (virus) · High-abuse push-spam TLD (.xyz)"
+                ),
+                BrowserPushPermission(
+                    browser: .chrome,
+                    profileName: "Default",
+                    origin: "https://verify-human-captcha.top:443",
+                    rawKey: "https://verify-human-captcha.top:443,*",
+                    storeURL: chromePrefs,
+                    storeKind: .chromiumPreferences,
+                    risk: .highRisk,
+                    riskReason: "Scareware / captcha-trap domain keyword (captcha) · High-abuse push-spam TLD (.top)"
+                ),
+                BrowserPushPermission(
+                    browser: .safari,
+                    profileName: "Safari",
+                    origin: "https://daily-prize-spin.click",
+                    rawKey: "https://daily-prize-spin.click",
+                    storeURL: safariPlist,
+                    storeKind: .safariPlist,
+                    risk: .highRisk,
+                    riskReason: "Scareware / captcha-trap domain keyword (prize) · High-abuse push-spam TLD (.click)"
+                ),
+                BrowserPushPermission(
+                    browser: .chrome,
+                    profileName: "Default",
+                    origin: "https://calendar.google.com:443",
+                    rawKey: "https://calendar.google.com:443,*",
+                    storeURL: chromePrefs,
+                    storeKind: .chromiumPreferences,
+                    risk: .standard,
+                    riskReason: "Allowed website push notifications"
+                ),
+                BrowserPushPermission(
+                    browser: .safari,
+                    profileName: "Safari",
+                    origin: "https://github.com",
+                    rawKey: "https://github.com",
+                    storeURL: safariPlist,
+                    storeKind: .safariPlist,
+                    risk: .standard,
+                    riskReason: "Allowed website push notifications"
+                ),
+            ],
+            hijackPolicies: [],
+            safariNeedsAccess: false
+        )
+    }
+
+    static var scrubItems: [ScrubbableMetadataItem] {
+        [
+            ScrubbableMetadataItem(
+                url: url("~/Pictures/IMG_4821.HEIC"),
+                kind: .image,
+                bytes: 4_120 * KB,
+                detectedTags: ["GPS Coordinates", "Device Make & Model", "Camera / Lens Serial", "Capture Timestamp"]
+            ),
+            ScrubbableMetadataItem(
+                url: url("~/Documents/Quarterly-Proposal.pdf"),
+                kind: .pdf,
+                bytes: 1_840 * KB,
+                detectedTags: ["Author", "Creator App", "Creation Timestamp"]
+            ),
+        ]
+    }
 
     static var privacy: PrivacyTracesScanResults {
         let lists = "~/Library/Application Support/com.apple.sharedfilelist"

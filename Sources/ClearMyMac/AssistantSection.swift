@@ -200,15 +200,16 @@ struct AssistantView: View {
     private var performanceDetail: String {
         switch performance.phase {
         case .idle:
-            return "Login items, launch agents, and active memory hogs"
+            return "Login items, orphaned agents, active RAM hogs & APFS snapshots"
         case .scanning, .removing:
             return "Working…"
         case .browsing:
             let items = performance.results?.items.count ?? 0
             let procs = performance.consumers?.processes.count ?? 0
-            return "\(items) startup item\(items == 1 ? "" : "s") · \(procs) active apps"
+            let snaps = performance.snapshots?.snapshots.count ?? 0
+            return "\(items) startup · \(procs) active apps · \(snaps) snapshots"
         case .done(_, let removed, _):
-            return "Removed \(removed) startup item\(removed == 1 ? "" : "s")"
+            return "Updated \(removed) item\(removed == 1 ? "" : "s")"
         case .failed(let message):
             return "Failed: \(message)"
         }
@@ -217,13 +218,14 @@ struct AssistantView: View {
     private var protectionDetail: String {
         switch protection.phase {
         case .idle:
-            return "Local privacy traces & installed browser extensions"
+            return "Web push alerts, privacy traces, extensions & EXIF/link scrubber"
         case .scanning, .removing:
             return "Working…"
         case .browsing:
-            return "\(protection.allTraces.count) traces · \(protection.allExtensions.count) extensions"
-        case .done(_, let removed, _):
-            return "Removed \(removed) item\(removed == 1 ? "" : "s")"
+            let push = protection.allPushPermissions.count
+            return "\(push) push sites · \(protection.allTraces.count) traces · \(protection.allExtensions.count) extensions"
+        case .done(_, let removed, _, let label):
+            return "Processed \(removed) \(label)"
         case .failed(let message):
             return "Failed: \(message)"
         }

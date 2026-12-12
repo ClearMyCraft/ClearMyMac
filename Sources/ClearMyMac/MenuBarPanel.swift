@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import ToolkitScanning
 
 /// Shared navigation so the menu bar panel can open the main window on a section.
 @MainActor
@@ -38,6 +39,7 @@ struct MenuBarPanel: View {
     @EnvironmentObject private var engine: ScanEngine
     @EnvironmentObject private var network: NetworkInfo
     @Environment(\.openWindow) private var openWindow
+    @State private var clipboardToast: String?
 
     private var r: SystemStatusMonitor.Reading { monitor.reading }
 
@@ -303,21 +305,59 @@ struct MenuBarPanel: View {
     // MARK: Footer
 
     private var footer: some View {
-        HStack(spacing: 10) {
-            Button {
-                open(router.section)
-            } label: {
-                Label("Open ClearMyMac", systemImage: "macwindow")
-                    .frame(maxWidth: .infinity)
+        VStack(spacing: 8) {
+            HStack(spacing: 8) {
+                Button {
+                    cleanCopiedLink()
+                } label: {
+                    Label(clipboardToast ?? "Clean Copied Link", systemImage: clipboardToast == nil ? "link" : "checkmark.circle.fill")
+                        .font(.system(size: 11.5, weight: .semibold))
+                        .frame(maxWidth: .infinity)
+                }
+                .help("Strip utm_*, fbclid, gclid & tracking tags from clipboard URL")
+
+                Button {
+                    open(.protection)
+                } label: {
+                    Label("Scrub EXIF", systemImage: "location.slash.fill")
+                        .font(.system(size: 11.5, weight: .semibold))
+                }
+                .help("Open Photo & PDF Metadata Scrubber")
             }
-            Button {
-                NSApp.terminate(nil)
-            } label: {
-                Image(systemName: "power")
+            .buttonStyle(.glassPill)
+
+            HStack(spacing: 10) {
+                Button {
+                    open(router.section)
+                } label: {
+                    Label("Open ClearMyMac", systemImage: "macwindow")
+                        .frame(maxWidth: .infinity)
+                }
+                Button {
+                    NSApp.terminate(nil)
+                } label: {
+                    Image(systemName: "power")
+                }
+                .help("Quit ClearMyMac")
             }
-            .help("Quit ClearMyMac")
+            .buttonStyle(.glassPill)
         }
-        .buttonStyle(.glassPill)
+    }
+
+    private func cleanCopiedLink() {
+        let current = NSPasteboard.general.string(forType: .string) ?? ""
+        let res = ClipboardSanitizer.sanitize(current)
+        if res.didClean && !DemoMode.isEnabled {
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(res.cleaned, forType: .string)
+        }
+        clipboardToast = res.didClean
+            ? "Cleaned \(res.strippedParameters.count) tracker\(res.strippedParameters.count == 1 ? "" : "s")"
+            : "Clipboard already clean"
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(2.2))
+            clipboardToast = nil
+        }
     }
 
     // MARK: Helpers

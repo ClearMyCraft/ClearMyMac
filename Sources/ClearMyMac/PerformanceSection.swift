@@ -8,6 +8,7 @@ final class PerformanceEngine: ObservableObject {
     enum Tab: String, CaseIterable, Identifiable {
         case startup = "Startup Items"
         case consumers = "Heavy Consumers"
+        case snapshots = "Snapshots & VMs"
 
         var id: String { rawValue }
     }
@@ -15,6 +16,7 @@ final class PerformanceEngine: ObservableObject {
     enum LastAction {
         case startup
         case quit
+        case snapshots
     }
 
     enum Phase: Equatable {
@@ -31,13 +33,18 @@ final class PerformanceEngine: ObservableObject {
     }
     @Published private(set) var results: StartupItemsScanResults?
     @Published private(set) var consumers: HeavyConsumersSnapshot?
+    @Published private(set) var snapshots: SystemSnapshotsScanResults?
     @Published private(set) var selectedStartup = Set<String>()
     @Published private(set) var selectedPids = Set<Int32>()
+    @Published private(set) var selectedSnapshotIDs = Set<String>()
     @Published private(set) var progress = 0.0
     @Published private(set) var progressText = ""
     @Published private(set) var refreshing = false
     @Published private(set) var lastAction = LastAction.startup
     @Published var tab: Tab = .startup
+    @Published var showOverview = true
+
+    private var scanTask: Task<Void, Never>?
 
     var isBusy: Bool {
         switch phase {
@@ -50,11 +57,14 @@ final class PerformanceEngine: ObservableObject {
         if DemoMode.isEnabled { loadDemo() }
     }
 
-    /// Demo mode: made-up startup items and processes.
     func loadDemo() {
         tab = .startup
         lastAction = .startup
-        install(items: DemoData.startupItems, snapshot: HeavyConsumersSnapshot(processes: DemoData.processes, collectedAt: Date()))
+        install(
+            items: DemoData.startupItems,
+            snapshot: HeavyConsumersSnapshot(processes: DemoData.processes, collectedAt: Date()),
+            systemSnapshots: DemoData.systemSnapshots
+        )
     }
 
     func startScan() {
@@ -62,8 +72,10 @@ final class PerformanceEngine: ObservableObject {
         if DemoMode.isEnabled { return loadDemo() }
         results = nil
         consumers = nil
+        snapshots = nil
         selectedStartup = []
         selectedPids = []
+        selectedSnapshotIDs = []
         progress = 0
         progressText = "Preparing…"
         lastAction = .startup
@@ -72,21 +84,16 @@ final class PerformanceEngine: ObservableObject {
         scanTask = Task { await runScan() }
     }
 
-    private var scanTask: Task<Void, Never>?
-
-    // MARK: Overview navigation
-
-    /// After a scan the section opens on a short brief; cards drill into the list.
-    @Published var showOverview = true
-
     func backToOverview() { showOverview = true }
-    /// Back to the section's start page with the results cleared, ready to run again.
+
     func startOver() {
         guard !isBusy else { return }
         results = nil
         consumers = nil
+        snapshots = nil
         selectedStartup = []
         selectedPids = []
+        selectedSnapshotIDs = []
         showOverview = true
         phase = .idle
     }
@@ -105,21 +112,28 @@ final class PerformanceEngine: ObservableObject {
 
     private func runScan() async {
         let startupSink = ProgressSink { [weak self] fraction, text in
-            await MainActor.run { self?.applyProgress(fraction * 0.55, text) }
+            await MainActor.run { self?.applyProgress(fraction * 0.45, text) }
+        }
+        let snapshotSink = ProgressSink { [weak self] fraction, text in
+            await MainActor.run { self?.applyProgress(0.45 + fraction * 0.15, text) }
         }
         let firstSink = ProgressSink { [weak self] fraction, text in
-            await MainActor.run { self?.applyProgress(0.55 + fraction * 0.2, text) }
+            await MainActor.run { self?.applyProgress(0.60 + fraction * 0.15, text) }
         }
         let finalSink = ProgressSink { [weak self] fraction, text in
             await MainActor.run { self?.applyProgress(0.95 + fraction * 0.05, text) }
         }
 
-        let startupResults = await offMain {
+        async let startupTask = offMain {
             await StartupItemsScanner().scan(sink: startupSink)
         }
+        async let snapshotsTask = offMain {
+            await SystemSnapshotsScanner().scan(sink: snapshotSink)
+        }
+        let (startupResults, snapshotResults) = await (startupTask, snapshotsTask)
         guard !Task.isCancelled else { return }
 
-        applyProgress(0.55, "Inspecting running processes…")
+        applyProgress(0.60, "Inspecting running processes…")
         let first = await offMain {
             await ProcessScanner.sample(previous: nil, sink: firstSink)
         }
@@ -141,7 +155,7 @@ final class PerformanceEngine: ObservableObject {
         }
         guard !Task.isCancelled else { return }
 
-        install(items: startupResults.items, snapshot: second)
+        install(items: startupResults.items, snapshot: second, systemSnapshots: snapshotResults)
     }
 
     private func applyProgress(_ fraction: Double, _ text: String) {
@@ -149,18 +163,28 @@ final class PerformanceEngine: ObservableObject {
         progressText = text
     }
 
-    private func install(items: [StartupItem], snapshot: HeavyConsumersSnapshot) {
-        let chosen = items.filter { $0.type != .launchDaemon && !$0.isApple }
+    private func install(
+        items: [StartupItem],
+        snapshot: HeavyConsumersSnapshot,
+        systemSnapshots: SystemSnapshotsScanResults
+    ) {
+        // Pre-select orphaned or suspicious non-Apple agents by default so users spot dead persistence first
+        let autoChosen = items.filter {
+            $0.type != .launchDaemon && !$0.isApple && ($0.isOrphaned || $0.isSuspiciousLocation)
+        }
         results = StartupItemsScanResults(items: items)
         consumers = snapshot
-        selectedStartup = Set(chosen.map(\.id))
+        snapshots = systemSnapshots
+        selectedStartup = Set(autoChosen.map(\.id))
         selectedPids = []
+        selectedSnapshotIDs = []
         progress = 1
         showOverview = true
         phase = .browsing
     }
 
     func toggle(_ item: StartupItem) {
+        guard Self.isRemovable(item) else { return }
         if selectedStartup.contains(item.id) {
             selectedStartup.remove(item.id)
         } else {
@@ -176,6 +200,14 @@ final class PerformanceEngine: ObservableObject {
         }
     }
 
+    func toggleSnapshot(_ snap: LocalTimeMachineSnapshot) {
+        if selectedSnapshotIDs.contains(snap.id) {
+            selectedSnapshotIDs.remove(snap.id)
+        } else {
+            selectedSnapshotIDs.insert(snap.id)
+        }
+    }
+
     func setAll(_ enabled: Bool) {
         guard let items = results?.items else { return }
         selectedStartup = enabled
@@ -183,12 +215,28 @@ final class PerformanceEngine: ObservableObject {
             : []
     }
 
+    func selectOrphanedStartup() {
+        guard let items = results?.items else { return }
+        selectedStartup = Set(
+            items.filter { Self.isRemovable($0) && ($0.isOrphaned || $0.isSuspiciousLocation || $0.isUnsigned) }
+                .map(\.id)
+        )
+    }
+
     func setAllConsumers(_ enabled: Bool) {
         selectedPids = enabled ? Set((consumers?.processes ?? []).map(\.pid)) : []
     }
 
+    func setAllSnapshots(_ enabled: Bool) {
+        selectedSnapshotIDs = enabled ? Set((snapshots?.snapshots ?? []).map(\.id)) : []
+    }
+
     static func isRemovable(_ item: StartupItem) -> Bool {
-        item.type == .loginItem || !item.url.path.hasPrefix("/System/")
+        !item.isApple && (item.type == .loginItem || !item.url.path.hasPrefix("/System/"))
+    }
+
+    var orphanedOrFlaggedCount: Int {
+        (results?.items ?? []).filter { !$0.isApple && ($0.isOrphaned || $0.isSuspiciousLocation || $0.isUnsigned) }.count
     }
 
     var selectedConsumerBytes: Int64 {
@@ -200,8 +248,7 @@ final class PerformanceEngine: ObservableObject {
     func removeSelected() async {
         guard let items = results?.items else { return }
         let targets = items.filter { selectedStartup.contains($0.id) && Self.isRemovable($0) }
-        guard !targets.isEmpty else { return }
-        guard !DemoMode.isEnabled else { return } // demo mode never touches the disk
+        guard !targets.isEmpty, !DemoMode.isEnabled else { return }
         lastAction = .startup
         phase = .removing
         progressText = "Removing startup items…"
@@ -231,6 +278,40 @@ final class PerformanceEngine: ObservableObject {
         applyProgress(1, "Done")
     }
 
+    func thinSelectedSnapshots() async {
+        let all = snapshots?.snapshots ?? []
+        let targets = all.filter { selectedSnapshotIDs.contains($0.id) }
+        guard !targets.isEmpty, !DemoMode.isEnabled else { return }
+        lastAction = .snapshots
+        phase = .removing
+        progress = 0
+        progressText = "Thinning local APFS Time Machine snapshots…"
+
+        var removedIDs = Set<String>()
+        var failedCount = 0
+        for (index, snap) in targets.enumerated() {
+            applyProgress(Double(index) / Double(targets.count), "Deleting \(snap.displayDate)…")
+            let ok = await Task.detached(priority: .userInitiated) {
+                SystemSnapshotsScanner.deleteLocalSnapshot(dateToken: snap.dateToken)
+            }.value
+            if ok {
+                removedIDs.insert(snap.id)
+            } else {
+                failedCount += 1
+            }
+        }
+
+        if let existing = snapshots {
+            snapshots = SystemSnapshotsScanResults(
+                snapshots: existing.snapshots.filter { !removedIDs.contains($0.id) },
+                virtualDisks: existing.virtualDisks
+            )
+        }
+        selectedSnapshotIDs.subtract(removedIDs)
+        phase = .done(freed: 0, removed: removedIDs.count, failed: failedCount)
+        applyProgress(1, "Done")
+    }
+
     func refreshConsumers() {
         guard !refreshing, !isBusy, consumers != nil, !DemoMode.isEnabled else { return }
         refreshing = true
@@ -254,8 +335,7 @@ final class PerformanceEngine: ObservableObject {
 
     func quitSelected() async {
         let targets = (consumers?.processes ?? []).filter { selectedPids.contains($0.pid) }
-        guard !targets.isEmpty, !isBusy else { return }
-        guard !DemoMode.isEnabled else { return } // demo mode never quits real processes
+        guard !targets.isEmpty, !isBusy, !DemoMode.isEnabled else { return }
         lastAction = .quit
         phase = .removing
         progress = 0
@@ -317,9 +397,12 @@ struct PerformanceView: View {
             if engine.showOverview { PerformanceOverview() } else { PerformanceBrowserView() }
         case .removing: RingView(progress: engine.progress, subtitle: engine.progressText, onCancel: nil)
         case .done(let freed, let removed, let failed):
-            if engine.lastAction == .quit {
+            switch engine.lastAction {
+            case .quit:
                 QuitDoneView(freed: freed, quit: removed, failed: failed, onDone: { engine.dismissSummary() })
-            } else {
+            case .snapshots:
+                SectionDoneView(freed: freed, removed: removed, failed: failed, what: "local snapshot\(removed == 1 ? "" : "s")", onDone: { engine.dismissSummary() })
+            case .startup:
                 SectionDoneView(freed: freed, removed: removed, failed: failed, what: "startup item\(removed == 1 ? "" : "s")", onDone: { engine.dismissSummary() })
             }
         case .failed(let message): SectionFailureView(message: message) { engine.startScan() }
@@ -334,13 +417,13 @@ struct PerformanceIntroView: View {
         SectionHero(
             section: .performance,
             title: "Performance",
-            subtitle: "Everything that starts with your Mac — and everything eating your RAM right now.",
+            subtitle: "Audit launch persistence, spot orphaned agents, free up RAM, and unmask APFS snapshots & VM disks.",
             features: [
-                HeroFeature(icon: "power", title: "Login items"),
-                HeroFeature(icon: "bolt.horizontal.fill", title: "Launch agents"),
+                HeroFeature(icon: "power", title: "Login items & orphaned launch agents"),
                 HeroFeature(icon: "memorychip.fill", title: "Heavy apps & memory hogs"),
+                HeroFeature(icon: "clock.arrow.2.circlepath", title: "Local APFS snapshots & virtual disks"),
             ],
-            satellites: ["bolt.fill", "memorychip.fill", "power", "gauge.with.needle.fill"],
+            satellites: ["bolt.fill", "memorychip.fill", "power", "externaldrive.badge.timemachine"],
             action: { engine.startScan() }
         )
     }
@@ -352,6 +435,7 @@ struct PerformanceBrowserView: View {
     var body: some View {
         VStack(spacing: 0) {
             PerformanceHeader()
+            PerformanceTabStrip()
             GlowDivider()
             ScrollView {
                 LazyVStack(spacing: 8) {
@@ -365,14 +449,7 @@ struct PerformanceBrowserView: View {
                             )
                         }
                         if engine.results?.items.isEmpty == true {
-                            VStack(spacing: 10) {
-                                Spacer().frame(height: 40)
-                                Image(systemName: "speedometer")
-                                    .font(.system(size: 40))
-                                    .foregroundStyle(Theme.textTertiary)
-                                Text("No startup items found")
-                                    .foregroundStyle(Theme.textSecondary)
-                            }
+                            emptyState(icon: "speedometer", text: "No startup items found")
                         }
                     case .consumers:
                         ForEach(engine.consumers?.processes ?? []) { process in
@@ -383,21 +460,170 @@ struct PerformanceBrowserView: View {
                             )
                         }
                         if engine.consumers?.processes.isEmpty == true {
-                            VStack(spacing: 10) {
-                                Spacer().frame(height: 40)
-                                Image(systemName: "gauge.with.dots.needle.33percent")
-                                    .font(.system(size: 40))
-                                    .foregroundStyle(Theme.textTertiary)
-                                Text("No running processes measured")
-                                    .foregroundStyle(Theme.textSecondary)
-                            }
+                            emptyState(icon: "gauge.with.dots.needle.33percent", text: "No running processes measured")
                         }
+                    case .snapshots:
+                        SnapshotsAndVirtualDisksView()
                     }
                 }
                 .padding(.horizontal, 28)
                 .padding(.vertical, 12)
             }
             PerformanceFooter()
+        }
+    }
+
+    private func emptyState(icon: String, text: String) -> some View {
+        VStack(spacing: 10) {
+            Spacer().frame(height: 40)
+            Image(systemName: icon)
+                .font(.system(size: 40))
+                .foregroundStyle(Theme.textTertiary)
+            Text(text)
+                .foregroundStyle(Theme.textSecondary)
+        }
+    }
+}
+
+private struct PerformanceTabStrip: View {
+    @EnvironmentObject private var engine: PerformanceEngine
+
+    var body: some View {
+        HStack(spacing: 8) {
+            ForEach(PerformanceEngine.Tab.allCases) { tab in
+                let active = engine.tab == tab
+                Button {
+                    withAnimation(.spring(response: 0.22, dampingFraction: 0.85)) {
+                        engine.open(tab)
+                    }
+                } label: {
+                    Text(tab.rawValue)
+                        .font(.system(size: 12, weight: active ? .semibold : .medium))
+                        .foregroundStyle(active ? .white : Theme.textSecondary)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 6)
+                        .background(
+                            Capsule().fill(active ? Color.white.opacity(0.16) : Color.white.opacity(0.05))
+                        )
+                }
+                .buttonStyle(.plain)
+            }
+            Spacer()
+        }
+        .padding(.horizontal, 28)
+        .padding(.bottom, 10)
+    }
+}
+
+private struct SnapshotsAndVirtualDisksView: View {
+    @EnvironmentObject private var engine: PerformanceEngine
+
+    var body: some View {
+        let snaps = engine.snapshots?.snapshots ?? []
+        let vms = engine.snapshots?.virtualDisks ?? []
+
+        VStack(alignment: .leading, spacing: 14) {
+            // 1. Local APFS Time Machine Snapshots
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    Image(systemName: "clock.arrow.2.circlepath")
+                        .foregroundStyle(Theme.glowCyan)
+                    Text("Local Time Machine APFS Snapshots (\(snaps.count))")
+                        .font(.system(size: 14, weight: .semibold))
+                    Spacer()
+                }
+                Text("macOS retains hourly APFS snapshots inside \"System Data\" even before connecting an external backup drive. Thinning older local snapshots frees purgeable disk blocks without touching external backups.")
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(Theme.textSecondary)
+
+                if snaps.isEmpty {
+                    Text("No local Time Machine snapshots currently mounted on /.")
+                        .font(.system(size: 12))
+                        .foregroundStyle(Theme.textTertiary)
+                        .padding(.vertical, 6)
+                } else {
+                    ForEach(snaps) { snap in
+                        let selected = engine.selectedSnapshotIDs.contains(snap.id)
+                        HStack(spacing: 12) {
+                            GlassCheck(isOn: selected, size: 19)
+                            Image(systemName: "externaldrive.badge.timemachine")
+                                .font(.system(size: 16))
+                                .foregroundStyle(Theme.glowCyan)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Snapshot · \(snap.displayDate)")
+                                    .font(.system(size: 12.5, weight: .semibold))
+                                Text(snap.fullName)
+                                    .font(.system(size: 10.5, design: .monospaced))
+                                    .foregroundStyle(Theme.textSecondary)
+                            }
+                            Spacer()
+                        }
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 7)
+                        .background(RoundedRectangle(cornerRadius: 8).fill(Color.white.opacity(0.04)))
+                        .contentShape(Rectangle())
+                        .onTapGesture { engine.toggleSnapshot(snap) }
+                    }
+                }
+            }
+            .padding(16)
+            .glassCard(cornerRadius: 12)
+
+            // 2. Container & Virtual Machine Disk Footprints (Read-Only Safe Insights)
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    Image(systemName: "cube.transparent.fill")
+                        .foregroundStyle(Theme.glowPurple)
+                    Text("Container & Virtual Machine Disk Images")
+                        .font(.system(size: 14, weight: .semibold))
+                    Spacer()
+                    if (engine.snapshots?.totalVirtualDiskBytes ?? 0) > 0 {
+                        Text(Theme.byteString(engine.snapshots?.totalVirtualDiskBytes ?? 0))
+                            .font(.system(size: 13, weight: .bold))
+                            .monospacedDigit()
+                            .foregroundStyle(Theme.glowPurple)
+                    }
+                }
+                Text("Read-only footprint of virtual Linux & macOS disks hidden inside ~/Library/Containers. Kept protected from automated deletion so container volumes are never wiped by accident.")
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(Theme.textSecondary)
+
+                if vms.isEmpty {
+                    Text("No Docker, OrbStack, UTM, or Parallels virtual disk images detected.")
+                        .font(.system(size: 12))
+                        .foregroundStyle(Theme.textTertiary)
+                        .padding(.vertical, 6)
+                } else {
+                    ForEach(vms) { vm in
+                        HStack(spacing: 12) {
+                            Image(nsImage: FileIcon.image(forPath: vm.url.path))
+                                .resizable()
+                                .frame(width: 26, height: 26)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(vm.title)
+                                    .font(.system(size: 12.5, weight: .semibold))
+                                Text(vm.subtitle)
+                                    .font(.system(size: 11))
+                                    .foregroundStyle(Theme.textSecondary)
+                            }
+                            Spacer()
+                            Text(Theme.byteString(vm.bytes))
+                                .font(.system(size: 12.5, weight: .bold))
+                                .monospacedDigit()
+                            Button("Reveal") {
+                                NSWorkspace.shared.activateFileViewerSelecting([vm.url])
+                            }
+                            .buttonStyle(.glassPill)
+                            .controlSize(.small)
+                        }
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 7)
+                        .background(RoundedRectangle(cornerRadius: 8).fill(Color.white.opacity(0.04)))
+                    }
+                }
+            }
+            .padding(16)
+            .glassCard(cornerRadius: 12)
         }
     }
 }
@@ -423,6 +649,11 @@ private struct PerformanceHeader: View {
                 HStack(spacing: 10) {
                     switch engine.tab {
                     case .startup:
+                        if engine.orphanedOrFlaggedCount > 0 {
+                            Button("Select Orphaned/Flagged") { engine.selectOrphanedStartup() }
+                                .buttonStyle(.link)
+                                .font(.caption)
+                        }
                         Button("Select All") { engine.setAll(true) }
                             .buttonStyle(.link)
                             .font(.caption)
@@ -440,41 +671,64 @@ private struct PerformanceHeader: View {
                         Button("Deselect All") { engine.setAllConsumers(false) }
                             .buttonStyle(.link)
                             .font(.caption)
+                    case .snapshots:
+                        Button("Select All") { engine.setAllSnapshots(true) }
+                            .buttonStyle(.link)
+                            .font(.caption)
+                        Button("Deselect All") { engine.setAllSnapshots(false) }
+                            .buttonStyle(.link)
+                            .font(.caption)
                     }
                 }
             }
         }
         .padding(.horizontal, 28)
         .padding(.top, 20)
-        .padding(.bottom, 12)
+        .padding(.bottom, 10)
     }
 
     private var headerValue: String {
-        engine.tab == .startup
-            ? "\(engine.results?.items.count ?? 0)"
-            : "\(engine.consumers?.processes.count ?? 0)"
+        switch engine.tab {
+        case .startup:
+            return "\(engine.results?.items.count ?? 0)"
+        case .consumers:
+            return "\(engine.consumers?.processes.count ?? 0)"
+        case .snapshots:
+            return "\(engine.snapshots?.snapshots.count ?? 0) snapshots"
+        }
     }
 
     private var headerCaption: String {
-        engine.tab == .startup
-            ? "startup items · \(Theme.byteString(engine.results?.totalBytes ?? 0)) on disk"
-            : "running processes · \(Theme.byteString(engine.consumers?.processes.map(\.memoryBytes).reduce(0, +) ?? 0)) combined"
+        switch engine.tab {
+        case .startup:
+            let flagged = engine.orphanedOrFlaggedCount
+            let extra = flagged > 0 ? " · \(flagged) orphaned or unsigned" : ""
+            return "startup items · \(Theme.byteString(engine.results?.totalBytes ?? 0)) on disk\(extra)"
+        case .consumers:
+            return "running processes · \(Theme.byteString(engine.consumers?.processes.map(\.memoryBytes).reduce(0, +) ?? 0)) combined"
+        case .snapshots:
+            return "\(Theme.byteString(engine.snapshots?.totalVirtualDiskBytes ?? 0)) in container & VM virtual disks"
+        }
     }
 }
 
 private struct PerformanceFooter: View {
     @EnvironmentObject private var engine: PerformanceEngine
     @State private var confirmQuit = false
+    @State private var confirmStartupRemove = false
+    @State private var confirmSnapshotThin = false
 
     private var selectedProcesses: [RunningProcess] {
         (engine.consumers?.processes ?? []).filter { engine.selectedPids.contains($0.pid) }
     }
 
+    private var selectedStartupItems: [StartupItem] {
+        (engine.results?.items ?? []).filter { engine.selectedStartup.contains($0.id) }
+    }
+
     var body: some View {
         HStack {
-            Text(engine.tab == .startup
-                ? "Apple system items are protected — removing them is disabled."
-                : "Quit asks apps to exit first, then force-quits stubborn ones — unsaved work may be lost.")
+            Text(footerNote)
                 .font(.caption)
                 .foregroundStyle(Theme.textSecondary)
             Spacer()
@@ -484,6 +738,17 @@ private struct PerformanceFooter: View {
                     .font(.caption)
                     .foregroundStyle(Theme.textSecondary)
                     .monospacedDigit()
+                Button {
+                    confirmStartupRemove = true
+                } label: {
+                    Text(engine.selectedStartup.isEmpty
+                        ? "Select items to remove"
+                        : "Remove \(engine.selectedStartup.count) Startup Item\(engine.selectedStartup.count == 1 ? "" : "s")")
+                        .padding(.horizontal, 6)
+                }
+                .controlSize(.large)
+                .buttonStyle(.glow)
+                .disabled(engine.selectedStartup.isEmpty || engine.isBusy)
             case .consumers:
                 Button {
                     confirmQuit = true
@@ -496,11 +761,35 @@ private struct PerformanceFooter: View {
                 .controlSize(.large)
                 .buttonStyle(.glow)
                 .disabled(engine.selectedPids.isEmpty || engine.isBusy)
+            case .snapshots:
+                Button {
+                    confirmSnapshotThin = true
+                } label: {
+                    Text(engine.selectedSnapshotIDs.isEmpty
+                        ? "Select snapshots to thin"
+                        : "Thin \(engine.selectedSnapshotIDs.count) Local Snapshot\(engine.selectedSnapshotIDs.count == 1 ? "" : "s")")
+                        .padding(.horizontal, 6)
+                }
+                .controlSize(.large)
+                .buttonStyle(.glow)
+                .disabled(engine.selectedSnapshotIDs.isEmpty || engine.isBusy)
             }
         }
         .padding(.horizontal, 28)
         .padding(.vertical, 10)
         .glassBar()
+        .confirmationDialog(
+            "Remove \(selectedStartupItems.count) startup item\(selectedStartupItems.count == 1 ? "" : "s")?",
+            isPresented: $confirmStartupRemove,
+            titleVisibility: .visible
+        ) {
+            Button("Remove Startup Items", role: .destructive) {
+                Task { await engine.removeSelected() }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text(overviewNameList(selectedStartupItems.map(\.name)) + "\n\nSelected LaunchAgents or Login Items will no longer run automatically at login.")
+        }
         .confirmationDialog(
             "Quit \(selectedProcesses.count) app\(selectedProcesses.count == 1 ? "" : "s")?",
             isPresented: $confirmQuit,
@@ -512,6 +801,29 @@ private struct PerformanceFooter: View {
             Button("Cancel", role: .cancel) {}
         } message: {
             Text(overviewNameList(selectedProcesses.map(\.name)) + "\n\nApps that don't quit on their own are force-quit, so unsaved work in them may be lost.")
+        }
+        .confirmationDialog(
+            "Delete \(engine.selectedSnapshotIDs.count) local Time Machine snapshot\(engine.selectedSnapshotIDs.count == 1 ? "" : "s")?",
+            isPresented: $confirmSnapshotThin,
+            titleVisibility: .visible
+        ) {
+            Button("Delete Local Snapshots", role: .destructive) {
+                Task { await engine.thinSelectedSnapshots() }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Removes selected local APFS snapshots via tmutil. External Time Machine backup drives are not affected.")
+        }
+    }
+
+    private var footerNote: String {
+        switch engine.tab {
+        case .startup:
+            return "Apple system items stay protected — orphaned & unsigned third-party agents are highlighted."
+        case .consumers:
+            return "Quit asks apps to exit first, then force-quits stubborn ones — unsaved work may be lost."
+        case .snapshots:
+            return "Container & VM disk images are read-only insights so active volumes stay safe."
         }
     }
 }
@@ -526,6 +838,7 @@ struct StartupItemRow: View {
     var body: some View {
         HStack(spacing: 12) {
             GlassCheck(isOn: isSelected, size: 20)
+                .opacity(item.isApple ? 0.35 : 1)
                 .contentShape(Rectangle())
                 .onTapGesture { onToggle() }
             Image(nsImage: FileIcon.image(forPath: item.url.path))
@@ -543,24 +856,29 @@ struct StartupItemRow: View {
                         .background(Capsule().fill(Color.gray.opacity(0.18)))
                         .foregroundStyle(.gray)
                     if item.isApple {
-                        Text("Apple")
-                            .font(.system(size: 9, weight: .semibold))
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 2)
-                            .background(Capsule().fill(Color.blue.opacity(0.12)))
-                            .foregroundStyle(.blue)
+                        pill("Apple", color: .blue)
+                    }
+                    if item.isOrphaned {
+                        pill("Orphaned — binary missing", color: .orange)
+                    }
+                    if item.isSuspiciousLocation {
+                        pill("Suspicious path", color: Theme.glowPink)
+                    } else if item.isUnsigned && !item.isOrphaned && !item.isApple {
+                        pill("Unsigned", color: .yellow)
                     }
                 }
-                Text(item.url.path)
+                Text(item.program.map { "\(item.url.path) → \($0)" } ?? item.url.path)
                     .font(.system(size: 10))
                     .foregroundStyle(Theme.textSecondary)
                     .lineLimit(1)
                     .truncationMode(.middle)
             }
             Spacer()
-            Text(Theme.byteString(item.bytes))
-                .font(.system(size: 13, weight: .semibold))
-                .monospacedDigit()
+            if item.bytes > 0 {
+                Text(Theme.byteString(item.bytes))
+                    .font(.system(size: 13, weight: .semibold))
+                    .monospacedDigit()
+            }
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 6)
@@ -568,7 +886,17 @@ struct StartupItemRow: View {
         .contentShape(Rectangle())
         .onHover { hover = $0 }
         .onTapGesture { onToggle() }
+        .fileContextMenu(url: item.url)
         .opacity(isSelected ? 1 : 0.85)
+    }
+
+    private func pill(_ text: String, color: Color) -> some View {
+        Text(text)
+            .font(.system(size: 9, weight: .semibold))
+            .padding(.horizontal, 6)
+            .padding(.vertical, 2)
+            .background(Capsule().fill(color.opacity(0.16)))
+            .foregroundStyle(color)
     }
 }
 

@@ -12,7 +12,7 @@ enum OverviewTint {
     static let all = [violet, ocean, sunset, mint, gold, rose]
 }
 
-/// Centered Liquid-glass summary hero at the top of each post-scan overview.
+/// Centered summary hero at the top of each post-scan overview.
 struct OverviewHeadline<Actions: View>: View {
     let value: String
     let label: String

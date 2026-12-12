@@ -61,7 +61,7 @@ struct ScanIntroView: View {
     }
 }
 
-/// Liquid-glass scanning/cleaning stage: gently swaying 3D glass centerpiece,
+/// Scanning and cleaning stage: gently swaying 3D glass centerpiece,
 /// live target subtitle, and a round bottom Stop orb whose rim fills with progress.
 struct RingView: View {
     let progress: Double

@@ -20,7 +20,7 @@ extension Theme {
         endPoint: .bottomTrailing
     )
 
-    /// Subtle pearlescent white gradient for hero titles (pearlescent hero contrast).
+    /// Subtle pearlescent white gradient for hero titles.
     static let textGradient = LinearGradient(
         colors: [.white, Color(red: 0.88, green: 0.91, blue: 1.0)],
         startPoint: .topLeading,
@@ -279,7 +279,7 @@ extension ButtonStyle where Self == GlassButtonStyle {
     static var glassPill: GlassButtonStyle { GlassButtonStyle() }
 }
 
-/// Liquid-glass luminous gradient capsule with restrained top rim, subtle hover lift, and soft glow.
+/// Luminous gradient capsule with restrained top rim, subtle hover lift, and soft glow.
 struct GlowButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         GlowButtonBody(configuration: configuration)
@@ -453,7 +453,7 @@ extension EnvironmentValues {
     }
 }
 
-// MARK: - Liquid-glass Ambient Aurora Backdrop (CoreAnimation / WindowServer — 0% app CPU, zero starfield clutter)
+// MARK: - Ambient Aurora Backdrop (CoreAnimation / WindowServer — 0% app CPU, zero starfield clutter)
 
 struct AuroraBackground: NSViewRepresentable {
     var palette: AuroraPalette = Section.smartCare.palette

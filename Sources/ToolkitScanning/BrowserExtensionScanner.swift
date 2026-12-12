@@ -5,17 +5,40 @@ public enum BrowserKind: String, CaseIterable, Sendable, Identifiable {
     case chrome = "Google Chrome"
     case edge = "Microsoft Edge"
     case brave = "Brave"
+    case arc = "Arc"
+    case vivaldi = "Vivaldi"
+    case opera = "Opera"
     case firefox = "Firefox"
     case safari = "Safari"
 
     public var id: String { rawValue }
+
+    public var bundleIdentifiers: [String] {
+        switch self {
+        case .chrome: return ["com.google.Chrome", "com.google.Chrome.canary"]
+        case .edge: return ["com.microsoft.edgemac"]
+        case .brave: return ["com.brave.Browser"]
+        case .arc: return ["company.thebrowser.Browser"]
+        case .vivaldi: return ["com.vivaldi.Vivaldi"]
+        case .opera: return ["com.operasoftware.Opera"]
+        case .firefox: return ["org.mozilla.firefox"]
+        case .safari: return ["com.apple.Safari"]
+        }
+    }
 
     var supportSubdirectories: [String] {
         switch self {
         case .chrome: return ["~/Library/Application Support/Google/Chrome"]
         case .edge: return ["~/Library/Application Support/Microsoft Edge"]
         case .brave: return ["~/Library/Application Support/BraveSoftware/Brave-Browser"]
-        case .firefox: return ["~/Library/Application Support/Firefox/Profiles"]
+        case .arc: return ["~/Library/Application Support/Arc/User Data"]
+        case .vivaldi: return ["~/Library/Application Support/Vivaldi"]
+        case .opera: return ["~/Library/Application Support/com.operasoftware.Opera"]
+        case .firefox: return [
+            "~/Library/Application Support/Firefox/Profiles",
+            "~/Library/Application Support/zen/Profiles",
+            "~/Library/Application Support/LibreWolf/Profiles",
+        ]
         case .safari: return []
         }
     }
@@ -27,11 +50,14 @@ public enum BrowserKind: String, CaseIterable, Sendable, Identifiable {
         }
     }
 
-    var symbol: String {
+    public var symbol: String {
         switch self {
         case .chrome: return "circle.grid.3x3"
         case .edge: return "clockbadge"
         case .brave: return "shield"
+        case .arc: return "sparkles.rectangle.stack"
+        case .vivaldi: return "safari"
+        case .opera: return "o.circle"
         case .firefox: return "flame"
         case .safari: return "safari"
         }
@@ -143,8 +169,11 @@ public struct BrowserExtensionScanner: Sendable {
             for identifierDirectory in extensionIDs {
                 guard let versions = try? fm.contentsOfDirectory(at: identifierDirectory, includingPropertiesForKeys: [.isDirectoryKey], options: []) else { continue }
                 guard let newest = versions.sorted(by: { $0.lastPathComponent > $1.lastPathComponent }).first else { continue }
-                guard let manifest = NSDictionary(contentsOf: newest.appendingPathComponent("manifest.json")) as? [String: Any] else { continue }
-                let name = (manifest["name"] as? String) ?? identifierDirectory.lastPathComponent
+                let manifestURL = newest.appendingPathComponent("manifest.json")
+                guard let manifestData = try? Data(contentsOf: manifestURL),
+                      let manifest = (try? JSONSerialization.jsonObject(with: manifestData)) as? [String: Any] else { continue }
+                let rawName = (manifest["name"] as? String) ?? identifierDirectory.lastPathComponent
+                let name = Self.resolveExtensionName(rawName, in: newest, fallback: identifierDirectory.lastPathComponent)
                 let version = (manifest["version"] as? String) ?? newest.lastPathComponent
                 let bytes = ToolkitSizing.fileTreeBytes(atPath: identifierDirectory.path)
                 found.append(BrowserExtension(
@@ -179,5 +208,20 @@ public struct BrowserExtensionScanner: Sendable {
             }
         }
         return found
+    }
+
+    private static func resolveExtensionName(_ raw: String, in versionDir: URL, fallback: String) -> String {
+        guard raw.hasPrefix("__MSG_"), raw.hasSuffix("__"), raw.count > 8 else { return raw }
+        let key = String(raw.dropFirst(6).dropLast(2))
+        for locale in ["en", "en_US", "en_GB"] {
+            let msgURL = versionDir.appendingPathComponent("_locales/\(locale)/messages.json")
+            guard let data = try? Data(contentsOf: msgURL),
+                  let dict = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { continue }
+            if let entry = (dict[key] as? [String: Any]) ?? (dict[key.lowercased()] as? [String: Any]),
+               let message = entry["message"] as? String, !message.isEmpty {
+                return message
+            }
+        }
+        return fallback
     }
 }
