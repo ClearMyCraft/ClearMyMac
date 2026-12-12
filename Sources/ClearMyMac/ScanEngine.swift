@@ -172,6 +172,11 @@ final class ScanEngine: ObservableObject {
             guard !Task.isCancelled else { return }
             let filtered = items.filter { !IgnoreStore.shared.isExcluded($0.path) }
             let resolved = ScanResults(items: filtered)
+            var catBytes: [String: Int64] = [:]
+            for cat in resolved.categories {
+                catBytes[cat.rawValue] = resolved.bytes(in: cat)
+            }
+            _ = StorageTrendStore.shared.recordSnapshot(categoryBytes: catBytes)
             results = resolved
             progress = 1
             phase = resolved.items.isEmpty
@@ -188,10 +193,10 @@ final class ScanEngine: ObservableObject {
             await MainActor.run { self?.applyProgress(fraction, text) }
         }
         let remover = ConfigDependentFileRemover(moveToTrash: moveToTrash)
-        let targets = items.map { RemovalTarget(url: $0.path, bytes: $0.bytes) }
+        let targets = items.map { RemovalTarget(url: $0.path, bytes: $0.bytes, safetyReason: $0.safetyReason) }
 
         let outcome = await Task.detached(priority: .userInitiated) {
-            await CleaningProcessor.clean(targets, remover: remover, sink: sink)
+            await CleaningProcessor.clean(targets, remover: remover, sink: sink, sectionName: "Smart Care")
         }.value
 
         if var remaining = results {

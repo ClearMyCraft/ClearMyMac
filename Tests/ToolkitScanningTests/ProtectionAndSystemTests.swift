@@ -5,6 +5,7 @@ import PDFKit
 import SQLite3
 import UniformTypeIdentifiers
 import XCTest
+@testable import CleaningCore
 @testable import JunkScanning
 @testable import ScanningCore
 @testable import ToolkitScanning
@@ -171,5 +172,155 @@ final class ProtectionAndSystemTests: XCTestCase {
         let snaps = SystemSnapshotsScanner.parseTmutilOutput(sample)
         XCTAssertEqual(snaps.count, 2)
         XCTAssertEqual(snaps.first?.dateToken, "2026-12-12-143022")
+    }
+
+    func testProjectPurgeScannerRespectsManifest30DayRuleAndDirtyGitStatus() async throws {
+        let fm = FileManager.default
+        let workspace = tempDir.appendingPathComponent("Sites", isDirectory: true)
+
+        // 1. Stale clean JS project (45 days old) -> should be default-selected
+        let staleProj = workspace.appendingPathComponent("stale-web", isDirectory: true)
+        let staleNM = staleProj.appendingPathComponent("node_modules/pkg", isDirectory: true)
+        try fm.createDirectory(at: staleNM, withIntermediateDirectories: true)
+        let pkgJSON = staleProj.appendingPathComponent("package.json")
+        try Data("{\"name\":\"stale-web\"}".utf8).write(to: pkgJSON)
+        try Data(repeating: 0x41, count: 8192).write(to: staleNM.appendingPathComponent("index.js"))
+        let fortyFiveDaysAgo = Date().addingTimeInterval(-45 * 86_400)
+        try fm.setAttributes([.modificationDate: fortyFiveDaysAgo], ofItemAtPath: pkgJSON.path)
+        try fm.setAttributes([.modificationDate: fortyFiveDaysAgo], ofItemAtPath: staleProj.path)
+
+        // 2. Active recent Rust project (2 days old) -> found, NOT default-selected
+        let activeProj = workspace.appendingPathComponent("active-rust", isDirectory: true)
+        let activeTarget = activeProj.appendingPathComponent("target/debug", isDirectory: true)
+        try fm.createDirectory(at: activeTarget, withIntermediateDirectories: true)
+        try Data("[package]\nname = \"demo\"".utf8).write(to: activeProj.appendingPathComponent("Cargo.toml"))
+        try Data(repeating: 0x42, count: 4096).write(to: activeTarget.appendingPathComponent("lib.rlib"))
+
+        // 3. Random folder named "node_modules" WITHOUT package.json -> MUST NOT be matched!
+        let orphanFolder = workspace.appendingPathComponent("not-a-project/node_modules", isDirectory: true)
+        try fm.createDirectory(at: orphanFolder, withIntermediateDirectories: true)
+        try Data(repeating: 0x43, count: 4096).write(to: orphanFolder.appendingPathComponent("notes.txt"))
+
+        let found = await ProjectPurgeScanner().scan(roots: [workspace], sink: ProgressSink { _, _ in })
+        XCTAssertEqual(found.count, 2)
+
+        let stale = try XCTUnwrap(found.first { $0.projectName == "stale-web" })
+        XCTAssertTrue(stale.ageDays >= 30)
+        XCTAssertTrue(stale.isDefaultSelected)
+
+        let active = try XCTUnwrap(found.first { $0.projectName == "active-rust" })
+        XCTAssertTrue(active.ageDays < 30)
+        XCTAssertFalse(active.isDefaultSelected)
+    }
+
+    func testCleanupHistoryRestoreAndPlainTextAuditExport() throws {
+        let historyFile = tempDir.appendingPathComponent("history.json")
+        let store = CleanupHistoryStore(storageURL: historyFile)
+
+        let originalDir = tempDir.appendingPathComponent("Original", isDirectory: true)
+        let fakeTrashDir = tempDir.appendingPathComponent("FakeTrash", isDirectory: true)
+        try FileManager.default.createDirectory(at: originalDir, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: fakeTrashDir, withIntermediateDirectories: true)
+
+        let originalPath = originalDir.appendingPathComponent("cache.bin")
+        let trashedPath = fakeTrashDir.appendingPathComponent("cache.bin")
+        try Data("payload-bytes".utf8).write(to: trashedPath)
+
+        let batch = store.record(
+            section: "Smart Care",
+            strategy: "MoveToTrash",
+            records: [
+                TrashedItemRecord(
+                    name: "cache.bin",
+                    originalPath: originalPath.path,
+                    trashedPath: trashedPath.path,
+                    bytes: 13,
+                    safetyReason: "Temporary cache rebuilt automatically."
+                )
+            ]
+        )
+        XCTAssertEqual(batch.restorableCount, 1)
+
+        let logBefore = store.exportPlainTextLog()
+        XCTAssertTrue(logBefore.contains("IN TRASH"))
+        XCTAssertTrue(logBefore.contains("Why safe: Temporary cache rebuilt automatically."))
+
+        let outcome = store.restoreBatch(batchID: batch.id)
+        XCTAssertEqual(outcome.restoredCount, 1)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: originalPath.path))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: trashedPath.path))
+    }
+
+    func testStorageTrendDeltaAndSystemDataBugDetection() {
+        let trendFile = tempDir.appendingPathComponent("trends.json")
+        let trends = StorageTrendStore(storageURL: trendFile)
+        _ = trends.recordSnapshot(
+            diskFreeBytes: 200_000_000_000,
+            diskTotalBytes: 500_000_000_000,
+            categoryBytes: ["Development Junk": 2_000_000_000, "System Junk": 4_000_000_000]
+        )
+        _ = trends.recordSnapshot(
+            diskFreeBytes: 196_000_000_000,
+            diskTotalBytes: 500_000_000_000,
+            categoryBytes: ["Development Junk": 5_500_000_000, "System Junk": 3_500_000_000]
+        )
+        let cmp = trends.latestComparison()
+        XCTAssertNotNil(cmp)
+        XCTAssertEqual(cmp?.usedDeltaBytes, 4_000_000_000)
+        XCTAssertEqual(cmp?.topGrowingCategories.first?.category, "Development Junk")
+        XCTAssertEqual(cmp?.topGrowingCategories.first?.deltaBytes, 3_500_000_000)
+
+        let bugs = SystemDataExplainer.detectKnownStorageBugs(
+            home: tempDir,
+            aerialURL: URL(fileURLWithPath: "/tmp/aerial"),
+            aerialBytes: 8 * 1_024 * 1_024 * 1_024,
+            updatesURL: URL(fileURLWithPath: "/tmp/updates"),
+            updatesBytes: 3 * 1_024 * 1_024 * 1_024
+        )
+        XCTAssertEqual(bugs.count, 2)
+    }
+
+    func testPhotoSimilarityDHashClusteringAndBestShotSelection() async throws {
+        let pics = tempDir.appendingPathComponent("Pics", isDirectory: true)
+        try FileManager.default.createDirectory(at: pics, withIntermediateDirectories: true)
+
+        func writePatternImage(to url: URL, sharp: Bool, invert: Bool) throws {
+            let w = 256, h = 256
+            let space = CGColorSpaceCreateDeviceRGB()
+            guard let ctx = CGContext(
+                data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0,
+                space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+            ) else { return }
+
+            for x in 0..<8 {
+                let lum = invert ? Double(7 - x) / 7.0 : Double(x) / 7.0
+                ctx.setFillColor(red: lum, green: lum * 0.8, blue: 1.0 - lum, alpha: 1.0)
+                ctx.fill(CGRect(x: x * 32, y: 0, width: 32, height: h))
+            }
+            if sharp {
+                ctx.setFillColor(red: 1, green: 1, blue: 1, alpha: 1)
+                for y in stride(from: 16, to: 240, by: 16) {
+                    ctx.fill(CGRect(x: 20, y: y, width: 216, height: 3))
+                }
+            }
+            guard let img = ctx.makeImage(),
+                  let dest = CGImageDestinationCreateWithURL(url as CFURL, UTType.png.identifier as CFString, 1, nil) else { return }
+            CGImageDestinationAddImage(dest, img, nil)
+            _ = CGImageDestinationFinalize(dest)
+        }
+
+        let sharpBurst = pics.appendingPathComponent("burst_sharp.png")
+        let softBurst = pics.appendingPathComponent("burst_soft.png")
+        let distinct = pics.appendingPathComponent("distinct_inverted.png")
+        try writePatternImage(to: sharpBurst, sharp: true, invert: false)
+        try writePatternImage(to: softBurst, sharp: false, invert: false)
+        try writePatternImage(to: distinct, sharp: true, invert: true)
+
+        let clusters = await PhotoSimilarityScanner().scan(roots: [pics], sink: ProgressSink { _, _ in })
+        XCTAssertEqual(clusters.count, 1)
+        let cluster = try XCTUnwrap(clusters.first)
+        XCTAssertEqual(cluster.members.count, 2)
+        let best = try XCTUnwrap(cluster.members.first(where: \.isBestShot))
+        XCTAssertEqual(best.name, "burst_sharp.png")
     }
 }

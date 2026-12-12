@@ -29,10 +29,12 @@ public struct ScannedItem: Identifiable, Hashable, Codable, Sendable {
     public let category: JunkCategory
     public let bytes: Int64
     public var isSelected: Bool
+    public let safetyReason: String
 
     public init(
         path: URL, name: String, detail: String = "",
-        category: JunkCategory, bytes: Int64, isSelected: Bool = true
+        category: JunkCategory, bytes: Int64, isSelected: Bool = true,
+        safetyReason: String? = nil
     ) {
         self.path = path
         self.name = name
@@ -40,9 +42,56 @@ public struct ScannedItem: Identifiable, Hashable, Codable, Sendable {
         self.category = category
         self.bytes = bytes
         self.isSelected = isSelected
+        self.safetyReason = safetyReason ?? Self.defaultSafetyReason(path: path, name: name, category: category, isSelected: isSelected)
     }
 
     public var id: String { path.path }
+
+    public static func defaultSafetyReason(path: URL, name: String, category: JunkCategory, isSelected: Bool) -> String {
+        let p = path.path
+        if p.contains("/DerivedData") {
+            return "Rebuilt automatically by Xcode on your next build; source code and project settings are untouched."
+        }
+        if p.contains("DeviceSupport") || p.contains("CoreSimulator/Caches") {
+            return "Cached debug symbols and simulator caches; Xcode re-downloads them on demand when a device connects."
+        }
+        if p.contains("/Xcode/Archives") {
+            return "Old packaged .xcarchive build bundles; remove once distributed or backed up."
+        }
+        if p.contains("_cacache") || p.contains("pnpm/store") || p.contains(".cargo/registry") || p.contains(".gradle/caches") || p.contains(".cache/uv") || p.contains(".cache/pip") {
+            return "Downloaded package archive cache; package managers fetch needed versions again automatically."
+        }
+        if p.contains("MobileSync/Backup") {
+            return "Opt-in local iOS/iPadOS backup; kept unselected by default so you only remove old device backups."
+        }
+        if p.contains("Mail Downloads") {
+            return "Local copy of opened email attachments; original messages and attachments remain on your mail server."
+        }
+        if p.contains("Messages/Attachments") {
+            return "Opt-in local Messages media archive; kept unselected by default to protect chat photos."
+        }
+        if p.contains("/Logs/") || p.hasPrefix("/private/var/log") {
+            return "Diagnostic and crash log history; apps create fresh log files automatically when needed."
+        }
+        switch category {
+        case .systemJunk:
+            return "Temporary application cache; macOS and apps regenerate needed cache files automatically."
+        case .creativeAndMessaging:
+            return "Regenerable media preview/render cache; project files and chat histories are never touched."
+        case .systemData:
+            return isSelected
+                ? "Reconstructible local attachment or update archive inside macOS System Data."
+                : "Opt-in System Data archive; unselected by default until you review it."
+        case .trashBins:
+            return "Files you previously moved to the Trash bin."
+        case .devJunk:
+            return "Rebuildable developer toolchain cache; source repositories and credentials remain untouched."
+        case .appLanguages:
+            return "Unused localization strings outside your active macOS system languages."
+        case .brokenPrefs:
+            return "Malformed or broken settings file; moving it to Trash lets the app write clean defaults."
+        }
+    }
 }
 
 public struct ScanResults: Sendable {

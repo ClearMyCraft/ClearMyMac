@@ -155,23 +155,92 @@ struct ClutterOverview: View {
             .entrance()
 
             OverviewRow {
+                devProjectsCard()
+                    .entrance(delay: 0.08)
+                duplicatesCard(duplicates)
+                    .entrance(delay: 0.12)
+                similarPhotosCard()
+                    .entrance(delay: 0.16)
+            }
+
+            OverviewRow {
                 fileCard(
                     files: large, icon: "externaldrive.fill", tint: OverviewTint.ocean,
                     title: large.isEmpty ? "No large files" : "\(Theme.byteString(large.map(\.bytes).reduce(0, +))) in large files",
                     detail: large.isEmpty ? "Nothing over 100 MB." : "\(plural(large.count, "file")) over 100 MB.",
                     showAge: false, tab: .large
                 )
-                .entrance(delay: 0.08)
+                .entrance(delay: 0.20)
                 fileCard(
                     files: old, icon: "clock.fill", tint: OverviewTint.gold,
                     title: old.isEmpty ? "No old files" : "\(Theme.byteString(old.map(\.bytes).reduce(0, +))) of old files",
                     detail: old.isEmpty ? "Everything was touched this year." : "\(plural(old.count, "file")) nobody opened in over a year.",
                     showAge: true, tab: .old
                 )
-                .entrance(delay: 0.14)
-                duplicatesCard(duplicates)
-                    .entrance(delay: 0.2)
+                .entrance(delay: 0.24)
             }
+        }
+    }
+
+    private func devProjectsCard() -> some View {
+        let projects = engine.projectArtifacts
+        let bytes = projects.map(\.bytes).reduce(0, +)
+        let staleCount = projects.filter(\.isDefaultSelected).count
+        let top = max(projects.first?.bytes ?? 1, 1)
+        return OverviewCard(
+            icon: "shippingbox.fill",
+            tint: OverviewTint.mint,
+            title: projects.isEmpty ? "No build folders" : "\(Theme.byteString(bytes)) in dev projects",
+            detail: projects.isEmpty
+                ? "No node_modules, target, or .venv found."
+                : "\(plural(projects.count, "build folder")) (\(staleCount) untouched 30d+ & clean in Git).",
+            minHeight: 270
+        ) {
+            OverviewEntries(
+                entries: projects.prefix(4).map { item in
+                    OverviewEntry(
+                        id: item.id,
+                        icon: .symbol(item.kind.symbol),
+                        name: "\(item.projectName)/\(item.artifactDirectory.lastPathComponent)",
+                        value: Theme.byteString(item.bytes),
+                        fraction: Double(item.bytes) / Double(top)
+                    )
+                },
+                tint: OverviewTint.mint
+            )
+        } actions: {
+            Button("Review") { engine.open(.projectPurge) }
+                .buttonStyle(.glow)
+        }
+    }
+
+    private func similarPhotosCard() -> some View {
+        let clusters = engine.similarPhotoClusters
+        let bytes = clusters.map(\.reclaimableBytes).reduce(0, +)
+        return OverviewCard(
+            icon: "photo.on.rectangle.angled",
+            tint: OverviewTint.rose,
+            title: clusters.isEmpty ? "No similar photos" : "\(Theme.byteString(bytes)) in similar photos",
+            detail: clusters.isEmpty
+                ? "No near-duplicate photo bursts found."
+                : "\(plural(clusters.count, "burst cluster")) via 64-bit dHash · sharpest Best Shot kept.",
+            minHeight: 270
+        ) {
+            OverviewEntries(
+                entries: clusters.prefix(4).map { cluster in
+                    OverviewEntry(
+                        id: cluster.id,
+                        icon: .symbol("photo.fill"),
+                        name: cluster.members.first?.name ?? "Burst",
+                        value: "×\(cluster.members.count)"
+                    )
+                },
+                tint: OverviewTint.rose
+            )
+        } actions: {
+            Button("Review") { engine.open(.similarPhotos) }
+                .buttonStyle(.glow)
+                .disabled(clusters.isEmpty)
         }
     }
 

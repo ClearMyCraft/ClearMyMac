@@ -1,4 +1,5 @@
 import AppKit
+import CleaningCore
 import SwiftUI
 import ScanningCore
 import SpaceLensScanning
@@ -815,6 +816,167 @@ enum DemoData {
             group("19d4ab60", 2_100 * KB, ["~/Documents/Invoice Template.pdf", "~/Downloads/Invoice Template.pdf", "~/Desktop/Invoice Template.pdf"], days: 140),
         ]
         return ClutterScanResults(largeFiles: large, oldFiles: old, duplicates: duplicates)
+    }
+
+    static var projectPurge: [PurgableProjectArtifact] {
+        [
+            PurgableProjectArtifact(
+                projectName: "legacy-dashboard",
+                projectDirectory: url("~/Developer/legacy-dashboard"),
+                artifactDirectory: url("~/Developer/legacy-dashboard/node_modules"),
+                kind: .nodeModules,
+                bytes: gb(1.84),
+                lastModified: daysAgo(74),
+                ageDays: 74,
+                hasUncommittedGitChanges: false
+            ),
+            PurgableProjectArtifact(
+                projectName: "telemetry-indexer",
+                projectDirectory: url("~/Developer/telemetry-indexer"),
+                artifactDirectory: url("~/Developer/telemetry-indexer/target"),
+                kind: .rustOrJavaTarget,
+                bytes: gb(3.42),
+                lastModified: daysAgo(51),
+                ageDays: 51,
+                hasUncommittedGitChanges: false
+            ),
+            PurgableProjectArtifact(
+                projectName: "ml-experiments",
+                projectDirectory: url("~/Developer/ml-experiments"),
+                artifactDirectory: url("~/Developer/ml-experiments/.venv"),
+                kind: .pythonVenv,
+                bytes: gb(1.40),
+                lastModified: daysAgo(38),
+                ageDays: 38,
+                hasUncommittedGitChanges: false
+            ),
+            PurgableProjectArtifact(
+                projectName: "portfolio-site",
+                projectDirectory: url("~/Developer/portfolio-site"),
+                artifactDirectory: url("~/Developer/portfolio-site/node_modules"),
+                kind: .nodeModules,
+                bytes: 482 * MB,
+                lastModified: daysAgo(2),
+                ageDays: 2,
+                hasUncommittedGitChanges: true
+            ),
+        ]
+    }
+
+    static var similarPhotos: [SimilarPhotoCluster] {
+        [
+            SimilarPhotoCluster(
+                id: "burst-sunset",
+                members: [
+                    SimilarPhotoMember(url: url("~/Pictures/Sunset_Burst_01.HEIC"), bytes: 8_400 * KB, pixelWidth: 4032, pixelHeight: 3024, sharpnessScore: 412, dHash: 0x8F3C, isBestShot: true),
+                    SimilarPhotoMember(url: url("~/Pictures/Sunset_Burst_02.HEIC"), bytes: 8_120 * KB, pixelWidth: 4032, pixelHeight: 3024, sharpnessScore: 198, dHash: 0x8F3D, isBestShot: false),
+                    SimilarPhotoMember(url: url("~/Pictures/Sunset_Burst_03.HEIC"), bytes: 7_960 * KB, pixelWidth: 4032, pixelHeight: 3024, sharpnessScore: 154, dHash: 0x8F39, isBestShot: false),
+                ]
+            ),
+            SimilarPhotoCluster(
+                id: "burst-stage",
+                members: [
+                    SimilarPhotoMember(url: url("~/Pictures/Keynote_Stage_1.JPG"), bytes: 6_200 * KB, pixelWidth: 4032, pixelHeight: 3024, sharpnessScore: 385, dHash: 0x1A44, isBestShot: true),
+                    SimilarPhotoMember(url: url("~/Pictures/Keynote_Stage_2.JPG"), bytes: 6_050 * KB, pixelWidth: 4032, pixelHeight: 3024, sharpnessScore: 204, dHash: 0x1A45, isBestShot: false),
+                ]
+            ),
+        ]
+    }
+
+    static var historyBatches: [CleanupHistoryBatch] {
+        [
+            CleanupHistoryBatch(
+                timestamp: daysAgo(0.4),
+                section: "Smart Care",
+                strategy: "MoveToTrash",
+                totalBytes: gb(3.78),
+                items: [
+                    CleanupHistoryEntryItem(
+                        name: "DerivedData",
+                        originalPath: "~/Library/Developer/Xcode/DerivedData",
+                        trashedPath: "~/.Trash/DerivedData",
+                        bytes: gb(2.36),
+                        safetyReason: "Rebuilt automatically by Xcode on your next build; source code and project settings are untouched."
+                    ),
+                    CleanupHistoryEntryItem(
+                        name: "com.spotify.client",
+                        originalPath: "~/Library/Caches/com.spotify.client",
+                        trashedPath: "~/.Trash/com.spotify.client",
+                        bytes: gb(1.42),
+                        safetyReason: "Temporary application cache; macOS and apps regenerate needed cache files automatically."
+                    ),
+                ]
+            )
+        ]
+    }
+
+    static var storageTrendComparison: StorageTrendComparison {
+        let prev = StorageSnapshotPoint(
+            timestamp: daysAgo(3),
+            diskFreeBytes: 316 * GB,
+            diskTotalBytes: 994_662_584_320,
+            categoryBytes: [
+                "Development Junk": gb(3.90),
+                "System Junk": gb(5.80),
+                "Creative & Messaging Caches": gb(2.10),
+            ]
+        )
+        let curr = StorageSnapshotPoint(
+            timestamp: Date(),
+            diskFreeBytes: 312 * GB,
+            diskTotalBytes: 994_662_584_320,
+            categoryBytes: [
+                "Development Junk": gb(5.24),
+                "System Junk": gb(5.15),
+                "Creative & Messaging Caches": gb(2.84),
+            ]
+        )
+        return StorageTrendStore.compare(previous: prev, current: curr)
+    }
+
+    static var systemDataExplainer: SystemDataExplainerReport {
+        SystemDataExplainerReport(
+            buckets: [
+                SystemDataBucketExplanation(
+                    id: "vms",
+                    title: "Container & Virtual Machine Disks",
+                    symbol: "cube.transparent.fill",
+                    bytes: gb(39.6),
+                    plainExplanation: "Sparse Linux & VM disk images (Docker.raw, OrbStack) stored under ~/Library/Containers.",
+                    recommendation: "Protected from automated deletion; prune unused images inside Docker/OrbStack.",
+                    safetyAction: .reviewManually
+                ),
+                SystemDataBucketExplanation(
+                    id: "developer",
+                    title: "Xcode, Simulators & Device Symbols",
+                    symbol: "hammer.fill",
+                    bytes: gb(14.4),
+                    plainExplanation: "DerivedData, iOS simulator runtimes, and device symbols in ~/Library/Developer.",
+                    recommendation: "Safe to clean DerivedData & old DeviceSupport in Smart Care.",
+                    safetyAction: .safeViaSmartCare
+                ),
+                SystemDataBucketExplanation(
+                    id: "ios-backups",
+                    title: "Local iPhone & iPad Backups",
+                    symbol: "iphone.and.arrow.forward",
+                    bytes: gb(9.64),
+                    plainExplanation: "Full device backups created by Finder in ~/Library/Application Support/MobileSync/Backup.",
+                    recommendation: "Review in Smart Care → System Data & Backups.",
+                    safetyAction: .reviewManually
+                ),
+            ],
+            knownBugs: [
+                KnownStorageBugAlert(
+                    id: "macos-aerial-cache",
+                    title: "4K Aerial Wallpaper Video Cache Bloat",
+                    bytes: gb(11.2),
+                    plainExplanation: "macOS idleassetsd cached 4K live wallpaper videos inside /Library/Application Support/com.apple.idleassetsd/Customer.",
+                    recommendedFix: "Switch to a static wallpaper in System Settings → Wallpaper if disk space is tight.",
+                    path: URL(fileURLWithPath: "/Library/Application Support/com.apple.idleassetsd/Customer")
+                )
+            ],
+            snapshotCount: 3
+        )
     }
 
     // MARK: Space Lens

@@ -219,12 +219,12 @@ final class AIToolsEngine: ObservableObject {
                         if artifact.excludedChildNames.contains(child.lastPathComponent) { continue }
                         if (try? child.resourceValues(forKeys: [.isSymbolicLinkKey]))?.isSymbolicLink == true { continue }
                         let childBytes = DirectoryWalker.attributes(of: child)?.size ?? 0
-                        targets.append(RemovalTarget(url: child, bytes: childBytes))
+                        targets.append(RemovalTarget(url: child, bytes: childBytes, safetyReason: artifact.subtitle))
                     }
                 }
             } else {
                 if !AIToolsScanner.protectedFileNames.contains(artifact.url.lastPathComponent) {
-                    targets.append(RemovalTarget(url: artifact.url, bytes: artifact.bytes))
+                    targets.append(RemovalTarget(url: artifact.url, bytes: artifact.bytes, safetyReason: artifact.subtitle))
                 }
             }
         }
@@ -240,7 +240,7 @@ final class AIToolsEngine: ObservableObject {
         }
         let remover = ConfigDependentFileRemover(moveToTrash: moveToTrash)
         let outcome = await Task.detached(priority: .userInitiated) {
-            await CleaningProcessor.clean(targets, remover: remover, sink: sink)
+            await CleaningProcessor.clean(targets, remover: remover, sink: sink, sectionName: "AI Tools")
         }.value
 
         let failedCount = Set(outcome.failed).count

@@ -10,6 +10,8 @@ final class ClutterEngine: ObservableObject {
         case large = "Large Files"
         case old = "Old Files"
         case duplicates = "Duplicates"
+        case projectPurge = "Dev Build Folders"
+        case similarPhotos = "Similar Photos"
 
         var id: String { rawValue }
     }
@@ -27,12 +29,20 @@ final class ClutterEngine: ObservableObject {
         didSet { SoundFX.phaseChanged(from: oldValue, to: phase) }
     }
     @Published private(set) var results: ClutterScanResults?
+    @Published private(set) var projectArtifacts: [PurgableProjectArtifact] = []
+    @Published private(set) var similarPhotoClusters: [SimilarPhotoCluster] = []
+    @Published private(set) var customProjectRoots: [URL] = []
     @Published private(set) var selectedFiles = Set<String>()
     @Published private(set) var selectedGroups = Set<String>()
+    @Published private(set) var selectedProjectIDs = Set<String>()
+    @Published private(set) var selectedPhotoIDs = Set<String>()
     @Published private(set) var progress = 0.0
     @Published private(set) var progressText = ""
     @Published var tab: Tab = .large
     @Published var moveToTrash: Bool = UserDefaults.standard.object(forKey: IgnoreStore.defaultMoveToTrashKey) as? Bool ?? true
+    @Published var showOverview = true
+
+    private var scanTask: Task<Void, Never>?
 
     var isBusy: Bool {
         switch phase {
@@ -45,12 +55,15 @@ final class ClutterEngine: ObservableObject {
         if DemoMode.isEnabled { loadDemo() }
     }
 
-    /// Demo mode: made-up large, old and duplicate files.
     func loadDemo() {
         let demo = DemoData.clutter
         results = demo
+        projectArtifacts = DemoData.projectPurge
+        similarPhotoClusters = DemoData.similarPhotos
         selectedFiles = []
         selectedGroups = Set(demo.duplicates.map(\.id))
+        selectedProjectIDs = Set(projectArtifacts.filter(\.isDefaultSelected).map(\.id))
+        selectedPhotoIDs = Set(similarPhotoClusters.flatMap { $0.members.filter { !$0.isBestShot }.map(\.id) })
         progress = 1
         showOverview = true
         phase = .browsing
@@ -60,20 +73,42 @@ final class ClutterEngine: ObservableObject {
         guard !isBusy else { return }
         if DemoMode.isEnabled { return loadDemo() }
         results = nil
+        projectArtifacts = []
+        similarPhotoClusters = []
         selectedFiles = []
         selectedGroups = []
+        selectedProjectIDs = []
+        selectedPhotoIDs = []
         progress = 0
         progressText = "Preparing…"
         phase = .scanning
+        let extraRoots = customProjectRoots
         scanTask = Task { [weak self] in
             guard let self else { return }
-            let sink = ProgressSink { [weak self] fraction, text in
-                await MainActor.run { self?.applyProgress(fraction, text) }
+            let clutterSink = ProgressSink { [weak self] fraction, text in
+                await MainActor.run { self?.applyProgress(fraction * 0.50, text) }
             }
-            let outcome = await offMain {
-                await ClutterScanner().scan(sink: sink)
+            let projectSink = ProgressSink { [weak self] fraction, text in
+                await MainActor.run { self?.applyProgress(0.50 + fraction * 0.30, text) }
             }
+            let photoSink = ProgressSink { [weak self] fraction, text in
+                await MainActor.run { self?.applyProgress(0.80 + fraction * 0.20, text) }
+            }
+
+            let rootsToSearch = (ProjectPurgeScanner.defaultSearchRoots() + extraRoots)
+            async let clutterTask = offMain {
+                await ClutterScanner().scan(sink: clutterSink)
+            }
+            async let projectTask = offMain {
+                await ProjectPurgeScanner().scan(roots: rootsToSearch, sink: projectSink)
+            }
+            async let photoTask = offMain {
+                await PhotoSimilarityScanner().scan(sink: photoSink)
+            }
+
+            let (outcome, projectsFound, photosFound) = await (clutterTask, projectTask, photoTask)
             guard !Task.isCancelled else { return }
+
             let filtered = ClutterScanResults(
                 largeFiles: outcome.largeFiles.filter { !IgnoreStore.shared.isExcluded($0.url) },
                 oldFiles: outcome.oldFiles.filter { !IgnoreStore.shared.isExcluded($0.url) },
@@ -82,44 +117,65 @@ final class ClutterEngine: ObservableObject {
                     return kept.count > 1 ? DuplicateGroup(files: kept, contentHash: group.contentHash) : nil
                 }
             )
+            let filteredProjects = projectsFound.filter { !IgnoreStore.shared.isExcluded($0.artifactDirectory) }
+            let filteredPhotos = photosFound.compactMap { cluster -> SimilarPhotoCluster? in
+                let kept = cluster.members.filter { !IgnoreStore.shared.isExcluded($0.url) }
+                return kept.count >= 2 ? SimilarPhotoCluster(id: cluster.id, members: kept) : nil
+            }
+
             self.results = filtered
-            // These are the user's own files: nothing is picked until they choose.
+            self.projectArtifacts = filteredProjects
+            self.similarPhotoClusters = filteredPhotos
             self.selectedFiles = []
             self.selectedGroups = Set(filtered.duplicates.map(\.id))
+            // Only projects untouched 30+ days AND clean in Git are selected by default
+            self.selectedProjectIDs = Set(filteredProjects.filter(\.isDefaultSelected).map(\.id))
+            // Best shots stay unselected; redundant burst frames are pre-selected
+            self.selectedPhotoIDs = Set(filteredPhotos.flatMap { $0.members.filter { !$0.isBestShot }.map(\.id) })
             self.progress = 1
             self.showOverview = true
             self.phase = .browsing
         }
     }
 
-    private var scanTask: Task<Void, Never>?
-
-    // MARK: Overview navigation
-
-    /// After a scan the section opens on a short brief; cards drill into the list.
-    @Published var showOverview = true
+    func addProjectSearchFolder() {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.allowsMultipleSelection = true
+        panel.prompt = "Scan Developer Folder"
+        if panel.runModal() == .OK {
+            var existing = Set(customProjectRoots.map(\.standardizedFileURL.path))
+            for url in panel.urls where existing.insert(url.standardizedFileURL.path).inserted {
+                customProjectRoots.append(url.standardizedFileURL)
+            }
+            startScan()
+        }
+    }
 
     func backToOverview() { showOverview = true }
-    /// Back to the section's start page with the results cleared, ready to run again.
+
     func startOver() {
         guard !isBusy else { return }
         results = nil
+        projectArtifacts = []
+        similarPhotoClusters = []
         selectedFiles = []
         selectedGroups = []
+        selectedProjectIDs = []
+        selectedPhotoIDs = []
         showOverview = true
         phase = .idle
     }
 
-    /// Opens one list with a clean slate: nothing picked anywhere else can
-    /// ride along into this page's Remove button.
     func open(_ tab: Tab) {
         self.tab = tab
-        selectedFiles = []
-        selectedGroups = []
+        if tab == .large || tab == .old {
+            selectedFiles = []
+        }
         showOverview = false
     }
 
-    /// Unique bytes across all three lists (a file can be both large and old).
     var totalBytes: Int64 {
         guard let results else { return 0 }
         var seen = Set<String>()
@@ -127,7 +183,10 @@ final class ClutterEngine: ObservableObject {
         for file in results.largeFiles + results.oldFiles where seen.insert(file.id).inserted {
             bytes += file.bytes
         }
-        return bytes + results.duplicates.map(\.wastedBytes).reduce(0, +)
+        let dupBytes = results.duplicates.map(\.wastedBytes).reduce(0, +)
+        let projBytes = projectArtifacts.map(\.bytes).reduce(0, +)
+        let photoBytes = similarPhotoClusters.map(\.reclaimableBytes).reduce(0, +)
+        return bytes + dupBytes + projBytes + photoBytes
     }
 
     func cancel() {
@@ -158,6 +217,22 @@ final class ClutterEngine: ObservableObject {
         }
     }
 
+    func toggleProject(_ item: PurgableProjectArtifact) {
+        if selectedProjectIDs.contains(item.id) {
+            selectedProjectIDs.remove(item.id)
+        } else {
+            selectedProjectIDs.insert(item.id)
+        }
+    }
+
+    func togglePhoto(_ member: SimilarPhotoMember) {
+        if selectedPhotoIDs.contains(member.id) {
+            selectedPhotoIDs.remove(member.id)
+        } else {
+            selectedPhotoIDs.insert(member.id)
+        }
+    }
+
     func setAll(_ enabled: Bool) {
         guard let results else { return }
         switch tab {
@@ -167,50 +242,92 @@ final class ClutterEngine: ObservableObject {
             selectedFiles = enabled ? Set(results.oldFiles.map(\.id)) : selectedFiles.subtracting(results.oldFiles.map(\.id))
         case .duplicates:
             selectedGroups = enabled ? Set(results.duplicates.map(\.id)) : []
+        case .projectPurge:
+            // Select All skips dirty git repositories; user must tick uncommitted repos individually
+            selectedProjectIDs = enabled
+                ? Set(projectArtifacts.filter { !$0.hasUncommittedGitChanges }.map(\.id))
+                : []
+        case .similarPhotos:
+            selectedPhotoIDs = enabled
+                ? Set(similarPhotoClusters.flatMap { $0.members.filter { !$0.isBestShot }.map(\.id) })
+                : []
         }
     }
 
-    /// Files in the list that is open. Selection and removal only ever look
-    /// here, so the Large Files page can't remove an old file or a duplicate.
+    func selectStaleProjectsOnly() {
+        selectedProjectIDs = Set(projectArtifacts.filter(\.isDefaultSelected).map(\.id))
+    }
+
     var scopeFiles: [ClutterFile] {
         switch tab {
         case .large: return results?.largeFiles ?? []
         case .old: return results?.oldFiles ?? []
-        case .duplicates: return []
+        case .duplicates, .projectPurge, .similarPhotos: return []
         }
     }
 
     var scopeGroups: [DuplicateGroup] { tab == .duplicates ? results?.duplicates ?? [] : [] }
+    var scopeProjects: [PurgableProjectArtifact] { tab == .projectPurge ? projectArtifacts : [] }
+    var scopePhotoMembers: [SimilarPhotoMember] {
+        tab == .similarPhotos ? similarPhotoClusters.flatMap(\.members) : []
+    }
 
     var selectedBytes: Int64 {
         scopeFiles.filter { selectedFiles.contains($0.id) }.map(\.bytes).reduce(0, +)
             + scopeGroups.filter { selectedGroups.contains($0.id) }.map(\.wastedBytes).reduce(0, +)
+            + scopeProjects.filter { selectedProjectIDs.contains($0.id) }.map(\.bytes).reduce(0, +)
+            + scopePhotoMembers.filter { selectedPhotoIDs.contains($0.id) }.map(\.bytes).reduce(0, +)
     }
 
     var selectedCount: Int {
         scopeFiles.filter { selectedFiles.contains($0.id) }.count
             + scopeGroups.filter { selectedGroups.contains($0.id) }.reduce(0) { $0 + $1.files.count - 1 }
+            + scopeProjects.filter { selectedProjectIDs.contains($0.id) }.count
+            + scopePhotoMembers.filter { selectedPhotoIDs.contains($0.id) }.count
     }
 
     var selectedNames: [String] {
         scopeFiles.filter { selectedFiles.contains($0.id) }.sorted { $0.bytes > $1.bytes }.map(\.name)
             + scopeGroups.filter { selectedGroups.contains($0.id) }.map { "extra copies of \($0.files.first?.name ?? "file")" }
+            + scopeProjects.filter { selectedProjectIDs.contains($0.id) }.map { "\($0.projectName)/\($0.artifactDirectory.lastPathComponent)" }
+            + scopePhotoMembers.filter { selectedPhotoIDs.contains($0.id) }.map(\.name)
     }
 
     func removeSelected() async {
         guard results != nil, !isBusy else { return }
         var targets: [RemovalTarget] = []
         for file in scopeFiles where selectedFiles.contains(file.id) {
-            targets.append(RemovalTarget(url: file.url, bytes: file.bytes))
+            targets.append(RemovalTarget(
+                url: file.url,
+                bytes: file.bytes,
+                safetyReason: "User-selected large or stale file in \(file.url.deletingLastPathComponent().lastPathComponent)."
+            ))
         }
         for group in scopeGroups where selectedGroups.contains(group.id) {
             guard let keeper = group.files.first else { continue }
             for file in group.keep(keeper) {
-                targets.append(RemovalTarget(url: file.url, bytes: file.bytes))
+                targets.append(RemovalTarget(
+                    url: file.url,
+                    bytes: file.bytes,
+                    safetyReason: "Byte-identical SHA-256 duplicate; primary copy at \(keeper.url.path) stays untouched."
+                ))
             }
         }
-        guard !targets.isEmpty else { return }
-        guard !DemoMode.isEnabled else { return } // demo mode never touches the disk
+        for proj in scopeProjects where selectedProjectIDs.contains(proj.id) {
+            targets.append(RemovalTarget(
+                url: proj.artifactDirectory,
+                bytes: proj.bytes,
+                safetyReason: proj.safetyReason
+            ))
+        }
+        for photo in scopePhotoMembers where selectedPhotoIDs.contains(photo.id) {
+            targets.append(RemovalTarget(
+                url: photo.url,
+                bytes: photo.bytes,
+                safetyReason: "Visually similar burst/duplicate photo; sharpest Best Shot in cluster stays untouched."
+            ))
+        }
+        guard !targets.isEmpty, !DemoMode.isEnabled else { return }
 
         phase = .removing
         progressText = "Cleaning up…"
@@ -219,13 +336,16 @@ final class ClutterEngine: ObservableObject {
             await MainActor.run { self?.applyProgress(fraction, text) }
         }
         let remover = ConfigDependentFileRemover(moveToTrash: moveToTrash)
+        let currentTabName = "My Clutter · \(tab.rawValue)"
         let outcome = await Task.detached(priority: .userInitiated) {
-            await CleaningProcessor.clean(targets, remover: remover, sink: sink)
+            await CleaningProcessor.clean(targets, remover: remover, sink: sink, sectionName: currentTabName)
         }.value
 
         let failedPaths = Set(outcome.failed)
         let removedPaths = Set(targets.map(\.url.path)).subtracting(failedPaths)
         selectedFiles.subtract(removedPaths)
+        selectedProjectIDs.subtract(removedPaths)
+        selectedPhotoIDs.subtract(removedPaths)
         applyRemovedPaths(removedPaths)
 
         phase = .done(freed: outcome.freed, removed: removedPaths.count, failed: failedPaths.count)
@@ -233,15 +353,21 @@ final class ClutterEngine: ObservableObject {
     }
 
     private func applyRemovedPaths(_ removed: Set<String>) {
-        guard let results else { return }
-        let large = results.largeFiles.filter { !removed.contains($0.id) }
-        let old = results.oldFiles.filter { !removed.contains($0.id) }
-        let duplicates = results.duplicates.compactMap { group -> DuplicateGroup? in
-            let remaining = group.files.filter { !removed.contains($0.id) }
-            guard remaining.count > 1 else { return nil }
-            return DuplicateGroup(files: remaining, contentHash: group.contentHash)
+        if let results {
+            let large = results.largeFiles.filter { !removed.contains($0.id) }
+            let old = results.oldFiles.filter { !removed.contains($0.id) }
+            let duplicates = results.duplicates.compactMap { group -> DuplicateGroup? in
+                let remaining = group.files.filter { !removed.contains($0.id) }
+                guard remaining.count > 1 else { return nil }
+                return DuplicateGroup(files: remaining, contentHash: group.contentHash)
+            }
+            self.results = ClutterScanResults(largeFiles: large, oldFiles: old, duplicates: duplicates)
         }
-        self.results = ClutterScanResults(largeFiles: large, oldFiles: old, duplicates: duplicates)
+        projectArtifacts.removeAll { removed.contains($0.id) }
+        similarPhotoClusters = similarPhotoClusters.compactMap { cluster in
+            let remaining = cluster.members.filter { !removed.contains($0.id) }
+            return remaining.count >= 2 ? SimilarPhotoCluster(id: cluster.id, members: remaining) : nil
+        }
     }
 
     func dismissSummary() {
@@ -278,13 +404,13 @@ private struct ClutterIntroView: View {
         SectionHero(
             section: .myClutter,
             title: "My Clutter",
-            subtitle: "Find the weight hiding in Downloads, Documents, Desktop and your media folders.",
+            subtitle: "Sweep large & old downloads, exact duplicates, stale developer build folders (node_modules, target, .venv), and similar photos.",
             features: [
-                HeroFeature(icon: "externaldrive.fill", title: "Large files"),
-                HeroFeature(icon: "clock.badge.questionmark", title: "Old, untouched copies"),
-                HeroFeature(icon: "doc.on.doc.fill", title: "Exact duplicates"),
+                HeroFeature(icon: "shippingbox.fill", title: "Dev project purge (node_modules, target, .venv)"),
+                HeroFeature(icon: "doc.on.doc.fill", title: "Exact SHA-256 duplicates & large downloads"),
+                HeroFeature(icon: "photo.on.rectangle.angled", title: "Perceptual similar & burst photos"),
             ],
-            satellites: ["doc.on.doc.fill", "photo.fill", "film.fill", "arrow.down.doc.fill"],
+            satellites: ["shippingbox.fill", "doc.on.doc.fill", "photo.on.rectangle.angled", "arrow.down.doc.fill"],
             action: { engine.startScan() }
         )
     }
@@ -297,6 +423,7 @@ private struct ClutterBrowserView: View {
     var body: some View {
         VStack(spacing: 0) {
             ClutterHeader()
+            ClutterTabStrip()
             GlowDivider()
             ScrollView {
                 LazyVStack(spacing: 8) {
@@ -307,6 +434,10 @@ private struct ClutterBrowserView: View {
                         fileRows(engine.results?.oldFiles ?? [], emptyText: "No files untouched in over a year")
                     case .duplicates:
                         duplicateRows
+                    case .projectPurge:
+                        projectPurgeRows
+                    case .similarPhotos:
+                        similarPhotoRows
                     }
                 }
                 .padding(.horizontal, 28)
@@ -325,7 +456,7 @@ private struct ClutterBrowserView: View {
             Button("Cancel", role: .cancel) {}
         } message: {
             Text(overviewNameList(engine.selectedNames) + "\n\nOnly \(engine.tab.rawValue) is affected. " + (engine.moveToTrash
-                ? "Items are moved to the Trash — you can restore them."
+                ? "Items are moved to the Trash & logged in History so you can restore them in 1 click."
                 : "Items are deleted permanently. This cannot be undone."))
         }
     }
@@ -359,6 +490,205 @@ private struct ClutterBrowserView: View {
             )
         }
     }
+
+    @ViewBuilder
+    private var projectPurgeRows: some View {
+        HStack {
+            Text("Only projects untouched for 30+ days and clean in Git are pre-selected by default.")
+                .font(.system(size: 12))
+                .foregroundStyle(Theme.textSecondary)
+            Spacer()
+            Button("Add Developer Folder…") {
+                engine.addProjectSearchFolder()
+            }
+            .buttonStyle(.glassPill)
+            .controlSize(.small)
+        }
+        .padding(.bottom, 4)
+
+        if engine.projectArtifacts.isEmpty {
+            ClutterEmptyView(text: "No node_modules, target, .venv, .next, or Pods folders found — click Add Developer Folder… to scan custom paths.")
+        }
+        ForEach(engine.projectArtifacts) { item in
+            ProjectArtifactRow(
+                item: item,
+                isSelected: engine.selectedProjectIDs.contains(item.id),
+                onToggle: { engine.toggleProject(item) }
+            )
+        }
+    }
+
+    @ViewBuilder
+    private var similarPhotoRows: some View {
+        if engine.similarPhotoClusters.isEmpty {
+            ClutterEmptyView(text: "No visually similar photo bursts found in ~/Pictures, Desktop, or Downloads")
+        }
+        ForEach(engine.similarPhotoClusters) { cluster in
+            SimilarPhotoClusterCard(cluster: cluster)
+        }
+    }
+}
+
+private struct ClutterTabStrip: View {
+    @EnvironmentObject private var engine: ClutterEngine
+
+    var body: some View {
+        HStack(spacing: 8) {
+            ForEach(ClutterEngine.Tab.allCases) { tab in
+                let active = engine.tab == tab
+                Button {
+                    withAnimation(.spring(response: 0.22, dampingFraction: 0.85)) {
+                        engine.open(tab)
+                    }
+                } label: {
+                    Text(tab.rawValue)
+                        .font(.system(size: 12, weight: active ? .semibold : .medium))
+                        .foregroundStyle(active ? .white : Theme.textSecondary)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 6)
+                        .background(
+                            Capsule().fill(active ? Color.white.opacity(0.16) : Color.white.opacity(0.05))
+                        )
+                }
+                .buttonStyle(.plain)
+            }
+            Spacer()
+        }
+        .padding(.horizontal, 28)
+        .padding(.bottom, 10)
+    }
+}
+
+private struct ProjectArtifactRow: View {
+    let item: PurgableProjectArtifact
+    let isSelected: Bool
+    let onToggle: () -> Void
+    @State private var hover = false
+
+    private var ageBadgeText: String {
+        if item.ageDays >= 365 { return "\(item.ageDays / 365)y untouched" }
+        if item.ageDays >= 30 { return "\(item.ageDays)d untouched" }
+        return item.ageDays == 0 ? "Active today" : "Active (\(item.ageDays)d ago)"
+    }
+
+    var body: some View {
+        HStack(spacing: 12) {
+            GlassCheck(isOn: isSelected, size: 20)
+                .contentShape(Rectangle())
+                .onTapGesture { onToggle() }
+            Image(systemName: item.kind.symbol)
+                .font(.system(size: 16, weight: .semibold))
+                .foregroundStyle(item.ageDays >= 30 ? Theme.glowCyan : Theme.textSecondary)
+                .frame(width: 28, height: 28)
+
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 6) {
+                    Text("\(item.projectName) / \(item.artifactDirectory.lastPathComponent)")
+                        .font(.system(size: 13, weight: .semibold))
+                        .lineLimit(1)
+                    Text(ageBadgeText)
+                        .font(.system(size: 9.5, weight: .semibold))
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(Capsule().fill((item.ageDays >= 30 ? Color.cyan : Color.gray).opacity(0.16)))
+                        .foregroundStyle(item.ageDays >= 30 ? Theme.glowCyan : Theme.textSecondary)
+                    if item.hasUncommittedGitChanges {
+                        Text("Uncommitted git edits")
+                            .font(.system(size: 9.5, weight: .bold))
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background(Capsule().fill(Color.orange.opacity(0.18)))
+                            .foregroundStyle(.orange)
+                    }
+                }
+                Text(item.artifactDirectory.path.replacingOccurrences(of: DemoMode.homePath, with: "~"))
+                    .font(.system(size: 10.5))
+                    .foregroundStyle(Theme.textTertiary)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                Text("Why safe: \(item.safetyReason)")
+                    .font(.system(size: 10.5))
+                    .foregroundStyle(Theme.textSecondary)
+                    .lineLimit(1)
+            }
+            Spacer()
+            Text(Theme.byteString(item.bytes))
+                .font(.system(size: 13, weight: .semibold))
+                .monospacedDigit()
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 8)
+        .glassCard(cornerRadius: 10)
+        .background(HoverHighlight(active: hover, cornerRadius: 10))
+        .contentShape(Rectangle())
+        .onHover { hover = $0 }
+        .onTapGesture { onToggle() }
+        .fileContextMenu(url: item.artifactDirectory)
+    }
+}
+
+private struct SimilarPhotoClusterCard: View {
+    let cluster: SimilarPhotoCluster
+    @EnvironmentObject private var engine: ClutterEngine
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Image(systemName: "photo.on.rectangle.angled")
+                    .foregroundStyle(Theme.glowPurple)
+                Text("\(cluster.members.count) similar shots · \(Theme.byteString(cluster.reclaimableBytes)) reclaimable")
+                    .font(.system(size: 13, weight: .semibold))
+                Spacer()
+                Text("Sharpest Best Shot stays protected")
+                    .font(.system(size: 11))
+                    .foregroundStyle(.green)
+            }
+
+            ForEach(cluster.members) { member in
+                let selected = engine.selectedPhotoIDs.contains(member.id)
+                HStack(spacing: 10) {
+                    GlassCheck(isOn: selected, size: 18)
+                    Image(nsImage: FileIcon.image(forPath: member.url.path))
+                        .resizable()
+                        .frame(width: 26, height: 26)
+                    VStack(alignment: .leading, spacing: 1) {
+                        HStack(spacing: 6) {
+                            Text(member.name)
+                                .font(.system(size: 12.5, weight: .medium))
+                            if member.isBestShot {
+                                Text("Best Shot · Kept")
+                                    .font(.system(size: 9.5, weight: .bold))
+                                    .padding(.horizontal, 6)
+                                    .padding(.vertical, 1.5)
+                                    .background(Capsule().fill(Color.green.opacity(0.18)))
+                                    .foregroundStyle(.green)
+                            }
+                            Text("\(member.pixelWidth)×\(member.pixelHeight)")
+                                .font(.system(size: 10))
+                                .foregroundStyle(Theme.textTertiary)
+                        }
+                        Text(member.url.path.replacingOccurrences(of: DemoMode.homePath, with: "~"))
+                            .font(.system(size: 10.5))
+                            .foregroundStyle(Theme.textSecondary)
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                    }
+                    Spacer()
+                    Text(Theme.byteString(member.bytes))
+                        .font(.system(size: 12, weight: .semibold))
+                        .monospacedDigit()
+                }
+                .padding(.horizontal, 10)
+                .padding(.vertical, 5)
+                .background(RoundedRectangle(cornerRadius: 8).fill(Color.white.opacity(0.03)))
+                .contentShape(Rectangle())
+                .onTapGesture { engine.togglePhoto(member) }
+                .fileContextMenu(url: member.url)
+            }
+        }
+        .padding(14)
+        .glassCard(cornerRadius: 11)
+    }
 }
 
 private struct ClutterHeader: View {
@@ -380,6 +710,11 @@ private struct ClutterHeader: View {
             Spacer()
             VStack(alignment: .trailing, spacing: 8) {
                 HStack(spacing: 10) {
+                    if engine.tab == .projectPurge {
+                        Button("Select 30d+ Clean Only") { engine.selectStaleProjectsOnly() }
+                            .buttonStyle(.link)
+                            .font(.caption)
+                    }
                     Button("Select All") { engine.setAll(true) }
                         .buttonStyle(.link)
                         .font(.caption)
@@ -391,7 +726,7 @@ private struct ClutterHeader: View {
         }
         .padding(.horizontal, 28)
         .padding(.top, 20)
-        .padding(.bottom, 12)
+        .padding(.bottom, 10)
     }
 
     private var headerBytes: String {
@@ -402,6 +737,10 @@ private struct ClutterHeader: View {
             return Theme.byteString(engine.results?.oldFiles.map(\.bytes).reduce(0, +) ?? 0)
         case .duplicates:
             return Theme.byteString(engine.results?.duplicates.map(\.wastedBytes).reduce(0, +) ?? 0)
+        case .projectPurge:
+            return Theme.byteString(engine.projectArtifacts.map(\.bytes).reduce(0, +))
+        case .similarPhotos:
+            return Theme.byteString(engine.similarPhotoClusters.map(\.reclaimableBytes).reduce(0, +))
         }
     }
 
@@ -410,6 +749,8 @@ private struct ClutterHeader: View {
         case .large: return "in files over 100 MB"
         case .old: return "in files untouched for 365+ days"
         case .duplicates: return "wasted by exact duplicate copies"
+        case .projectPurge: return "in rebuildable node_modules, target, .venv, .next & Pods folders"
+        case .similarPhotos: return "in visually similar burst & near-duplicate photos (64-bit dHash)"
         }
     }
 }
@@ -457,6 +798,8 @@ private struct ClutterEmptyView: View {
                 .foregroundStyle(Theme.accent)
             Text(text)
                 .foregroundStyle(Theme.textSecondary)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: 520)
         }
     }
 }
@@ -487,7 +830,7 @@ private struct ClutterFileRow: View {
                         .foregroundStyle(Theme.textSecondary)
                         .lineLimit(1)
                         .truncationMode(.middle)
-                    if let days = file.ageDays, engineShowsAge {
+                    if let days = file.ageDays {
                         Text("· \(ageString(days)) old")
                             .font(.system(size: 10))
                             .foregroundStyle(Theme.textSecondary)
@@ -508,8 +851,6 @@ private struct ClutterFileRow: View {
         .fileContextMenu(url: file.url, onExclude: onExclude)
         .opacity(isSelected ? 1 : 0.88)
     }
-
-    private var engineShowsAge: Bool { true }
 
     private func ageString(_ days: Int) -> String {
         if days >= 365 { return "\(days / 365)y" }
@@ -536,8 +877,8 @@ private struct DuplicateGroupRow: View {
                     Text("\(group.files.count) identical copies · \(Theme.byteString(group.fileBytes)) each")
                         .font(.system(size: 13, weight: .medium))
                         .lineLimit(1)
-                    Text("Selecting removes \(group.files.count - 1) extra cop\(group.files.count - 1 == 1 ? "y" : "ies") and keeps one")
-                        .font(.system(size: 10))
+                    Text("Why safe: SHA-256 content-verified copies — one original copy is always preserved.")
+                        .font(.system(size: 10.5))
                         .foregroundStyle(Theme.textSecondary)
                 }
                 Spacer()

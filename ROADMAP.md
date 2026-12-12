@@ -7,16 +7,18 @@ ClearMyMac is built in public under the [**Clear My Craft**](https://clearmycraf
 ### 1. Scanner & Uninstaller Knowledge Base (Continuous · Great for First PRs)
 - [x] **AI Tools & Coding Agent Cleanup (`AIToolsScanner`)**: Caches, VM sandboxes, opt-in memories/transcripts, local LLM weights, and linked git worktrees across Claude Code, ChatGPT/Codex, Gemini, Grok, Cursor/Windsurf/Copilot, and Ollama/LM Studio/HuggingFace
 - [ ] Expand `AIToolsScanner` predicates for additional CLI & IDE agents (`Aider`, `Cline`, `Roo Code`, `Zed AI`, `Continue`, `goose`, `OpenCode`)
-- [ ] Expand `JunkScanning` predicates for developer toolchains (`Xcode` simulators/device support, `Homebrew`, `Docker`/`OrbStack` build caches, `Rust`/`Cargo`, `Gradle`, `CocoaPods`, `pnpm`/`npm`/`bun`, Python `uv`/`pip` caches) with explicit safe-to-rebuild descriptions
+- [x] Expand `JunkScanning` & `ToolkitScanning` predicates for developer toolchains & per-project build directories (`node_modules`, `.next`, `dist`, `build`, `target`, `.venv`, `Pods`, `.gradle`, `.build`) with explicit `"Why safe"` descriptions, 30-day untouched defaults, and uncommitted git protection
 - [ ] Expand `UninstallerScanning` bundle-ID and `~/Library` path mappings for popular macOS creative, developer, and productivity apps — strictly separating safe caches/support leftovers from user project files or licenses
-- [ ] Dry-run CLI / JSON export mode for power users and automated auditing
+- [x] Dry-run CLI / JSON export mode (`--cli --dry-run --json`) for power users and automated auditing
 
-### 2. Protection & Open-Engine Malware Scanning
+### 2. Protection, History & System Data Transparency
+- [x] Plain-language `"System Data"` explainer with macOS known-bug detectors (4K Aerial caches, staged `/Library/Updates`, diagnostic reports, CloudDocs staging)
+- [x] Cleanup History ledger with 1-click Restore from Trash, `.txt` audit export, and Storage Trend deltas
 - [ ] Integrate transparent open-source malware/adware scanning rules (YARA / community macOS adware persistence signatures across `LaunchAgents`, `LaunchDaemons`, configuration profiles, and browser hijacks) running 100% offline
-- [ ] Quarantine & Trash-first remediation workflow with full path disclosure
 
 ### 3. Automation & macOS Integration
-- [ ] Opt-in, ultra-lightweight scheduled health reminders (zero persistent root daemons)
+- [x] Opt-in, ultra-lightweight scheduled preview reminders & low-storage alerts (`LaunchAgent`, zero persistent root daemons, never deletes unattended)
+- [x] Zero-polling `O_EVTONLY` Trash Sentinel detecting newly trashed `.app` bundles for leftover `~/Library` cleanup
 - [ ] Finder Quick Action / Finder Extension ("Inspect in Space Lens" / "Uninstall with Leftovers")
 - [ ] Native macOS **Shortcuts** & App Intents support
 

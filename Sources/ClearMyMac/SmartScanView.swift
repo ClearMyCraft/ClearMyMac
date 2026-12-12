@@ -469,16 +469,20 @@ struct ItemRow: View {
             Image(nsImage: FileIcon.image(forPath: item.path.path))
                 .resizable()
                 .frame(width: 24, height: 24)
-            VStack(alignment: .leading, spacing: 1) {
+            VStack(alignment: .leading, spacing: 2) {
                 Text(item.name)
                     .font(.system(size: 13, weight: .medium))
                     .foregroundStyle(Theme.textPrimary)
                     .lineLimit(1)
                 Text(item.path.path.replacingOccurrences(of: DemoMode.homePath, with: "~"))
-                    .font(.system(size: 11))
+                    .font(.system(size: 10.5))
                     .foregroundStyle(Theme.textTertiary)
                     .lineLimit(1)
                     .truncationMode(.middle)
+                Text("Why safe: \(item.safetyReason)")
+                    .font(.system(size: 10.5))
+                    .foregroundStyle(Theme.textSecondary)
+                    .lineLimit(1)
             }
             Spacer()
             Text(Theme.byteString(item.bytes))

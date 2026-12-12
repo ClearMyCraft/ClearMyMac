@@ -3,12 +3,15 @@ import SwiftUI
 
 struct SettingsView: View {
     @ObservedObject private var ignoreStore = IgnoreStore.shared
+    @ObservedObject private var scheduleManager = ScheduleManager.shared
+    @ObservedObject private var trashSentinel = TrashSentinel.shared
     @AppStorage(IgnoreStore.defaultMoveToTrashKey) private var defaultMoveToTrash = true
     @AppStorage(SoundFX.enabledKey) private var soundEnabled = false
     @State private var tab: SettingsTab = .general
 
     enum SettingsTab: String, CaseIterable, Identifiable {
         case general = "General"
+        case schedule = "Schedule & Alerts"
         case exclusions = "Exclusions"
         var id: String { rawValue }
     }
@@ -23,7 +26,7 @@ struct SettingsView: View {
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
-                .frame(width: 240)
+                .frame(width: 360)
             }
             .padding(.vertical, 14)
 
@@ -32,18 +35,20 @@ struct SettingsView: View {
             switch tab {
             case .general:
                 generalPane
+            case .schedule:
+                schedulePane
             case .exclusions:
                 exclusionsPane
             }
         }
-        .frame(width: 520, height: 360)
+        .frame(width: 560, height: 420)
         .background(Theme.windowBg)
         .preferredColorScheme(.dark)
     }
 
     private var generalPane: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 10) {
                 Text("Safety & Cleanup")
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(Theme.textPrimary)
@@ -53,7 +58,7 @@ struct SettingsView: View {
                     .font(.system(size: 12.5))
                     .foregroundStyle(Theme.textPrimary)
 
-                Text("When enabled, cleaned caches, leftovers, and files are moved to Trash first so you can restore them if needed.")
+                Text("Cleaned caches, leftovers, and files move to Trash first and are logged in Cleanup History for 1-click restore.")
                     .font(.system(size: 11.5))
                     .foregroundStyle(Theme.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -63,8 +68,13 @@ struct SettingsView: View {
             .glassCard(cornerRadius: 10)
 
             VStack(alignment: .leading, spacing: 10) {
-                Text("Interface")
+                Text("Trash Leftover Monitor & Interface")
                     .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(Theme.textPrimary)
+
+                Toggle("Detect ~/Library leftovers when an app is moved to Trash", isOn: $trashSentinel.isEnabled)
+                    .toggleStyle(.glassCheck)
+                    .font(.system(size: 12.5))
                     .foregroundStyle(Theme.textPrimary)
 
                 Toggle("Play macOS sound effects on scan & cleanup completion", isOn: $soundEnabled)
@@ -79,11 +89,74 @@ struct SettingsView: View {
             Spacer()
 
             HStack {
-                Text("ClearMyMac runs 100% offline with zero network calls.")
+                Text("ClearMyMac runs 100% offline with zero network calls. Headless CLI: ClearMyMac --cli --dry-run")
                     .font(.system(size: 11))
                     .foregroundStyle(Theme.textTertiary)
                 Spacer()
             }
+        }
+        .padding(20)
+    }
+
+    private var schedulePane: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack {
+                    Text("Scheduled Preview Scans")
+                        .font(.system(size: 13, weight: .semibold))
+                    Spacer()
+                    Picker("Frequency", selection: $scheduleManager.frequency) {
+                        ForEach(ScanScheduleFrequency.allCases) { freq in
+                            Text(freq.rawValue).tag(freq)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .frame(width: 210)
+                }
+
+                Text("Installs a lightweight user LaunchAgent that runs Smart Care in preview-only mode (--dry-run) and posts a local macOS summary notification. It never deletes files automatically.")
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(Theme.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+
+                if let msg = scheduleManager.statusMessage {
+                    Text(msg)
+                        .font(.system(size: 11.5, weight: .medium))
+                        .foregroundStyle(Theme.glowCyan)
+                }
+            }
+            .padding(14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .glassCard(cornerRadius: 10)
+
+            VStack(alignment: .leading, spacing: 10) {
+                Toggle("Alert when free SSD space drops below threshold", isOn: $scheduleManager.lowStorageAlertEnabled)
+                    .toggleStyle(.glassCheck)
+                    .font(.system(size: 12.5, weight: .semibold))
+
+                HStack {
+                    Text("Low-storage threshold:")
+                        .font(.system(size: 12))
+                        .foregroundStyle(Theme.textSecondary)
+                    Picker("", selection: $scheduleManager.lowStorageThresholdGB) {
+                        Text("10 GB").tag(10)
+                        Text("20 GB").tag(20)
+                        Text("40 GB").tag(40)
+                        Text("60 GB").tag(60)
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .frame(width: 240)
+                    .disabled(!scheduleManager.lowStorageAlertEnabled)
+                    Spacer()
+                }
+            }
+            .padding(14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .glassCard(cornerRadius: 10)
+
+            Spacer()
         }
         .padding(20)
     }

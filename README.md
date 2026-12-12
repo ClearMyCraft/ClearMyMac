@@ -34,13 +34,16 @@ Every scan runs **100% locally** with zero telemetry or network calls, shows exa
 
 ## What's Inside
 
-- **Smart Care & System Data Unmasker** — One-click scan across system caches, logs, Trash bins, Xcode build artifacts, developer toolchain caches (`npm`, `pnpm`, `Bun`, `Yarn`, `Cargo`, `Gradle`, `uv`, `pip`, `Go`, `SwiftPM`), creative & messaging caches (Adobe, DaVinci Resolve, Discord, Slack, Teams, WhatsApp), local iPhone/iPad backups, Mail/Messages attachments, and malformed `.plist` preferences.
+- **Smart Care & Plain-Language "System Data" Explainer** — One-click scan across system caches, logs, Trash bins, Xcode build artifacts, developer toolchain caches (`npm`, `pnpm`, `Bun`, `Yarn`, `Cargo`, `Gradle`, `uv`, `pip`, `Go`, `SwiftPM`), creative & messaging caches (Adobe, DaVinci Resolve, Discord, Slack, Teams, WhatsApp), local iPhone/iPad backups, Mail/Messages attachments, and malformed `.plist` preferences — plus a plain-language **System Data Explainer** that splits opaque macOS storage into named buckets and flags known macOS storage bugs (4K Aerial wallpaper cache, staged OS updates, crash report accumulation, CloudDocs sync staging).
+- **Developer Project Purge & Similar Photos (`My Clutter`)** — Reclaim stale per-project build directories (`node_modules`, `.next`, `dist`, `build`, `target`, `.venv`, `Pods`, `.gradle`, `.build`) verified against project manifests, pre-selecting **only projects untouched for 30+ days** while locking repositories with uncommitted git changes. Includes perceptual 64-bit `dHash` + Laplacian sharpness **Similar Photos** clustering alongside Large & Old, Exact Duplicates, and Cloud Sync Caches.
+- **Cleanup History, 1-Click Trash Restore & Storage Trends** — Every rule and scanned item carries an inline *"Why safe"* explanation. The **History** ledger logs every cleanup with 1-click **Restore from Trash**, plain-text `.txt` audit export, and **Storage Trend** deltas (*"What grew since last scan"*).
+- **Scheduled Preview Scans, Low-Storage Alerts & Trash Sentinel** — Opt-in user `LaunchAgent` runs weekly or daily **preview-only** scans (never deletes unattended!) and alerts when free disk space drops below your threshold. Event-driven `O_EVTONLY` **Trash Sentinel** (`0.0%` idle CPU) watches `~/.Trash` for newly trashed `.app` bundles and offers 1-click `~/Library` leftover cleanup.
+- **Headless CLI (`--cli --dry-run --json`)** — Scriptable dry-run auditing, JSON reporting, developer project purge previews, and Trash-first `--clean` right from the terminal.
 - **AI Tools** — Reclaim space from **Claude & Claude Code**, **ChatGPT & Codex**, **Gemini & Antigravity**, **xAI Grok**, **Cursor / Windsurf / Copilot**, **Ollama / LM Studio / HuggingFace**, and parallel agent git worktrees — while keeping logins, API keys, and `CLAUDE.md` / `AGENTS.md` rules untouched.
 - **Applications** — Uninstall apps cleanly (or drag any `.app` onto the window) together with leftover caches, preferences, and containers across `~/Library`.
 - **Space Lens** — Interactive visual map of folders and files filling your disk.
 - **Protection & Privacy Scrubber** — Detect and block rogue/scareware browser Web Push notification sites across Chrome, Brave, Edge, Arc, Vivaldi, Opera, Firefox, and Safari (with automatic profile backups), audit browser policy overrides & extensions, strip hidden GPS/EXIF/author metadata from photos & PDFs, and scrub `utm_*` / `fbclid` / `gclid` trackers from copied links.
 - **Performance & Local Snapshots** — Audit login items, spot orphaned or unsigned launch agents, quit heavy RAM consumers, thin local APFS Time Machine snapshots, and inspect container/VM virtual disk footprints (`Docker.raw`, `OrbStack`, `UTM`, `Parallels`).
-- **My Clutter & Cloud Cleanup** — Find large or forgotten downloads, exact duplicates, and local sync caches from cloud providers.
 - **Exclusions, Menu Bar & Assistant** — Persistent path & app exclusions (`⌘,`), instant search & right-click context actions across every scanner, 1-click clipboard link sanitizer, and live CPU, memory, disk, battery, and Wi-Fi status in the menu bar.
 
 <table>
@@ -79,6 +82,16 @@ To preview the UI safely with synthetic sample data (zero disk reads, all remova
 
 ```bash
 open build/ClearMyMac.app --args --demo
+```
+
+### Headless CLI Mode (Dry-Run & JSON)
+
+Run preview scans from Terminal or automation scripts (defaults to `--dry-run`, never deletes unless `--clean` is explicitly passed, and always moves to Trash):
+
+```bash
+/Applications/ClearMyMac.app/Contents/MacOS/ClearMyMac --cli --dry-run
+/Applications/ClearMyMac.app/Contents/MacOS/ClearMyMac --cli --dry-run --json
+/Applications/ClearMyMac.app/Contents/MacOS/ClearMyMac --cli --project-purge --roots ~/Sites ~/Projects
 ```
 
 See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for package boundaries and safety guarantees, and [`docs/ADDING_RULES.md`](docs/ADDING_RULES.md) to add a cleanup or uninstaller rule in a few minutes.

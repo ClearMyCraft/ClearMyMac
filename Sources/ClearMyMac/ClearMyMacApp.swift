@@ -60,6 +60,20 @@ final class BusyStateObserver: ObservableObject {
 }
 
 @main
+enum ClearMyMacEntry {
+    static func main() {
+        if CommandLine.arguments.contains("--cli") {
+            Task {
+                let code = await CLIRunner.run(arguments: CommandLine.arguments)
+                Foundation.exit(code)
+            }
+            dispatchMain()
+        } else {
+            ClearMyMacApp.main()
+        }
+    }
+}
+
 struct ClearMyMacApp: App {
     @StateObject private var engine = ScanEngine()
     @StateObject private var lens = SpaceLensEngine()
@@ -105,6 +119,7 @@ struct ClearMyMacApp: App {
                         aiTools: aiTools
                     )
                     statusMonitor.start()
+                    TrashSentinel.shared.startIfEnabled()
                     if DemoMode.isEnabled {
                         Task { @MainActor in
                             try? await Task.sleep(for: .milliseconds(300))
@@ -179,10 +194,15 @@ struct RootView: View {
     @State private var isDropTargeted = false
     @AppStorage("sidebarCollapsed") private var sidebarCollapsed = false
     @State private var sidebarHint: SidebarHint?
+    @State private var showHistorySheet = false
+    @State private var showSystemDataSheet = false
     @Environment(\.openSettings) private var openSettings
     @EnvironmentObject private var busyObserver: BusyStateObserver
     @EnvironmentObject private var uninstaller: UninstallerEngine
     @EnvironmentObject private var ignoreStore: IgnoreStore
+    @ObservedObject private var trashSentinel = TrashSentinel.shared
+    @ObservedObject private var scheduleManager = ScheduleManager.shared
+    @EnvironmentObject private var statusMonitor: SystemStatusMonitor
 
     private var busySection: Section? { busyObserver.busySection }
 
@@ -213,6 +233,7 @@ struct RootView: View {
 
                 VStack(spacing: 0) {
                     header
+                    sentinelAndStorageBanners
                     ZStack {
                         content
                             .id(section)
@@ -263,7 +284,60 @@ struct RootView: View {
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didChangeOcclusionStateNotification)) { _ in updateMotion() }
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didMiniaturizeNotification)) { _ in updateMotion() }
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didDeminiaturizeNotification)) { _ in updateMotion() }
+        .sheet(isPresented: $showHistorySheet) { CleanupHistorySheetView() }
+        .sheet(isPresented: $showSystemDataSheet) { SystemDataExplainerSheetView() }
         .draggableWindowBackground()
+    }
+
+    @ViewBuilder
+    private var sentinelAndStorageBanners: some View {
+        if let detected = trashSentinel.latestDetection {
+            HStack(spacing: 12) {
+                Image(systemName: "trash.slash.fill")
+                    .foregroundStyle(Theme.glowCyan)
+                Text("\(detected.appName).app moved to Trash — \(detected.leftovers.count) ~/Library leftover\(detected.leftovers.count == 1 ? "" : "s") (\(Theme.byteString(detected.totalLeftoverBytes))) found.")
+                    .font(.system(size: 12, weight: .medium))
+                Spacer()
+                Button("Inspect Leftovers") {
+                    trashSentinel.dismissAlert()
+                    uninstaller.startScan()
+                    section = .applications
+                }
+                .buttonStyle(.glow)
+                .controlSize(.small)
+                Button {
+                    trashSentinel.dismissAlert()
+                } label: {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 11))
+                }
+                .buttonStyle(.plain)
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 8)
+            .glassCard(cornerRadius: 10, glow: Theme.glowCyan)
+            .padding(.horizontal, 22)
+            .padding(.bottom, 6)
+        } else if !DemoMode.isEnabled,
+                  scheduleManager.lowStorageAlertEnabled,
+                  statusMonitor.reading.diskFree > 0,
+                  statusMonitor.reading.diskFree < Int64(scheduleManager.lowStorageThresholdGB) * 1_073_741_824 {
+            HStack(spacing: 10) {
+                Image(systemName: "internaldrive.trianglebadge.exclamationmark")
+                    .foregroundStyle(.orange)
+                Text("Low free disk space (\(Theme.byteString(statusMonitor.reading.diskFree)) < \(scheduleManager.lowStorageThresholdGB) GB threshold).")
+                    .font(.system(size: 12, weight: .medium))
+                Spacer()
+                Button("Explain System Data") { showSystemDataSheet = true }
+                    .buttonStyle(.glassPill)
+                    .controlSize(.small)
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 7)
+            .glassCard(cornerRadius: 10, glow: .orange)
+            .padding(.horizontal, 22)
+            .padding(.bottom, 6)
+        }
     }
 
     private func handleDroppedProviders(_ providers: [NSItemProvider]) -> Bool {
@@ -327,6 +401,24 @@ struct RootView: View {
             .layoutPriority(1)
 
             Spacer(minLength: 16)
+
+            Button {
+                showSystemDataSheet = true
+            } label: {
+                Label("System Data", systemImage: "internaldrive.fill")
+                    .font(.system(size: 11.5, weight: .semibold))
+            }
+            .buttonStyle(.glassPill)
+            .help("Plain-language breakdown of macOS System Data & known storage bugs")
+
+            Button {
+                showHistorySheet = true
+            } label: {
+                Label("History", systemImage: "clock.arrow.circlepath")
+                    .font(.system(size: 11.5, weight: .semibold))
+            }
+            .buttonStyle(.glassPill)
+            .help("Cleanup history, 1-click Trash restore & storage growth trends")
 
             SoundToggle()
 

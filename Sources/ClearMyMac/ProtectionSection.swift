@@ -331,7 +331,7 @@ final class ProtectionEngine: ObservableObject {
         }
         let remover = ConfigDependentFileRemover(moveToTrash: moveToTrash)
         let outcome = await Task.detached(priority: .userInitiated) {
-            await CleaningProcessor.clean(targets, remover: remover, sink: sink)
+            await CleaningProcessor.clean(targets, remover: remover, sink: sink, sectionName: "Protection")
         }.value
 
         let failedPaths = Set(outcome.failed)
