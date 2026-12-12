@@ -28,7 +28,8 @@ final class UninstallerEngine: ObservableObject {
     @Published private(set) var appPlans: [String: AppPlan] = [:]
     @Published private(set) var leftoverSelection = Set<String>()
     @Published private(set) var browserTab: BrowserTab = .applications
-    @Published var moveToTrash = true
+    @Published var searchText = ""
+    @Published var moveToTrash: Bool = UserDefaults.standard.object(forKey: IgnoreStore.defaultMoveToTrashKey) as? Bool ?? true
     /// Apps picked for batch uninstall (by app id / path).
     @Published private(set) var appSelection = Set<String>()
     /// Apps found but hidden because they can't be removed (system, read-only, no permission).
@@ -141,12 +142,30 @@ final class UninstallerEngine: ObservableObject {
         allApps.sorted { $0.bytes > $1.bytes }
     }
 
-    /// Apps for the list, following the overview card that was opened.
+    /// Apps for the list, following the overview card and optional search filter.
     var visibleApps: [InstalledApplication] {
+        let base: [InstalledApplication]
         switch appFilter {
-        case .all: return allApps
-        case .unused: return unusedApps
-        case .largest: return largestApps
+        case .all: base = allApps
+        case .unused: base = unusedApps
+        case .largest: base = largestApps
+        }
+        let q = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !q.isEmpty else { return base }
+        return base.filter {
+            $0.name.localizedCaseInsensitiveContains(q)
+                || ($0.bundleID?.localizedCaseInsensitiveContains(q) ?? false)
+                || $0.url.path.localizedCaseInsensitiveContains(q)
+        }
+    }
+
+    var visibleLeftovers: [Leftover] {
+        let base = results?.leftovers ?? []
+        let q = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !q.isEmpty else { return base }
+        return base.filter {
+            $0.bundleID.localizedCaseInsensitiveContains(q)
+                || $0.url.path.localizedCaseInsensitiveContains(q)
         }
     }
 
@@ -161,10 +180,94 @@ final class UninstallerEngine: ObservableObject {
     func open(_ tab: BrowserTab, filter: AppFilter = .all) {
         browserTab = tab
         appFilter = filter
+        searchText = ""
         appSelection = []
         leftoverSelection = []
         installerSelection = []
         showOverview = false
+    }
+
+    func excludeApp(_ app: InstalledApplication) {
+        IgnoreStore.shared.add(app.url)
+        appSelection.remove(app.id)
+        expandedApps.remove(app.id)
+        if let res = results {
+            results = UninstallScanResults(
+                applications: res.applications.filter { !IgnoreStore.shared.isExcluded($0.url) },
+                leftovers: res.leftovers
+            )
+        }
+    }
+
+    func excludeLeftover(_ leftover: Leftover) {
+        IgnoreStore.shared.add(leftover.url)
+        leftoverSelection.remove(leftover.id)
+        if let res = results {
+            results = UninstallScanResults(
+                applications: res.applications,
+                leftovers: res.leftovers.filter { !IgnoreStore.shared.isExcluded($0.url) }
+            )
+        }
+    }
+
+    /// Pearcleaner-style drag-and-drop: inspects dropped `.app` bundles immediately
+    /// alongside their `~/Library` leftovers without requiring a full system scan first.
+    @discardableResult
+    func inspectDroppedApps(_ urls: [URL]) -> Bool {
+        let appURLs = urls
+            .map(\.standardizedFileURL)
+            .filter { $0.pathExtension.lowercased() == "app" }
+        guard !appURLs.isEmpty, !isBusy else { return false }
+
+        Task {
+            let built: [InstalledApplication] = await Task.detached(priority: .userInitiated) {
+                var out: [InstalledApplication] = []
+                for url in appURLs {
+                    let bundle = Bundle(url: url)
+                    let info = bundle?.infoDictionary
+                    let name = (info?["CFBundleDisplayName"] as? String)
+                        ?? (info?["CFBundleName"] as? String)
+                        ?? url.deletingPathExtension().lastPathComponent
+                    let bundleID = bundle?.bundleIdentifier
+                    let version = info?["CFBundleShortVersionString"] as? String
+                    let bytes = DirectoryWalker.attributes(of: url)?.size ?? 0
+                    let isSys = url.path.hasPrefix("/System/") || (bundleID?.hasPrefix("com.apple.") == true)
+                    out.append(InstalledApplication(
+                        url: url,
+                        name: name,
+                        bundleID: bundleID,
+                        version: version,
+                        bytes: bytes,
+                        isSystem: isSys,
+                        lastOpened: nil
+                    ))
+                }
+                return out
+            }.value
+
+            let removable = built.filter(Self.isRemovable)
+            guard !removable.isEmpty else { return }
+
+            var merged = results?.applications ?? []
+            for app in removable where !merged.contains(where: { $0.id == app.id }) {
+                merged.insert(app, at: 0)
+            }
+            results = UninstallScanResults(
+                applications: merged,
+                leftovers: results?.leftovers ?? []
+            )
+            browserTab = .applications
+            appFilter = .all
+            searchText = removable.count == 1 ? removable[0].name : ""
+            showOverview = false
+            phase = .browsing
+            for app in removable {
+                expandedApps.insert(app.id)
+                appSelection.insert(app.id)
+                loadPlan(for: app)
+            }
+        }
+        return true
     }
 
     var scopeName: String {
@@ -262,12 +365,7 @@ final class UninstallerEngine: ObservableObject {
     }
 
     nonisolated private static func directorySize(_ url: URL) -> Int64 {
-        guard let walker = FileManager.default.enumerator(at: url, includingPropertiesForKeys: [.totalFileAllocatedSizeKey]) else { return 0 }
-        var total: Int64 = 0
-        for case let file as URL in walker {
-            total += Int64((try? file.resourceValues(forKeys: [.totalFileAllocatedSizeKey]))?.totalFileAllocatedSize ?? 0)
-        }
-        return total
+        DirectoryWalker.attributes(of: url)?.size ?? 0
     }
 
     func removeSelectedInstallers() async {
@@ -390,18 +488,19 @@ final class UninstallerEngine: ObservableObject {
     }
 
     private func install(apps allApps: [InstalledApplication], leftovers: [Leftover]) {
-        let apps = allApps.filter(Self.isRemovable)
-        protectedAppCount = allApps.count - apps.count
+        let apps = allApps.filter { Self.isRemovable($0) && !IgnoreStore.shared.isExcluded($0.url) }
+        let filteredLeftovers = leftovers.filter { !IgnoreStore.shared.isExcluded($0.url) }
+        protectedAppCount = allApps.count - allApps.filter(Self.isRemovable).count
         appSelection.formIntersection(apps.map(\.id))
         loadInsights(for: apps)
         let existing = results
-        if !leftovers.isEmpty || existing == nil {
-            results = UninstallScanResults(applications: apps, leftovers: leftovers)
+        if !filteredLeftovers.isEmpty || existing == nil {
+            results = UninstallScanResults(applications: apps, leftovers: filteredLeftovers)
             leftoverSelection = []
         } else {
             results = UninstallScanResults(
                 applications: apps,
-                leftovers: results?.leftovers ?? []
+                leftovers: (results?.leftovers ?? []).filter { !IgnoreStore.shared.isExcluded($0.url) }
             )
         }
     }

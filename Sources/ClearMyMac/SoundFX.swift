@@ -31,7 +31,7 @@ enum SoundFX {
     static let enabledKey = "soundEffectsEnabled"
 
     static var isEnabled: Bool {
-        UserDefaults.standard.object(forKey: enabledKey) as? Bool ?? true
+        UserDefaults.standard.object(forKey: enabledKey) as? Bool ?? false
     }
 
     private static var lastPlayed: [Effect: Date] = [:]
@@ -82,7 +82,7 @@ enum SoundFX {
 // MARK: - Header toggle
 
 struct SoundToggle: View {
-    @AppStorage(SoundFX.enabledKey) private var enabled = true
+    @AppStorage(SoundFX.enabledKey) private var enabled = false
 
     var body: some View {
         Button {

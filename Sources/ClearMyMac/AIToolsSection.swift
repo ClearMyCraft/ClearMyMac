@@ -25,7 +25,8 @@ final class AIToolsEngine: ObservableObject {
     @Published var showOverview = true
     @Published var activeCategory: AICleanupCategory? = nil
     @Published var activeProvider: AIProvider? = nil
-    @Published var moveToTrash = true
+    @Published var searchText = ""
+    @Published var moveToTrash: Bool = UserDefaults.standard.object(forKey: IgnoreStore.defaultMoveToTrashKey) as? Bool ?? true
 
     private var scanTask: Task<Void, Never>?
 
@@ -71,8 +72,10 @@ final class AIToolsEngine: ObservableObject {
             }
             guard let self, !Task.isCancelled else { return }
 
-            self.results = scanned
-            self.selectedIDs = Set(scanned.artifacts.filter(\.isDefaultSelected).map(\.id))
+            let filtered = scanned.artifacts.filter { !IgnoreStore.shared.isExcluded($0.url) }
+            let resolved = AIToolsScanResults(artifacts: filtered)
+            self.results = resolved
+            self.selectedIDs = Set(resolved.artifacts.filter(\.isDefaultSelected).map(\.id))
             self.progress = 1
             self.showOverview = true
             self.activeCategory = nil
@@ -109,10 +112,24 @@ final class AIToolsEngine: ObservableObject {
 
     var filteredArtifacts: [AIToolArtifact] {
         guard let artifacts = results?.artifacts else { return [] }
+        let q = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
         return artifacts.filter { item in
             if let cat = activeCategory, item.category != cat { return false }
             if let prov = activeProvider, item.provider != prov { return false }
+            if !q.isEmpty {
+                return item.title.localizedCaseInsensitiveContains(q)
+                    || item.provider.rawValue.localizedCaseInsensitiveContains(q)
+                    || item.url.path.localizedCaseInsensitiveContains(q)
+            }
             return true
+        }
+    }
+
+    func exclude(_ item: AIToolArtifact) {
+        IgnoreStore.shared.add(item.url)
+        selectedIDs.remove(item.id)
+        if let current = results?.artifacts {
+            results = AIToolsScanResults(artifacts: current.filter { !IgnoreStore.shared.isExcluded($0.url) })
         }
     }
 
@@ -423,7 +440,7 @@ struct AIToolsOverview: View {
                     HStack(spacing: 6) {
                         GlassCheck(isOn: included, size: 17)
                         Text("Include")
-                            .font(.system(size: 12, weight: .semibold, design: .rounded))
+                            .font(.system(size: 12, weight: .semibold))
                             .foregroundStyle(Theme.textSecondary)
                     }
                     .contentShape(Rectangle())
@@ -468,14 +485,38 @@ private struct AIToolsBrowserView: View {
                     )
                     HStack(alignment: .firstTextBaseline, spacing: 10) {
                         Text(Theme.byteString(visibleBytes))
-                            .font(.system(size: 36, weight: .bold, design: .rounded))
-                            .foregroundStyle(Theme.accent)
+                            .font(.system(size: 26, weight: .bold))
+                            .monospacedDigit()
+                            .foregroundStyle(Theme.textPrimary)
                         Text("\(items.count) item\(items.count == 1 ? "" : "s") shown")
-                            .font(.system(size: 13, design: .rounded))
+                            .font(.system(size: 12.5))
                             .foregroundStyle(Theme.textSecondary)
                     }
                 }
                 Spacer()
+                HStack(spacing: 6) {
+                    Image(systemName: "magnifyingglass")
+                        .font(.system(size: 12))
+                        .foregroundStyle(Theme.textTertiary)
+                    TextField("Filter AI artifacts…", text: $engine.searchText)
+                        .textFieldStyle(.plain)
+                        .font(.system(size: 12.5))
+                        .frame(width: 150)
+                    if !engine.searchText.isEmpty {
+                        Button {
+                            engine.searchText = ""
+                        } label: {
+                            Image(systemName: "xmark.circle.fill")
+                                .font(.system(size: 11))
+                                .foregroundStyle(Theme.textTertiary)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding(.horizontal, 9)
+                .padding(.vertical, 5)
+                .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(Color.white.opacity(0.05)))
+                .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(Theme.hairline, lineWidth: 1))
                 HStack(spacing: 8) {
                     Button("Select Safe") {
                         for item in items where item.isDefaultSelected {
@@ -600,7 +641,7 @@ private struct AIToolsBrowserView: View {
     private func filterPill(title: String, isActive: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(title)
-                .font(.system(size: 11.5, weight: .semibold, design: .rounded))
+                .font(.system(size: 11.5, weight: .semibold))
                 .foregroundStyle(isActive ? Color.black : Color.white.opacity(0.86))
                 .padding(.horizontal, 11)
                 .padding(.vertical, 5)
@@ -642,7 +683,7 @@ private struct AIArtifactRow: View {
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 7) {
                     Text(item.title)
-                        .font(.system(size: 13.5, weight: .semibold, design: .rounded))
+                        .font(.system(size: 13.5, weight: .semibold))
                         .lineLimit(1)
 
                     badge(text: item.provider.shortName, color: .purple)
@@ -688,20 +729,21 @@ private struct AIArtifactRow: View {
             }
 
             Text(Theme.byteString(item.bytes))
-                .font(.system(size: 13, weight: .bold, design: .rounded))
+                .font(.system(size: 13, weight: .bold))
                 .monospacedDigit()
                 .frame(minWidth: 74, alignment: .trailing)
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
-        .glassCard(cornerRadius: 11)
+        .glassCard(cornerRadius: 10)
         .contentShape(Rectangle())
         .onTapGesture { engine.toggle(item) }
+        .fileContextMenu(url: item.url) { engine.exclude(item) }
     }
 
     private func badge(text: String, color: Color) -> some View {
         Text(text)
-            .font(.system(size: 10, weight: .bold, design: .rounded))
+            .font(.system(size: 10, weight: .bold))
             .foregroundStyle(.white.opacity(0.92))
             .padding(.horizontal, 7)
             .padding(.vertical, 2)

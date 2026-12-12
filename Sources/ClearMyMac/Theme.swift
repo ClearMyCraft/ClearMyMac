@@ -1,14 +1,25 @@
 import SwiftUI
 
 enum Theme {
-    /// Readable secondary/tertiary text on the glass + aurora backdrop.
-    static let textSecondary = Color.white.opacity(0.84)
-    static let textTertiary = Color.white.opacity(0.68)
+    /// Crisp native dark-mode text hierarchy.
+    static let textPrimary = Color.white.opacity(0.95)
+    static let textSecondary = Color.white.opacity(0.64)
+    static let textTertiary = Color.white.opacity(0.44)
+
+    /// Surface tokens for native dark split-view chrome.
+    static let windowBg = Color(red: 0.067, green: 0.071, blue: 0.094)
+    static let sidebarBg = Color(red: 0.051, green: 0.055, blue: 0.075)
+    static let cardBg = Color.white.opacity(0.038)
+    static let cardHoverBg = Color.white.opacity(0.062)
+    static let hairline = Color.white.opacity(0.08)
+
+    /// Restrained indigo-blue brand accent (no rainbow text gradients).
+    static let brandAccent = Color(red: 0.36, green: 0.52, blue: 0.98)
+
     static let accent = LinearGradient(
         colors: [
-            Color(red: 0.25, green: 0.55, blue: 1.00),
-            Color(red: 0.63, green: 0.42, blue: 1.00),
-            Color(red: 1.00, green: 0.36, blue: 0.55),
+            Color(red: 0.38, green: 0.54, blue: 0.98),
+            Color(red: 0.48, green: 0.44, blue: 0.96),
         ],
         startPoint: .topLeading,
         endPoint: .bottomTrailing
@@ -16,14 +27,14 @@ enum Theme {
 
     static let buttonGradient = LinearGradient(
         colors: [
-            Color(red: 0.30, green: 0.58, blue: 1.00),
-            Color(red: 0.66, green: 0.40, blue: 1.00),
+            Color(red: 0.34, green: 0.50, blue: 0.96),
+            Color(red: 0.44, green: 0.42, blue: 0.94),
         ],
-        startPoint: .leading,
-        endPoint: .trailing
+        startPoint: .top,
+        endPoint: .bottom
     )
 
-    static let prominentButton = Color(red: 0.35, green: 0.45, blue: 0.95)
+    static let prominentButton = Color(red: 0.34, green: 0.48, blue: 0.94)
 
     private static let decimalSep: String = Locale.current.decimalSeparator ?? "."
 
@@ -66,28 +77,42 @@ enum Theme {
 
 enum Section: String, CaseIterable, Identifiable {
     case smartCare = "Smart Care"
+    case aiTools = "AI Tools"
     case applications = "Applications"
+    case spaceLens = "Space Lens"
+    case myClutter = "My Clutter"
+    case cloudCleanup = "Cloud Cleanup"
     case performance = "Performance"
     case protection = "Protection"
-    case myClutter = "My Clutter"
-    case spaceLens = "Space Lens"
-    case cloudCleanup = "Cloud Cleanup"
-    case aiTools = "AI Tools"
-    case assistant = "Assistant"
+    case assistant = "Overview"
 
     var id: String { rawValue }
 
     var icon: String {
         switch self {
         case .smartCare: return "sparkles"
+        case .aiTools: return "cpu"
         case .applications: return "shippingbox"
-        case .performance: return "speedometer"
-        case .protection: return "shield.lefthalf.filled"
-        case .myClutter: return "folder.badge.gearshape"
-        case .spaceLens: return "circle.hexagongrid.circle"
-        case .cloudCleanup: return "cloud"
-        case .aiTools: return "brain.head.profile"
-        case .assistant: return "bubble.left.and.text.bubble.right"
+        case .spaceLens: return "chart.pie"
+        case .myClutter: return "doc.on.doc"
+        case .cloudCleanup: return "icloud"
+        case .performance: return "gauge.with.needle"
+        case .protection: return "checkmark.shield"
+        case .assistant: return "square.grid.2x2"
+        }
+    }
+
+    var shortcutKey: KeyEquivalent {
+        switch self {
+        case .smartCare: return "1"
+        case .aiTools: return "2"
+        case .applications: return "3"
+        case .spaceLens: return "4"
+        case .myClutter: return "5"
+        case .cloudCleanup: return "6"
+        case .performance: return "7"
+        case .protection: return "8"
+        case .assistant: return "9"
         }
     }
 }

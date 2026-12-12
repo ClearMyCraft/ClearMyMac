@@ -2,81 +2,54 @@ import SwiftUI
 
 struct SystemStatusBar: View {
     @EnvironmentObject private var monitor: SystemStatusMonitor
-    /// Icons, bars and percentages only — for tight spaces.
     var compact = false
-    /// No bars at all — icon and percentage only.
     var minimal = false
 
     var body: some View {
-        HStack(spacing: compact ? 18 : 20) {
-            gauge(systemImage: "cpu", value: monitor.reading.cpuPercent, label: "CPU")
-            gauge(systemImage: "memorychip", value: monitor.reading.memoryPercent, label: "Memory")
-            gauge(
-                systemImage: "internaldrive",
-                value: monitor.reading.diskPercent,
-                label: "Disk",
-                detail: "\(Theme.byteString(monitor.reading.diskFree)) free"
-            )
+        HStack(spacing: 14) {
+            metric(icon: "cpu", text: String(format: "%.0f%%", monitor.reading.cpuPercent), value: monitor.reading.cpuPercent, helpText: "CPU load")
+            dividerDot
+            metric(icon: "memorychip", text: String(format: "%.0f%%", monitor.reading.memoryPercent), value: monitor.reading.memoryPercent, helpText: "Memory pressure")
+            dividerDot
+            HStack(spacing: 5) {
+                Image(systemName: "internaldrive")
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(levelColor(monitor.reading.diskPercent))
+                Text("\(Theme.byteString(monitor.reading.diskFree)) free")
+                    .font(.system(size: 11.5, weight: .medium))
+                    .foregroundStyle(Theme.textSecondary)
+                    .monospacedDigit()
+            }
+            .help("Available disk storage")
         }
-        .padding(.horizontal, 12)
         .lineLimit(1)
         .fixedSize()
     }
 
-    private func gauge(systemImage: String, value: Double, label: String, detail: String? = nil) -> some View {
-        HStack(spacing: 8) {
-            Image(systemName: systemImage)
-                .font(.system(size: compact ? 15 : 12, weight: .medium))
+    private var dividerDot: some View {
+        Circle()
+            .fill(Color.white.opacity(0.16))
+            .frame(width: 3, height: 3)
+    }
+
+    private func metric(icon: String, text: String, value: Double, helpText: String) -> some View {
+        HStack(spacing: 5) {
+            Image(systemName: icon)
+                .font(.system(size: 11, weight: .medium))
                 .foregroundStyle(levelColor(value))
-                .frame(width: compact ? 20 : 16)
-                .shadow(color: levelColor(value).opacity(0.7), radius: 4)
-                .help(label)
-            if !compact {
-                Text(label)
-                    .font(.system(size: 11, weight: .semibold, design: .rounded))
-                    .foregroundStyle(Theme.textSecondary)
-            }
-            if !minimal {
-                ProgressBar(value: min(value, 100) / 100, color: levelColor(value))
-                    .frame(width: compact ? 60 : 64, height: compact ? 5 : 4)
-            }
-            Text(String(format: "%.0f%%", value))
-                .font(.system(size: compact ? 13 : 11, weight: .semibold, design: .rounded))
+            Text(text)
+                .font(.system(size: 11.5, weight: .medium))
+                .foregroundStyle(Theme.textSecondary)
                 .monospacedDigit()
-                .frame(width: compact ? 40 : 34, alignment: .leading)
-            if let detail, !compact {
-                Text(detail)
-                    .font(.system(size: 10, design: .rounded))
-                    .foregroundStyle(Theme.textSecondary)
-            }
         }
+        .help(helpText)
     }
-}
 
-extension SystemStatusBar {
-    fileprivate func levelColor(_ value: Double) -> Color {
+    private func levelColor(_ value: Double) -> Color {
         switch value {
-        case ..<60: return Theme.glowCyan
-        case ..<85: return .orange
+        case ..<70: return Theme.textSecondary
+        case ..<88: return .orange
         default: return Theme.glowPink
-        }
-    }
-}
-
-private struct ProgressBar: View {
-    let value: Double
-    let color: Color
-
-    var body: some View {
-        GeometryReader { geometry in
-            ZStack(alignment: .leading) {
-                Capsule()
-                    .fill(Color.white.opacity(0.10))
-                Capsule()
-                    .fill(LinearGradient(colors: [Theme.glowBlue, color], startPoint: .leading, endPoint: .trailing))
-                    .frame(width: max(value * geometry.size.width, value > 0 ? 3 : 0))
-                    .shadow(color: color.opacity(0.6), radius: 3)
-            }
         }
     }
 }

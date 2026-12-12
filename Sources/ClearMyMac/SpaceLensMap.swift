@@ -39,13 +39,13 @@ struct LensMapView: View {
         HStack(alignment: .center, spacing: 16) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(Theme.byteString(lens.mode == .map ? lens.totalMappedBytes : lens.largeFiles.map(\.size).reduce(0, +)))
-                    .font(.system(size: 38, weight: .bold, design: .rounded))
-                    .foregroundStyle(Theme.accent)
-                    .contentTransition(.numericText())
+                    .font(.system(size: 28, weight: .bold))
+                    .monospacedDigit()
+                    .foregroundStyle(Theme.textPrimary)
                 Text(lens.mode == .map
                     ? "in \(lens.rootKind == .home ? "your home folder" : "Macintosh HD")"
                     : "in \(lens.largeFiles.count) files of 100 MB or more")
-                    .font(.system(size: 13, design: .rounded))
+                    .font(.system(size: 12.5))
                     .foregroundStyle(Theme.textSecondary)
             }
             Spacer()
@@ -139,7 +139,7 @@ struct LensMapView: View {
                 .foregroundStyle(Theme.textSecondary)
             Spacer()
             Text(Theme.byteString(node.looseFileBytes))
-                .font(.system(size: 12, weight: .semibold, design: .rounded))
+                .font(.system(size: 12, weight: .semibold))
                 .foregroundStyle(Theme.textSecondary)
                 .monospacedDigit()
                 .frame(width: 90, alignment: .trailing)
@@ -169,7 +169,7 @@ struct LensMapView: View {
                             .font(.system(size: 12, weight: index == lens.path.count - 1 ? .semibold : .regular))
                             .lineLimit(1)
                         Text(Theme.byteString(node.size))
-                            .font(.system(size: 10, design: .rounded))
+                            .font(.system(size: 10))
                             .foregroundStyle(Theme.textTertiary)
                     }
                 }
@@ -394,16 +394,16 @@ private struct LensSunburst: View {
                 if let focus {
                     Circle().fill(focus.color).frame(width: 8, height: 8)
                     Text(focus.label)
-                        .font(.system(size: 13, weight: .semibold, design: .rounded))
+                        .font(.system(size: 13, weight: .semibold))
                         .lineLimit(2)
                         .multilineTextAlignment(.center)
                     Text(Theme.byteString(focus.bytes))
-                        .font(.system(size: 20, weight: .bold, design: .rounded))
+                        .font(.system(size: 20, weight: .bold))
                         .foregroundStyle(Theme.accent)
                         .lineLimit(1)
                         .minimumScaleFactor(0.6)
                     Text("\(Int((Double(focus.bytes) / Double(max(node.size, 1)) * 100).rounded())) % of \(node.name)")
-                        .font(.system(size: 10, design: .rounded))
+                        .font(.system(size: 10))
                         .foregroundStyle(Theme.textSecondary)
                 } else {
                     if canGoUp {
@@ -412,16 +412,16 @@ private struct LensSunburst: View {
                             .foregroundStyle(Theme.textSecondary)
                     }
                     Text(node.name)
-                        .font(.system(size: 14, weight: .semibold, design: .rounded))
+                        .font(.system(size: 14, weight: .semibold))
                         .lineLimit(2)
                         .multilineTextAlignment(.center)
                     Text(Theme.byteString(node.size))
-                        .font(.system(size: 22, weight: .heavy, design: .rounded))
+                        .font(.system(size: 22, weight: .heavy))
                         .foregroundStyle(Theme.accent)
                         .lineLimit(1)
                         .minimumScaleFactor(0.6)
                     Text(canGoUp ? "click to go back" : "hover a slice")
-                        .font(.system(size: 10, design: .rounded))
+                        .font(.system(size: 10))
                         .foregroundStyle(Theme.textTertiary)
                 }
             }
@@ -485,7 +485,7 @@ private struct LargeFileRow: View {
                             .fixedSize()
                     }
                 }
-                .font(.system(size: 10, design: .rounded))
+                .font(.system(size: 10))
                 .foregroundStyle(Theme.textSecondary)
                 GeometryReader { geo in
                     Capsule()
@@ -496,7 +496,7 @@ private struct LargeFileRow: View {
             }
             Spacer(minLength: 12)
             Text(Theme.byteString(file.size))
-                .font(.system(size: 14, weight: .bold, design: .rounded))
+                .font(.system(size: 14, weight: .bold))
                 .monospacedDigit()
                 .frame(width: 90, alignment: .trailing)
             Button {

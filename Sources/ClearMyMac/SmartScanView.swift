@@ -25,149 +25,84 @@ struct ScanIntroView: View {
         SectionHero(
             section: .smartCare,
             title: "Smart Care",
-            subtitle: "One scan that sweeps away the junk your Mac piles up every day.",
+            subtitle: "Sweep application caches, diagnostic logs, Xcode & package-manager build caches, and Trash bins in one pass.",
             features: [
-                HeroFeature(icon: "trash.fill", title: "System caches & Trash"),
-                HeroFeature(icon: "doc.text.magnifyingglass", title: "Logs & crash reports"),
-                HeroFeature(icon: "hammer.fill", title: "Xcode & developer junk"),
-                HeroFeature(icon: "globe", title: "Browser leftovers"),
+                HeroFeature(icon: "internaldrive", title: "Application caches & diagnostic logs"),
+                HeroFeature(icon: "hammer", title: "Xcode, SwiftPM, npm, pnpm, Cargo, Gradle & uv caches"),
+                HeroFeature(icon: "trash", title: "Local & external volume Trash bins"),
             ],
-            satellites: ["trash.fill", "doc.text.fill", "hammer.fill", "globe"],
             action: { engine.startScan() }
         )
     }
 }
 
-/// Shown while a section works: its illustration rocking gently, a line for
-/// what it is looking at right now, and a Stop orb whose rim fills with progress.
+/// Precision native macOS progress view shared across all scanners and cleaners.
 struct RingView: View {
     let progress: Double
     let subtitle: String
     let onCancel: (() -> Void)?
     @Environment(\.activeSection) private var section
-    @Environment(\.motionActive) private var motionActive
 
     var body: some View {
-        VStack(spacing: 0) {
-            Spacer(minLength: 10)
-            Isolated {
-                HeroIllustration(section: section, satellites: [], sway: true)
-                    .environment(\.motionActive, motionActive)
+        let clamped = max(0.02, min(progress, 1.0))
+        VStack(spacing: 22) {
+            Spacer()
+
+            ZStack {
+                Circle()
+                    .stroke(Color.white.opacity(0.08), lineWidth: 6)
+                    .frame(width: 88, height: 88)
+                Circle()
+                    .trim(from: 0, to: clamped)
+                    .stroke(
+                        section.glow,
+                        style: StrokeStyle(lineWidth: 6, lineCap: .round)
+                    )
+                    .rotationEffect(.degrees(-90))
+                    .frame(width: 88, height: 88)
+                    .animation(.easeOut(duration: 0.12), value: clamped)
+
+                Text("\(Int((clamped * 100).rounded()))%")
+                    .font(.system(size: 17, weight: .semibold))
+                    .monospacedDigit()
+                    .foregroundStyle(Theme.textPrimary)
             }
-            .frame(width: 300, height: 300)
-            VStack(spacing: 10) {
+
+            VStack(spacing: 6) {
                 Text(title)
-                    .font(.system(size: 34, weight: .semibold, design: .rounded))
-                    .foregroundStyle(Theme.textGradient)
-                    .shadow(color: section.glow.opacity(0.45), radius: 16)
+                    .font(.system(size: 18, weight: .semibold))
+                    .foregroundStyle(Theme.textPrimary)
                 Text(subtitle.isEmpty ? " " : subtitle)
-                    .font(.system(size: 14, design: .rounded))
+                    .font(.system(size: 12, design: .monospaced))
                     .foregroundStyle(Theme.textSecondary)
                     .lineLimit(1)
                     .truncationMode(.middle)
-                    .frame(maxWidth: 560)
-                    .animation(nil, value: subtitle)
+                    .frame(maxWidth: 520)
             }
-            .padding(.top, 8)
-            Spacer(minLength: 20)
-            Isolated(interactive: onCancel != nil) {
-                StopOrb(progress: progress, section: section, onStop: onCancel)
-                    .environment(\.motionActive, motionActive)
+
+            if let onCancel {
+                Button("Cancel", action: onCancel)
+                    .keyboardShortcut(.cancelAction)
             }
-            .frame(width: 150, height: 150)
-            .padding(.bottom, 18)
+
+            Spacer()
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .entrance()
     }
 
     private var title: String {
-        guard onCancel != nil else { return "Cleaning up…" }
+        guard onCancel != nil else { return "Cleaning selected items…" }
         switch section {
-        case .smartCare: return "Sweeping for junk…"
-        case .spaceLens: return "Mapping your space…"
-        case .applications: return "Reading your apps…"
-        case .performance: return "Checking what slows you down…"
-        case .protection: return "Looking for traces…"
-        case .myClutter: return "Digging through your files…"
-        case .cloudCleanup: return "Checking cloud storage…"
-        case .aiTools: return "Scanning AI tools & worktrees…"
-        case .assistant: return "Working…"
+        case .smartCare: return "Scanning caches, logs & developer toolchains…"
+        case .spaceLens: return "Analyzing disk usage…"
+        case .applications: return "Scanning applications & leftovers…"
+        case .performance: return "Inspecting startup items & processes…"
+        case .protection: return "Scanning privacy traces & extensions…"
+        case .myClutter: return "Scanning large, old & duplicate files…"
+        case .cloudCleanup: return "Inspecting local cloud storage caches…"
+        case .aiTools: return "Scanning AI tools & agent worktrees…"
+        case .assistant: return "Scanning…"
         }
-    }
-}
-
-/// Round Stop button; its rim fills as the work progresses and a soft glow breathes behind it.
-private struct StopOrb: View {
-    let progress: Double
-    let section: Section
-    let onStop: (() -> Void)?
-    @State private var hover = false
-
-    var body: some View {
-        let fill = max(0.02, min(progress, 1))
-        ZStack {
-            Circle()
-                .fill(RadialGradient(colors: [section.glow.opacity(0.75), section.glow.opacity(0)], center: .center, startRadius: 40, endRadius: 75))
-                .frame(width: 150, height: 150)
-            // Track: dark and thick, so the filled part stands out clearly.
-            Circle()
-                .stroke(Color.black.opacity(0.38), lineWidth: 12)
-                .frame(width: 124, height: 124)
-            Circle()
-                .stroke(Color.white.opacity(0.10), lineWidth: 12)
-                .frame(width: 124, height: 124)
-            // Progress: bright gradient that runs from the start to the current point,
-            // ending in a white glowing head.
-            Circle()
-                .trim(from: 0, to: fill)
-                .stroke(
-                    AngularGradient(
-                        colors: [section.palette.primary.color, section.palette.accent.color, .white],
-                        center: .center,
-                        startAngle: .degrees(0),
-                        endAngle: .degrees(360 * fill)
-                    ),
-                    style: StrokeStyle(lineWidth: 12, lineCap: .round)
-                )
-                .rotationEffect(.degrees(-90))
-                .frame(width: 124, height: 124)
-                .shadow(color: section.glow.opacity(0.8), radius: 6)
-            Circle()
-                .fill(.white)
-                .frame(width: 9, height: 9)
-                .shadow(color: .white, radius: 4)
-                .shadow(color: section.glow, radius: 8)
-                .offset(y: -62)
-                .rotationEffect(.degrees(360 * fill))
-            // Core
-            Circle()
-                .fill(section.gradient)
-                .frame(width: 92, height: 92)
-            Circle()
-                .fill(RadialGradient(colors: [.white.opacity(0.45), .clear], center: UnitPoint(x: 0.3, y: 0.2), startRadius: 0, endRadius: 60))
-                .frame(width: 92, height: 92)
-            Circle()
-                .strokeBorder(.white.opacity(0.5), lineWidth: 1)
-                .frame(width: 92, height: 92)
-            if onStop != nil {
-                Text("Stop")
-                    .font(.system(size: 18, weight: .bold, design: .rounded))
-                    .foregroundStyle(.white)
-                    .shadow(color: .black.opacity(0.25), radius: 3, y: 1)
-            } else {
-                Image(systemName: "sparkles")
-                    .font(.system(size: 28, weight: .bold))
-                    .foregroundStyle(.white)
-            }
-        }
-        .animation(.easeOut(duration: 0.08), value: fill)
-        .scaleEffect(hover && onStop != nil ? 1.06 : 1)
-        .animation(.spring(response: 0.3, dampingFraction: 0.6), value: hover)
-        .contentShape(Circle().inset(by: 30))
-        .onTapGesture { onStop?() }
-        .onHover { hover = $0 }
-        .frame(width: 150, height: 150)
     }
 }
 
@@ -181,28 +116,29 @@ struct ReviewView: View {
             header
             GlowDivider()
             ScrollViewReader { proxy in
-            ScrollView {
-                LazyVStack(spacing: 14) {
-                    ForEach(visibleCategories, id: \.self) { category in
-                        CategoryCard(
-                            category: category,
-                            items: engine.results?.items(in: category) ?? [],
-                            isExpanded: engine.focusCategory == category || expanded.contains(category),
-                            onToggleExpand: { toggleExpand(category) },
-                            onToggleItem: { engine.toggle($0) },
-                            onSelectAll: { engine.setCategorySelected(category, selected: true) },
-                            onDeselectAll: { engine.setCategorySelected(category, selected: false) }
-                        )
-                        .id(category)
+                ScrollView {
+                    LazyVStack(spacing: 12) {
+                        ForEach(visibleCategories, id: \.self) { category in
+                            CategoryCard(
+                                category: category,
+                                items: filteredItems(in: category),
+                                isExpanded: engine.focusCategory == category || expanded.contains(category) || !engine.searchText.isEmpty,
+                                onToggleExpand: { toggleExpand(category) },
+                                onToggleItem: { engine.toggle($0) },
+                                onExcludeItem: { engine.exclude($0) },
+                                onSelectAll: { engine.setCategorySelected(category, selected: true) },
+                                onDeselectAll: { engine.setCategorySelected(category, selected: false) }
+                            )
+                            .id(category)
+                        }
                     }
+                    .padding(.horizontal, 24)
+                    .padding(.vertical, 16)
                 }
-                .padding(.horizontal, 28)
-                .padding(.vertical, 16)
-            }
-            .onAppear {
-                guard let focus = engine.focusCategory else { return }
-                DispatchQueue.main.async { proxy.scrollTo(focus, anchor: .top) }
-            }
+                .onAppear {
+                    guard let focus = engine.focusCategory else { return }
+                    DispatchQueue.main.async { proxy.scrollTo(focus, anchor: .top) }
+                }
             }
             footer
         }
@@ -220,19 +156,30 @@ struct ReviewView: View {
         }
     }
 
-    /// One category when opened from its card; every category for Review All.
+    private func filteredItems(in category: JunkCategory) -> [ScannedItem] {
+        let base = engine.results?.items(in: category) ?? []
+        let q = engine.searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !q.isEmpty else { return base }
+        return base.filter {
+            $0.name.localizedCaseInsensitiveContains(q) || $0.path.path.localizedCaseInsensitiveContains(q)
+        }
+    }
+
     private var visibleCategories: [JunkCategory] {
-        if let focus = engine.focusCategory { return [focus] }
-        return engine.results?.categories ?? []
+        let base: [JunkCategory] = engine.focusCategory.map { [$0] } ?? (engine.results?.categories ?? [])
+        if engine.searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            return base
+        }
+        return base.filter { !filteredItems(in: $0).isEmpty }
     }
 
     private var scopeName: String { engine.focusCategory?.rawValue ?? "all categories" }
 
     private var confirmMessage: String {
         let names = overviewNameList(engine.scopedSelectedItems.sorted { $0.bytes > $1.bytes }.map(\.name))
-        let scope = engine.focusCategory.map { "Only \($0.rawValue) is affected — nothing from other categories." } ?? ""
+        let scope = engine.focusCategory.map { "Only \($0.rawValue) is affected." } ?? ""
         let how = engine.moveToTrash
-            ? "Items are moved to the Trash — you can still restore them."
+            ? "Items are moved to the Trash so you can restore them if needed."
             : "Items are deleted permanently. This cannot be undone."
         return "\(names)\n\n\(scope)\(scope.isEmpty ? "" : " ")\(how)"
     }
@@ -247,65 +194,84 @@ struct ReviewView: View {
 
     private var cleanLabel: String {
         let count = engine.scopedSelectedItems.count
-        guard count > 0 else { return "Select items to remove" }
-        let what = engine.focusCategory.map { " from \($0.rawValue)" } ?? ""
-        return "Remove \(count)\(what) (\(Theme.byteString(engine.scopedSelectedBytes)))"
+        guard count > 0 else { return "Select Items" }
+        return "Clean \(Theme.byteString(engine.scopedSelectedBytes))"
     }
 
     private var header: some View {
-        HStack(alignment: .center) {
+        HStack(alignment: .center, spacing: 14) {
             OverviewBackButton { engine.backToOverview() }
             VStack(alignment: .leading, spacing: 2) {
-                OverviewBreadcrumb(parent: "Smart Care", current: engine.focusCategory?.rawValue ?? "All junk")
-                Text(Theme.byteString(engine.scopedItems.map(\.bytes).reduce(0, +)))
-                    .font(.system(size: 44, weight: .bold, design: .rounded))
-                    .foregroundStyle(Theme.accent)
-                    .shadow(color: Theme.glowPurple.opacity(0.5), radius: 14)
-                    .shimmering(duration: 3)
-                Text(engine.focusCategory.map { "in \($0.rawValue.lowercased())" } ?? "of cleanable junk found")
-                    .font(.system(size: 14, design: .rounded))
-                    .foregroundStyle(Theme.textSecondary)
+                OverviewBreadcrumb(parent: "Smart Care", current: engine.focusCategory?.rawValue ?? "All Junk")
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(Theme.byteString(engine.scopedItems.map(\.bytes).reduce(0, +)))
+                        .font(.system(size: 26, weight: .bold))
+                        .monospacedDigit()
+                        .foregroundStyle(Theme.textPrimary)
+                    Text(engine.focusCategory.map { "in \($0.rawValue.lowercased())" } ?? "found")
+                        .font(.system(size: 13))
+                        .foregroundStyle(Theme.textSecondary)
+                }
             }
             Spacer()
-            VStack(alignment: .trailing, spacing: 8) {
-                HStack(spacing: 10) {
+
+            HStack(spacing: 6) {
+                Image(systemName: "magnifyingglass")
+                    .font(.system(size: 12))
+                    .foregroundStyle(Theme.textTertiary)
+                TextField("Filter items…", text: $engine.searchText)
+                    .textFieldStyle(.plain)
+                    .font(.system(size: 12.5))
+                    .frame(width: 150)
+                if !engine.searchText.isEmpty {
                     Button {
-                        showConfirm = true
+                        engine.searchText = ""
                     } label: {
-                        Text(cleanLabel)
-                            .padding(.horizontal, 6)
+                        Image(systemName: "xmark.circle.fill")
+                            .font(.system(size: 11))
+                            .foregroundStyle(Theme.textTertiary)
                     }
-                    .controlSize(.large)
-                    .buttonStyle(.glow)
-                    .disabled(engine.scopedSelectedItems.isEmpty)
-                }
-                HStack(spacing: 14) {
-                    Button("Select All") { engine.setScopeSelected(true) }
-                        .buttonStyle(.link)
-                        .font(.caption)
-                    Button("Deselect All") { engine.setScopeSelected(false) }
-                        .buttonStyle(.link)
-                        .font(.caption)
+                    .buttonStyle(.plain)
                 }
             }
+            .padding(.horizontal, 9)
+            .padding(.vertical, 5)
+            .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(Color.white.opacity(0.05)))
+            .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(Theme.hairline, lineWidth: 1))
+
+            HStack(spacing: 10) {
+                Button("Select All") { engine.setScopeSelected(true) }
+                    .buttonStyle(.link)
+                    .font(.system(size: 12))
+                Button("None") { engine.setScopeSelected(false) }
+                    .buttonStyle(.link)
+                    .font(.system(size: 12))
+                Button {
+                    showConfirm = true
+                } label: {
+                    Text(cleanLabel)
+                }
+                .controlSize(.large)
+                .buttonStyle(.glow)
+                .disabled(engine.scopedSelectedItems.isEmpty)
+            }
         }
-        .padding(.horizontal, 28)
-        .padding(.top, 22)
-        .padding(.bottom, 14)
+        .padding(.horizontal, 24)
+        .padding(.vertical, 14)
     }
 
     private var footer: some View {
         HStack {
-            Toggle("Move to Trash (safe removal)", isOn: $engine.moveToTrash)
-                .font(.caption)
+            Toggle("Move to Trash", isOn: $engine.moveToTrash)
+                .font(.system(size: 12))
                 .toggleStyle(.glassCheck)
             Spacer()
-            Text("\(engine.scopedSelectedItems.count) of \(engine.scopedItems.count) selected in \(scopeName) · \(Theme.byteString(engine.scopedSelectedBytes))")
-                .font(.caption)
+            Text("\(engine.scopedSelectedItems.count) of \(engine.scopedItems.count) selected · \(Theme.byteString(engine.scopedSelectedBytes)) · Right-click any row to reveal or exclude")
+                .font(.system(size: 11.5))
                 .foregroundStyle(Theme.textSecondary)
                 .monospacedDigit()
         }
-        .padding(.horizontal, 28)
+        .padding(.horizontal, 24)
         .padding(.vertical, 10)
         .glassBar()
     }
@@ -317,10 +283,11 @@ struct CategoryCard: View {
     let isExpanded: Bool
     let onToggleExpand: () -> Void
     let onToggleItem: (ScannedItem) -> Void
+    let onExcludeItem: (ScannedItem) -> Void
     let onSelectAll: () -> Void
     let onDeselectAll: () -> Void
 
-    @State private var hover = false
+    @State private var showAll = false
 
     private var totalBytes: Int64 { items.map(\.bytes).reduce(0, +) }
     private var selectedCount: Int { items.filter(\.isSelected).count }
@@ -330,103 +297,110 @@ struct CategoryCard: View {
             Button(action: onToggleExpand) {
                 HStack(spacing: 12) {
                     Image(systemName: category.symbol)
-                        .font(.system(size: 20))
-                        .foregroundStyle(Theme.accent)
-                        .frame(width: 30)
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(Section.smartCare.glow)
+                        .frame(width: 24)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(category.rawValue)
-                            .font(.system(size: 15, weight: .semibold, design: .rounded))
-                            .foregroundStyle(.primary)
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundStyle(Theme.textPrimary)
                         Text("\(selectedCount) of \(items.count) selected")
-                            .font(.system(size: 12))
+                            .font(.system(size: 11.5))
                             .foregroundStyle(Theme.textSecondary)
                     }
                     Spacer()
                     Text(Theme.byteString(totalBytes))
-                        .font(.system(size: 16, weight: .bold, design: .rounded))
+                        .font(.system(size: 14, weight: .semibold))
                         .monospacedDigit()
-                        .foregroundStyle(Theme.accent)
+                        .foregroundStyle(Theme.textPrimary)
                     Image(systemName: "chevron.right")
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(Theme.textSecondary)
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(Theme.textTertiary)
                         .rotationEffect(.degrees(isExpanded ? 90 : 0))
                 }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 12)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 11)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .background(HoverHighlight(active: hover, cornerRadius: 12))
 
             if isExpanded {
-                Divider().opacity(0.3)
-                HStack {
+                GlowDivider()
+                HStack(spacing: 12) {
                     Button("Select all") { onSelectAll() }
                     Button("Deselect all") { onDeselectAll() }
                     Spacer()
                     Text("\(items.count) items")
-                        .foregroundStyle(Theme.textSecondary)
+                        .foregroundStyle(Theme.textTertiary)
                 }
-                .font(.caption)
+                .font(.system(size: 11.5))
                 .buttonStyle(.link)
-                .padding(.horizontal, 16)
+                .padding(.horizontal, 14)
                 .padding(.vertical, 6)
 
-                LazyVStack(spacing: 2) {
-                    ForEach(items.prefix(50)) { item in
-                        ItemRow(item: item) { onToggleItem(item) }
+                let displayed = showAll ? items : Array(items.prefix(80))
+                LazyVStack(spacing: 1) {
+                    ForEach(displayed) { item in
+                        ItemRow(
+                            item: item,
+                            onToggle: { onToggleItem(item) },
+                            onExclude: { onExcludeItem(item) }
+                        )
                     }
-                    if items.count > 50 {
-                        Text("\(items.count - 50) more items not shown")
-                            .font(.caption2)
-                            .foregroundStyle(Theme.textSecondary)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(.horizontal, 16)
-                            .padding(.bottom, 6)
+                    if !showAll && items.count > 80 {
+                        Button("Show all \(items.count) items…") {
+                            showAll = true
+                        }
+                        .buttonStyle(.link)
+                        .font(.system(size: 11.5))
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 6)
                     }
                 }
-                .padding(.bottom, 8)
+                .padding(.bottom, 6)
             }
         }
-        .glassCard(cornerRadius: 12)
-        .onHover { hover = $0 }
+        .glassCard(cornerRadius: 10)
     }
 }
 
 struct ItemRow: View {
     let item: ScannedItem
     let onToggle: () -> Void
+    var onExclude: (() -> Void)? = nil
     @State private var hover = false
 
     var body: some View {
-        HStack(spacing: 12) {
-            GlassCheck(isOn: item.isSelected, size: 20)
+        HStack(spacing: 10) {
+            GlassCheck(isOn: item.isSelected, size: 16)
             Image(nsImage: FileIcon.image(forPath: item.path.path))
                 .resizable()
-                .frame(width: 28, height: 28)
+                .frame(width: 22, height: 22)
             VStack(alignment: .leading, spacing: 1) {
                 Text(item.name)
-                    .font(.system(size: 13, weight: .medium))
+                    .font(.system(size: 12.5, weight: .medium))
+                    .foregroundStyle(Theme.textPrimary)
                     .lineLimit(1)
-                Text(item.path.path)
-                    .font(.system(size: 10))
-                    .foregroundStyle(Theme.textSecondary)
+                Text(item.path.path.replacingOccurrences(of: DemoMode.homePath, with: "~"))
+                    .font(.system(size: 10.5, design: .monospaced))
+                    .foregroundStyle(Theme.textTertiary)
                     .lineLimit(1)
                     .truncationMode(.middle)
             }
             Spacer()
             Text(Theme.byteString(item.bytes))
-                .font(.system(size: 13, weight: .semibold, design: .rounded))
+                .font(.system(size: 12.5, weight: .medium))
                 .monospacedDigit()
-                .foregroundStyle(item.isSelected ? .primary : .secondary)
+                .foregroundStyle(item.isSelected ? Theme.textPrimary : Theme.textSecondary)
         }
-        .padding(.horizontal, 16)
+        .padding(.horizontal, 14)
         .padding(.vertical, 5)
-        .background(HoverHighlight(active: hover, cornerRadius: 8))
+        .background(HoverHighlight(active: hover, cornerRadius: 6))
         .contentShape(Rectangle())
         .onHover { hover = $0 }
         .onTapGesture { onToggle() }
-        .opacity(item.isSelected ? 1 : 0.6)
+        .fileContextMenu(url: item.path, onExclude: onExclude)
     }
 }
 
@@ -436,20 +410,21 @@ struct CleanedView: View {
     @EnvironmentObject private var engine: ScanEngine
 
     var body: some View {
-        VStack(spacing: 24) {
+        VStack(spacing: 18) {
             Spacer()
             SuccessBadge()
-            VStack(spacing: 8) {
+            VStack(spacing: 6) {
                 Text("\(Theme.byteString(freed)) freed")
-                    .font(.system(size: 34, weight: .bold, design: .rounded))
-                    .foregroundStyle(Theme.textGradient)
+                    .font(.system(size: 26, weight: .bold))
+                    .monospacedDigit()
+                    .foregroundStyle(Theme.textPrimary)
                 if failed > 0 {
                     Text("\(failed) item\(failed == 1 ? "" : "s") couldn't be removed (permission denied).")
-                        .font(.system(size: 14))
+                        .font(.system(size: 13))
                         .foregroundStyle(.orange)
                 } else {
-                    Text("All selected items were removed.")
-                        .font(.system(size: 15))
+                    Text("Selected items have been cleaned.")
+                        .font(.system(size: 13.5))
                         .foregroundStyle(Theme.textSecondary)
                 }
             }
@@ -467,39 +442,19 @@ struct FailureView: View {
     @EnvironmentObject private var engine: ScanEngine
 
     var body: some View {
-        VStack(spacing: 20) {
+        VStack(spacing: 16) {
             Spacer()
-            Image(systemName: "exclamationmark.triangle")
-                .font(.system(size: 52))
-                .foregroundStyle(.orange)
+            Image(systemName: "checkmark.circle")
+                .font(.system(size: 42))
+                .foregroundStyle(Theme.textSecondary)
             Text(message)
-                .font(.system(size: 16))
+                .font(.system(size: 14))
                 .foregroundStyle(Theme.textSecondary)
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 60)
-            Button("Try Again") { engine.startScan() }
+            Button("Scan Again") { engine.startScan() }
                 .controlSize(.large)
                 .buttonStyle(.glow)
-            Spacer()
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-    }
-}
-
-struct PlaceholderView: View {
-    let section: Section
-
-    var body: some View {
-        VStack(spacing: 16) {
-            Spacer()
-            Image(systemName: section.icon)
-                .font(.system(size: 54))
-                .foregroundStyle(Theme.accent)
-            Text(section.rawValue)
-                .font(.system(size: 28, weight: .bold, design: .rounded))
-                    .foregroundStyle(Theme.textGradient)
-            Text("Planned — coming in a future release.")
-                .foregroundStyle(Theme.textSecondary)
             Spacer()
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)

@@ -105,18 +105,18 @@ final class ProtectionEngine: ObservableObject {
             await MainActor.run { self?.applyProgress(fraction, text) }
         }
         let privacySink = ProgressSink { fraction, text in
-            await sink.report(fraction * 0.4, text)
+            await sink.report(fraction * 0.5, text)
         }
         let extensionSink = ProgressSink { fraction, text in
-            await sink.report(0.4 + fraction * 0.6, text)
+            await sink.report(0.5 + fraction * 0.5, text)
         }
-        let privacyResults = await offMain {
+        async let privacyTask = offMain {
             await PrivacyTracesScanner().scan(sink: privacySink)
         }
-        guard !Task.isCancelled else { return }
-        let extensionResults = await offMain {
+        async let extensionTask = offMain {
             await BrowserExtensionScanner().scan(sink: extensionSink)
         }
+        let (privacyResults, extensionResults) = await (privacyTask, extensionTask)
         guard !Task.isCancelled else { return }
         privacy = privacyResults
         extensions = extensionResults
@@ -381,13 +381,13 @@ private struct PrivacyGroupCard: View {
                     .font(.system(size: 14))
                     .foregroundStyle(Theme.accent)
                 Text(group.category.rawValue)
-                    .font(.system(size: 14, weight: .semibold, design: .rounded))
+                    .font(.system(size: 14, weight: .semibold))
                 Text("· \(group.traces.count) file\(group.traces.count == 1 ? "" : "s")")
                     .font(.system(size: 11))
                     .foregroundStyle(Theme.textSecondary)
                 Spacer()
                 Text(Theme.byteString(group.totalBytes))
-                    .font(.system(size: 13, weight: .semibold, design: .rounded))
+                    .font(.system(size: 13, weight: .semibold))
                     .monospacedDigit()
             }
             .padding(.horizontal, 14)
@@ -423,13 +423,14 @@ private struct TraceRow: View {
                 .lineLimit(1)
             Spacer()
             Text(Theme.byteString(trace.bytes))
-                .font(.system(size: 12, weight: .semibold, design: .rounded))
+                .font(.system(size: 12, weight: .semibold))
                 .monospacedDigit()
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 5)
         .contentShape(Rectangle())
         .onTapGesture { onToggle() }
+        .fileContextMenu(url: trace.url)
     }
 }
 
@@ -454,14 +455,14 @@ private struct ExtensionRow: View {
                         .font(.system(size: 13, weight: .medium))
                         .lineLimit(1)
                     Text(item.browser.rawValue)
-                        .font(.system(size: 9, weight: .semibold, design: .rounded))
+                        .font(.system(size: 9, weight: .semibold))
                         .padding(.horizontal, 6)
                         .padding(.vertical, 2)
                         .background(Capsule().fill(Color.gray.opacity(0.18)))
                         .foregroundStyle(.gray)
                     if !item.version.isEmpty {
                         Text(item.version)
-                            .font(.system(size: 10, design: .rounded))
+                            .font(.system(size: 10))
                             .foregroundStyle(Theme.textSecondary)
                     }
                 }
@@ -473,7 +474,7 @@ private struct ExtensionRow: View {
             }
             Spacer()
             Text(Theme.byteString(item.bytes))
-                .font(.system(size: 13, weight: .semibold, design: .rounded))
+                .font(.system(size: 13, weight: .semibold))
                 .monospacedDigit()
         }
         .padding(.horizontal, 16)
@@ -482,7 +483,8 @@ private struct ExtensionRow: View {
         .contentShape(Rectangle())
         .onHover { hover = $0 }
         .onTapGesture { onToggle() }
-        .opacity(isSelected ? 1 : 0.85)
+        .fileContextMenu(url: item.directory)
+        .opacity(isSelected ? 1 : 0.88)
         .disabledIf(item.browser == .safari)
     }
 }
@@ -507,10 +509,10 @@ private struct ProtectionHeader: View {
             VStack(alignment: .leading, spacing: 2) {
                 OverviewBreadcrumb(parent: "Protection", current: engine.tab.rawValue)
                 Text(headerBytes)
-                    .font(.system(size: 40, weight: .bold, design: .rounded))
+                    .font(.system(size: 40, weight: .bold))
                     .foregroundStyle(Theme.accent)
                 Text(headerCaption)
-                    .font(.system(size: 13, design: .rounded))
+                    .font(.system(size: 13))
                     .foregroundStyle(Theme.textSecondary)
             }
             Spacer()

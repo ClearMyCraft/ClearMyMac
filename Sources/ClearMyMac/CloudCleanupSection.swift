@@ -294,10 +294,11 @@ private struct CloudHeader: View {
             VStack(alignment: .leading, spacing: 2) {
                 OverviewBreadcrumb(parent: "Cloud Cleanup", current: "Sync caches")
                 Text(Theme.byteString(totalLocal))
-                    .font(.system(size: 40, weight: .bold, design: .rounded))
-                    .foregroundStyle(Theme.accent)
+                    .font(.system(size: 26, weight: .bold))
+                    .monospacedDigit()
+                    .foregroundStyle(Theme.textPrimary)
                 Text("kept locally by \(engine.cards.count) provider\(engine.cards.count == 1 ? "" : "s")")
-                    .font(.system(size: 13, design: .rounded))
+                    .font(.system(size: 12.5))
                     .foregroundStyle(Theme.textSecondary)
             }
             Spacer()
@@ -324,7 +325,7 @@ private struct CloudProviderCardView: View {
                     .foregroundStyle(Theme.accent)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(card.summary.name)
-                        .font(.system(size: 14, weight: .semibold, design: .rounded))
+                        .font(.system(size: 14, weight: .semibold))
                     Text(Theme.byteString(card.summary.localBytes) + " local · \(card.summary.itemCount) files" + (card.summary.datalessCount > 0 ? " · \(card.summary.datalessCount) dataless (online-only)" : ""))
                         .font(.system(size: 11))
                         .foregroundStyle(Theme.textSecondary)
@@ -351,13 +352,14 @@ private struct CloudProviderCardView: View {
                         .truncationMode(.middle)
                     Spacer()
                     Text(Theme.byteString(cache.bytes))
-                        .font(.system(size: 12, weight: .semibold, design: .rounded))
+                        .font(.system(size: 12, weight: .semibold))
                         .monospacedDigit()
                 }
                 .padding(.horizontal, 14)
                 .padding(.vertical, 5)
                 .contentShape(Rectangle())
                 .onTapGesture { engine.toggleCache(cache) }
+                .fileContextMenu(url: cache.url)
             }
 
             if card.caches.isEmpty {

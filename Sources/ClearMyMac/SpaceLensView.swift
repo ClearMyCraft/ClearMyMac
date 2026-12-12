@@ -73,22 +73,20 @@ struct LensRow: View {
                     LensTagBadges(tags: node.tags)
                         .lineLimit(1)
                 }
-                GeometryReader { geo in
-                    ZStack(alignment: .leading) {
+                let ratio = maxBytes > 0 ? min(max(Double(node.size) / Double(maxBytes), 0.02), 1.0) : 0
+                Capsule()
+                    .fill(Color.white.opacity(0.06))
+                    .frame(height: 4)
+                    .overlay {
                         Capsule()
-                            .fill(Color.primary.opacity(0.05))
-                            .frame(height: 5)
-                        Capsule()
-                            .fill(Theme.accent)
-                            .frame(width: max(4, geo.size.width * CGFloat(Double(node.size) / Double(maxBytes))), height: 5)
+                            .fill(Section.spaceLens.glow)
+                            .scaleEffect(x: CGFloat(ratio), y: 1, anchor: .leading)
                             .opacity(node.size > 0 ? 1 : 0)
                     }
-                }
-                .frame(height: 5)
             }
             Spacer()
             Text(Theme.byteString(node.size))
-                .font(.system(size: 13, weight: .semibold, design: .rounded))
+                .font(.system(size: 13, weight: .semibold))
                 .monospacedDigit()
                 .frame(width: 90, alignment: .trailing)
             if node.isFolder {
@@ -107,7 +105,8 @@ struct LensRow: View {
         .contentShape(Rectangle())
         .onHover { hover = $0 }
         .onTapGesture { onOpen() }
-        .opacity(isSelected ? 1 : 0.92)
+        .fileContextMenu(url: node.url)
+        .opacity(isSelected ? 1 : 0.94)
     }
 }
 
@@ -127,7 +126,7 @@ struct LensTagBadges: View {
         ForEach(SpaceLensTag.allCases, id: \.self) { tag in
             if tags.contains(tag), let info = Self.labels[tag] {
                 Text(info.0)
-                    .font(.system(size: 9, weight: .semibold, design: .rounded))
+                    .font(.system(size: 9, weight: .semibold))
                     .padding(.horizontal, 6)
                     .padding(.vertical, 2)
                     .background(Capsule().fill(info.1.opacity(0.15)))
@@ -148,7 +147,7 @@ struct LensCleanedView: View {
             SuccessBadge()
             VStack(spacing: 8) {
                 Text("\(Theme.byteString(freed)) removed")
-                    .font(.system(size: 34, weight: .bold, design: .rounded))
+                    .font(.system(size: 34, weight: .bold))
                     .foregroundStyle(Theme.textGradient)
                 if failed > 0 {
                     Text("\(failed) item\(failed == 1 ? "" : "s") couldn't be removed (permission denied).")

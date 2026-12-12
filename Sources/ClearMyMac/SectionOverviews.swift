@@ -92,7 +92,7 @@ struct SmartCareOverview: View {
                 HStack(spacing: 6) {
                     GlassCheck(isOn: included, size: 17)
                     Text("Include")
-                        .font(.system(size: 12, weight: .semibold, design: .rounded))
+                        .font(.system(size: 12, weight: .semibold))
                         .foregroundStyle(Theme.textSecondary)
                 }
                 .contentShape(Rectangle())

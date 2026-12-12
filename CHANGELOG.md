@@ -11,6 +11,13 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   - Separates safe-by-default reconstructible caches, logs, and VM sandboxes from strictly opt-in agent git worktrees, local memories/session transcripts/generated media, and downloaded LLM weights.
   - Discovers central agent worktree pools (`~/.codex/worktrees`, `~/.cursor/worktrees`, `~/.claude/worktrees`), in-repo `.claude/worktrees`, external linked `<repo>/.git/worktrees/*/gitdir` checkouts, and stale deleted worktree metadata, flagging branches with uncommitted local edits.
   - Hard-excludes logins, API keys, MCP configs, and rule files (`auth.json`, `.credentials.json`, `settings.json`, `config.toml`, `mcp.json`, `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`).
+- **Native macOS Settings & Path Exclusions (`⌘,`)**: Persistent exclusion list (`IgnoreStore`) for folders, caches, worktrees, and apps, plus default removal behavior and sound toggles.
+- **Drag-and-Drop `.app` Uninstaller**: Drop any `.app` bundle onto ClearMyMac to immediately inspect its bundle and `~/Library` preferences, caches, and containers.
+- **Developer Toolchain Caches**: Expanded Smart Care `.devJunk` with safe-to-rebuild package and build caches (`npm`, `pnpm`, `Bun`, `Yarn Berry`, `Cargo`, `Gradle`, `Python uv`, `pip`, `Go build`, `SwiftPM`, and `watchOS` / `tvOS` / `visionOS` DeviceSupport).
+- **Keyboard Shortcuts, Search Filters & Context Menus**: Added `⌘1`–`⌘9` tool navigation, `⌘R` scan shortcut, instant search filters in Smart Care, Applications, and AI Tools, and universal right-click row menus (`Show in Finder`, `Copy Path`, `Add to Exclusions`).
+
+### Changed
+- **Refined Native macOS Design System**: Replaced rounded toy typography, rainbow gradient headers, twinkling starfield backdrop, confetti bursts, and glossy shine-sweep pills with crisp SF Pro typography, a stable grouped sidebar, calm static dark surfaces, and zero-shadow 120 Hz card lists.
 
 ### Performance
 - **Kernel-Batched Filesystem Engine (`ScanningShims`)**: Replaced per-file `Foundation.FileManager` / `URLResourceValues` traversal with a C `getattrlistbulk` + 8-worker `dispatch_apply` work-stealing subtree walker (`CMMSumTree` / `CMMReadDirBulk`) using integer `(dev, ino)` hard-link deduplication (`os_unfair_lock`).
