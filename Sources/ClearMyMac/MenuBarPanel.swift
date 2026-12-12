@@ -81,43 +81,44 @@ struct MenuBarPanel: View {
     // MARK: Header
 
     private var healthCard: some View {
-        HStack(spacing: 14) {
+        HStack(spacing: 12) {
             ZStack {
                 Circle()
-                    .stroke(Color.white.opacity(0.1), lineWidth: 6)
+                    .stroke(Color.white.opacity(0.08), lineWidth: 4.5)
                 Circle()
                     .trim(from: 0, to: healthFraction)
                     .stroke(
-                        AngularGradient(colors: [monitor.health.color.opacity(0.6), monitor.health.color], center: .center),
-                        style: StrokeStyle(lineWidth: 6, lineCap: .round)
+                        monitor.health.color,
+                        style: StrokeStyle(lineWidth: 4.5, lineCap: .round)
                     )
                     .rotationEffect(.degrees(-90))
-                    .shadow(color: monitor.health.color.opacity(0.8), radius: 6)
                 Image(systemName: "laptopcomputer")
-                    .font(.system(size: 18, weight: .semibold))
+                    .font(.system(size: 16, weight: .medium))
                     .foregroundStyle(monitor.health.color)
             }
-            .frame(width: 54, height: 54)
-            .animation(.spring(response: 0.8, dampingFraction: 0.8), value: healthFraction)
+            .frame(width: 44, height: 44)
 
-            VStack(alignment: .leading, spacing: 3) {
-                HStack(spacing: 6) {
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 5) {
                     Text("System:")
-                        .font(.system(size: 16, weight: .semibold))
+                        .font(.system(size: 14, weight: .medium))
+                        .foregroundStyle(Theme.textSecondary)
                     Text(monitor.health.rawValue)
-                        .font(.system(size: 16, weight: .bold))
-                        .foregroundStyle(monitor.health.color)
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(Theme.textPrimary)
                 }
                 Text(DemoMode.computerName)
                     .font(.system(size: 11.5))
-                    .foregroundStyle(Theme.textSecondary)
+                    .foregroundStyle(Theme.textTertiary)
                     .lineLimit(1)
             }
             Spacer(minLength: 0)
-            PulsingDot(color: monitor.health.color)
+            Circle()
+                .fill(monitor.health.color)
+                .frame(width: 7, height: 7)
         }
-        .padding(14)
-        .glassCard(cornerRadius: 18, glow: monitor.health.color)
+        .padding(12)
+        .glassCard(cornerRadius: 10)
     }
 
     private var healthFraction: Double {
@@ -158,8 +159,8 @@ struct MenuBarPanel: View {
         case .idle:
             Button("Free Up") { monitor.freeUpMemory() }
                 .buttonStyle(.plain)
-                .font(.system(size: 12, weight: .bold))
-                .foregroundStyle(LinearGradient(colors: [Theme.glowCyan, Theme.glowBlue], startPoint: .leading, endPoint: .trailing))
+                .font(.system(size: 11.5, weight: .semibold))
+                .foregroundStyle(Theme.glowCyan)
         case .freeing(let fraction):
             HStack(spacing: 6) {
                 ZStack {
@@ -277,8 +278,8 @@ struct MenuBarPanel: View {
     private func linkButton(_ title: String, action: @escaping () -> Void) -> some View {
         Button(title, action: action)
             .buttonStyle(.plain)
-            .font(.system(size: 12, weight: .bold))
-            .foregroundStyle(LinearGradient(colors: [Theme.glowCyan, Theme.glowBlue], startPoint: .leading, endPoint: .trailing))
+            .font(.system(size: 11.5, weight: .semibold))
+            .foregroundStyle(Theme.glowCyan)
     }
 
     private func mbps(_ value: Double) -> String {
@@ -405,28 +406,27 @@ private struct MenuTile<Content: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 8) {
+            HStack(spacing: 7) {
                 Image(systemName: icon)
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(.system(size: 12.5, weight: .semibold))
                     .foregroundStyle(tint)
-                    .shadow(color: tint.opacity(0.8), radius: 5)
-                    .frame(width: 18)
+                    .frame(width: 16)
                 Text(title)
-                    .font(.system(size: 13, weight: .bold))
+                    .font(.system(size: 12.5, weight: .semibold))
+                    .foregroundStyle(Theme.textPrimary)
                     .lineLimit(1)
                 Spacer(minLength: 0)
                 if let badge {
                     Text(badge)
-                        .font(.system(size: 12, weight: .bold))
+                        .font(.system(size: 11.5, weight: .semibold))
                         .monospacedDigit()
                         .foregroundStyle(badgeColor)
-                        .contentTransition(.numericText())
                 }
             }
             VStack(alignment: .leading, spacing: 4) {
                 content
             }
-            .font(.system(size: 11, weight: .medium))
+            .font(.system(size: 11, weight: .regular))
             .monospacedDigit()
             Spacer(minLength: 0)
             if let footer {
@@ -441,14 +441,14 @@ private struct MenuTile<Content: View>: View {
                     Spacer()
                     Button(label, action: run)
                         .buttonStyle(.plain)
-                        .font(.system(size: 12, weight: .bold))
-                        .foregroundStyle(LinearGradient(colors: [Theme.glowCyan, Theme.glowBlue], startPoint: .leading, endPoint: .trailing))
+                        .font(.system(size: 11.5, weight: .semibold))
+                        .foregroundStyle(Theme.glowCyan)
                 }
             }
         }
-        .padding(12)
-        .frame(maxWidth: .infinity, minHeight: 92, alignment: .topLeading)
-        .glassCard(cornerRadius: 16, glow: tint)
+        .padding(11)
+        .frame(maxWidth: .infinity, minHeight: 88, alignment: .topLeading)
+        .glassCard(cornerRadius: 10)
     }
 }
 
@@ -457,17 +457,16 @@ private struct MiniBar: View {
     let color: Color
 
     var body: some View {
-        GeometryReader { geo in
-            ZStack(alignment: .leading) {
-                Capsule().fill(Color.white.opacity(0.1))
+        let clamped = min(max(value, 0.03), 1)
+        Capsule()
+            .fill(Color.white.opacity(0.08))
+            .frame(height: 4)
+            .overlay(alignment: .leading) {
                 Capsule()
-                    .fill(LinearGradient(colors: [color.opacity(0.6), color], startPoint: .leading, endPoint: .trailing))
-                    .frame(width: max(3, geo.size.width * min(max(value, 0), 1)))
-                    .shadow(color: color.opacity(0.8), radius: 4)
+                    .fill(color)
+                    .scaleEffect(x: clamped, y: 1, anchor: .leading)
             }
-        }
-        .frame(height: 4)
-        .animation(.spring(response: 0.6, dampingFraction: 0.8), value: value)
+            .clipShape(Capsule())
     }
 }
 
@@ -476,27 +475,31 @@ private struct Sparkline: View {
     let color: Color
 
     var body: some View {
-        GeometryReader { geo in
-            let points = values.enumerated().map { index, v in
+        Canvas { ctx, size in
+            guard values.count > 1 else { return }
+            let pts = values.enumerated().map { index, v in
                 CGPoint(
-                    x: values.count > 1 ? geo.size.width * CGFloat(index) / CGFloat(values.count - 1) : 0,
-                    y: geo.size.height * (1 - CGFloat(min(max(v, 0), 100) / 100))
+                    x: size.width * CGFloat(index) / CGFloat(values.count - 1),
+                    y: size.height * (1 - CGFloat(min(max(v, 0), 100) / 100))
                 )
             }
-            ZStack {
-                if points.count > 1 {
-                    Path { p in
-                        p.move(to: CGPoint(x: points[0].x, y: geo.size.height))
-                        points.forEach { p.addLine(to: $0) }
-                        p.addLine(to: CGPoint(x: points.last!.x, y: geo.size.height))
-                        p.closeSubpath()
-                    }
-                    .fill(LinearGradient(colors: [color.opacity(0.35), color.opacity(0)], startPoint: .top, endPoint: .bottom))
-                    Path { p in p.addLines(points) }
-                        .stroke(color, style: StrokeStyle(lineWidth: 1.6, lineCap: .round, lineJoin: .round))
-                        .shadow(color: color.opacity(0.8), radius: 3)
-                }
-            }
+            var area = Path()
+            area.move(to: CGPoint(x: pts[0].x, y: size.height))
+            for pt in pts { area.addLine(to: pt) }
+            area.addLine(to: CGPoint(x: pts[pts.count - 1].x, y: size.height))
+            area.closeSubpath()
+            ctx.fill(
+                area,
+                with: .linearGradient(
+                    Gradient(colors: [color.opacity(0.24), color.opacity(0)]),
+                    startPoint: .zero,
+                    endPoint: CGPoint(x: 0, y: size.height)
+                )
+            )
+
+            var line = Path()
+            line.addLines(pts)
+            ctx.stroke(line, with: .color(color), style: StrokeStyle(lineWidth: 1.5, lineCap: .round, lineJoin: .round))
         }
     }
 }

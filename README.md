@@ -34,13 +34,13 @@ Every scan runs **100% locally** with zero telemetry or network calls, shows exa
 
 ## What's Inside
 
-- **Smart Care** — One-click scan across system caches, logs, Trash bins, and Xcode / developer build artifacts.
+- **Smart Care** — One-click scan across system caches, logs, Trash bins, Xcode build artifacts, and developer toolchain caches (`npm`, `pnpm`, `Bun`, `Yarn`, `Cargo`, `Gradle`, `uv`, `pip`, `Go`, `SwiftPM`).
 - **AI Tools** — Reclaim space from **Claude & Claude Code**, **ChatGPT & Codex**, **Gemini & Antigravity**, **xAI Grok**, **Cursor / Windsurf / Copilot**, **Ollama / LM Studio / HuggingFace**, and parallel agent git worktrees — while keeping logins, API keys, and `CLAUDE.md` / `AGENTS.md` rules untouched.
-- **Applications** — Uninstall apps cleanly together with leftover caches, preferences, and containers across `~/Library`.
+- **Applications** — Uninstall apps cleanly (or drag any `.app` onto the window) together with leftover caches, preferences, and containers across `~/Library`.
 - **Space Lens** — Interactive visual map of folders and files filling your disk.
 - **Performance & Protection** — Audit login items, launch agents, heavy processes, local privacy traces, and browser extensions.
 - **My Clutter & Cloud Cleanup** — Find large or forgotten downloads and local copies of synced cloud files.
-- **Menu Bar & Assistant** — Live CPU, memory, disk, battery, and Wi-Fi status in the menu bar, plus an at-a-glance summary view.
+- **Exclusions, Menu Bar & Overview** — Persistent path & app exclusions (`⌘,`), instant search & right-click context actions across every scanner, and live CPU, memory, disk, battery, and Wi-Fi status in the menu bar.
 
 <table>
   <tr>

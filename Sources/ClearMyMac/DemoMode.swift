@@ -64,6 +64,18 @@ enum DemoMode {
     static func arrangeWindows(menuBarPanel: some View) {
         guard isEnabled else { return }
         NSApp.activate()
+        if opensMenuBarPanel {
+            showMenuBarPanel(menuBarPanel)
+            if let outPath = snapshotPath, let panel = panelWindow {
+                Task { @MainActor in
+                    try? await Task.sleep(for: .seconds(1.2))
+                    panel.orderFrontRegardless()
+                    writePanelSnapshot(window: panel, to: outPath)
+                    NSApp.terminate(nil)
+                }
+            }
+            return
+        }
         if let window = NSApp.windows.first(where: { $0.identifier?.rawValue.hasPrefix("main") == true }) {
             window.setContentSize(windowSize)
             window.center()
@@ -79,7 +91,6 @@ enum DemoMode {
                 }
             }
         }
-        if opensMenuBarPanel { showMenuBarPanel(menuBarPanel) }
     }
 
     @MainActor
@@ -132,6 +143,72 @@ enum DemoMode {
         NSGraphicsContext.restoreGraphicsState()
 
         // 3. Subtle window rim matching macOS dark-mode glass border
+        NSColor(calibratedWhite: 1.0, alpha: 0.14).setStroke()
+        rounded.lineWidth = 1.0
+        rounded.stroke()
+
+        NSGraphicsContext.restoreGraphicsState()
+
+        if let png = outRep.representation(using: .png, properties: [:]) {
+            try? png.write(to: URL(fileURLWithPath: outputPath))
+        }
+    }
+
+    @MainActor
+    private static func writePanelSnapshot(window: NSWindow, to outputPath: String) {
+        guard let view = window.contentView else { return }
+        view.layoutSubtreeIfNeeded()
+        guard let captured = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return }
+        view.cacheDisplay(in: view.bounds, to: captured)
+        let panelImage = NSImage(size: view.bounds.size)
+        panelImage.addRepresentation(captured)
+
+        let canvasW = 640, canvasH = 840
+        let scale = min(CGFloat(canvasW - 96) / max(view.bounds.width, 1), CGFloat(canvasH - 96) / max(view.bounds.height, 1))
+        let drawW = (view.bounds.width * scale).rounded()
+        let drawH = (view.bounds.height * scale).rounded()
+        let winRect = NSRect(
+            x: ((CGFloat(canvasW) - drawW) / 2).rounded(),
+            y: ((CGFloat(canvasH) - drawH) / 2 + 10).rounded(),
+            width: drawW,
+            height: drawH
+        )
+        let cornerRadius: CGFloat = 14 * (scale / 1.45)
+
+        guard let outRep = NSBitmapImageRep(
+            bitmapDataPlanes: nil,
+            pixelsWide: canvasW,
+            pixelsHigh: canvasH,
+            bitsPerSample: 8,
+            samplesPerPixel: 4,
+            hasAlpha: true,
+            isPlanar: false,
+            colorSpaceName: .deviceRGB,
+            bytesPerRow: 0,
+            bitsPerPixel: 0
+        ), let ctx = NSGraphicsContext(bitmapImageRep: outRep) else { return }
+
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = ctx
+        ctx.imageInterpolation = .high
+
+        let rounded = NSBezierPath(roundedRect: winRect, xRadius: cornerRadius, yRadius: cornerRadius)
+
+        NSGraphicsContext.saveGraphicsState()
+        let shadow = NSShadow()
+        shadow.shadowOffset = NSSize(width: 0, height: -14)
+        shadow.shadowBlurRadius = 32
+        shadow.shadowColor = NSColor(calibratedWhite: 0, alpha: 0.5)
+        shadow.set()
+        NSColor(calibratedRed: 0.043, green: 0.047, blue: 0.067, alpha: 1).setFill()
+        rounded.fill()
+        NSGraphicsContext.restoreGraphicsState()
+
+        NSGraphicsContext.saveGraphicsState()
+        rounded.addClip()
+        panelImage.draw(in: winRect, from: .zero, operation: .sourceOver, fraction: 1.0)
+        NSGraphicsContext.restoreGraphicsState()
+
         NSColor(calibratedWhite: 1.0, alpha: 0.14).setStroke()
         rounded.lineWidth = 1.0
         rounded.stroke()
