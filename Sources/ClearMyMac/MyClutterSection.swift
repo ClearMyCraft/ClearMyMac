@@ -32,7 +32,7 @@ final class ClutterEngine: ObservableObject {
     @Published private(set) var progress = 0.0
     @Published private(set) var progressText = ""
     @Published var tab: Tab = .large
-    @Published var moveToTrash = true
+    @Published var moveToTrash: Bool = UserDefaults.standard.object(forKey: IgnoreStore.defaultMoveToTrashKey) as? Bool ?? true
 
     var isBusy: Bool {
         switch phase {
@@ -74,10 +74,18 @@ final class ClutterEngine: ObservableObject {
                 await ClutterScanner().scan(sink: sink)
             }
             guard !Task.isCancelled else { return }
-            self.results = outcome
+            let filtered = ClutterScanResults(
+                largeFiles: outcome.largeFiles.filter { !IgnoreStore.shared.isExcluded($0.url) },
+                oldFiles: outcome.oldFiles.filter { !IgnoreStore.shared.isExcluded($0.url) },
+                duplicates: outcome.duplicates.compactMap { group in
+                    let kept = group.files.filter { !IgnoreStore.shared.isExcluded($0.url) }
+                    return kept.count > 1 ? DuplicateGroup(files: kept, contentHash: group.contentHash) : nil
+                }
+            )
+            self.results = filtered
             // These are the user's own files: nothing is picked until they choose.
             self.selectedFiles = []
-            self.selectedGroups = Set(outcome.duplicates.map(\.id))
+            self.selectedGroups = Set(filtered.duplicates.map(\.id))
             self.progress = 1
             self.showOverview = true
             self.phase = .browsing
@@ -239,6 +247,12 @@ final class ClutterEngine: ObservableObject {
     func dismissSummary() {
         phase = .browsing
     }
+
+    func exclude(_ file: ClutterFile) {
+        IgnoreStore.shared.add(file.url)
+        selectedFiles.remove(file.id)
+        applyRemovedPaths([file.id])
+    }
 }
 
 struct MyClutterView: View {
@@ -325,7 +339,8 @@ private struct ClutterBrowserView: View {
             ClutterFileRow(
                 file: file,
                 isSelected: engine.selectedFiles.contains(file.id),
-                onToggle: { engine.toggleFile(file) }
+                onToggle: { engine.toggleFile(file) },
+                onExclude: { engine.exclude(file) }
             )
         }
     }
@@ -355,10 +370,11 @@ private struct ClutterHeader: View {
             VStack(alignment: .leading, spacing: 2) {
                 OverviewBreadcrumb(parent: "My Clutter", current: engine.tab.rawValue)
                 Text(headerBytes)
-                    .font(.system(size: 40, weight: .bold, design: .rounded))
-                    .foregroundStyle(Theme.accent)
+                    .font(.system(size: 26, weight: .bold))
+                    .monospacedDigit()
+                    .foregroundStyle(Theme.textPrimary)
                 Text(headerCaption)
-                    .font(.system(size: 13, design: .rounded))
+                    .font(.system(size: 12.5))
                     .foregroundStyle(Theme.textSecondary)
             }
             Spacer()
@@ -449,6 +465,7 @@ private struct ClutterFileRow: View {
     let file: ClutterFile
     let isSelected: Bool
     let onToggle: () -> Void
+    var onExclude: (() -> Void)? = nil
 
     @State private var hover = false
 
@@ -472,14 +489,14 @@ private struct ClutterFileRow: View {
                         .truncationMode(.middle)
                     if let days = file.ageDays, engineShowsAge {
                         Text("· \(ageString(days)) old")
-                            .font(.system(size: 10, design: .rounded))
+                            .font(.system(size: 10))
                             .foregroundStyle(Theme.textSecondary)
                     }
                 }
             }
             Spacer()
             Text(Theme.byteString(file.bytes))
-                .font(.system(size: 13, weight: .semibold, design: .rounded))
+                .font(.system(size: 13, weight: .semibold))
                 .monospacedDigit()
         }
         .padding(.horizontal, 16)
@@ -488,7 +505,8 @@ private struct ClutterFileRow: View {
         .contentShape(Rectangle())
         .onHover { hover = $0 }
         .onTapGesture { onToggle() }
-        .opacity(isSelected ? 1 : 0.85)
+        .fileContextMenu(url: file.url, onExclude: onExclude)
+        .opacity(isSelected ? 1 : 0.88)
     }
 
     private var engineShowsAge: Bool { true }
@@ -524,7 +542,7 @@ private struct DuplicateGroupRow: View {
                 }
                 Spacer()
                 Text("\(Theme.byteString(group.wastedBytes)) wasted")
-                    .font(.system(size: 13, weight: .semibold, design: .rounded))
+                    .font(.system(size: 13, weight: .semibold))
                     .monospacedDigit()
                     .foregroundStyle(group.files.count > 1 ? AnyShapeStyle(Color.primary) : AnyShapeStyle(Theme.textSecondary))
             }
@@ -546,7 +564,7 @@ private struct DuplicateGroupRow: View {
                             .truncationMode(.middle)
                         Spacer()
                         Text(index == 0 ? "kept" : "removed")
-                            .font(.system(size: 9, weight: .medium, design: .rounded))
+                            .font(.system(size: 9, weight: .medium))
                             .foregroundStyle(index == 0 ? .green : .secondary)
                     }
                     .padding(.horizontal, 16)

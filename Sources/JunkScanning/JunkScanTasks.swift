@@ -112,6 +112,68 @@ public struct CategoryScanTask: ScanTask, Sendable {
     }
 }
 
+/// Sizes whole named developer toolchain cache roots concurrently as single items.
+public struct NamedDirectoryScanTask: ScanTask, Sendable {
+    public let label: String
+    public let weight: Double
+    public let category: JunkCategory
+    private let targets: [DeveloperToolchainsKnowledgeBase.Target]
+
+    public init(
+        label: String,
+        category: JunkCategory,
+        targets: [DeveloperToolchainsKnowledgeBase.Target],
+        weight: Double = 1
+    ) {
+        self.label = label
+        self.category = category
+        self.targets = targets
+        self.weight = weight
+    }
+
+    public func run(sink: ProgressSink) async throws -> [ScannedItem] {
+        guard !targets.isEmpty else { return [] }
+        let links = HardLinkRegistry()
+        let category = self.category
+        let total = targets.count
+
+        let items = try await withThrowingTaskGroup(of: (String, ScannedItem?).self) { group in
+            for target in targets {
+                group.addTask {
+                    try Task.checkCancellation()
+                    var isDir: ObjCBool = false
+                    guard FileManager.default.fileExists(atPath: target.url.path, isDirectory: &isDir),
+                          isDir.boolValue,
+                          let attrs = DirectoryWalker.attributes(of: target.url, links: links),
+                          attrs.size > 0 else {
+                        return (target.name, nil)
+                    }
+                    return (target.name, ScannedItem(
+                        path: target.url,
+                        name: target.name,
+                        detail: target.url.path,
+                        category: category,
+                        bytes: attrs.size
+                    ))
+                }
+            }
+
+            var collected: [ScannedItem] = []
+            var finished = 0
+            while let (name, maybeItem) = try await group.next() {
+                finished += 1
+                if let item = maybeItem {
+                    collected.append(item)
+                }
+                await sink.report(Double(finished) / Double(total), "Scanning \(name)…")
+            }
+            return collected
+        }
+
+        return items.sorted { $0.bytes > $1.bytes }
+    }
+}
+
 public struct SmartScanTaskFactory {
     public init() {}
 
@@ -141,6 +203,12 @@ public struct SmartScanTaskFactory {
                 category: .devJunk,
                 roots: XcodeJunkKnowledgeBase().scanRoots,
                 weight: 2
+            ),
+            NamedDirectoryScanTask(
+                label: "Developer Toolchain Caches",
+                category: .devJunk,
+                targets: DeveloperToolchainsKnowledgeBase().targets,
+                weight: 1.5
             ),
         ], minimumDuration: minimumDuration)
     }

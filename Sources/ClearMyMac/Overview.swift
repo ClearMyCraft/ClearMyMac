@@ -1,23 +1,18 @@
 import AppKit
 import SwiftUI
 
-// Shared pieces for the "brief first, details second" screens every section
-// shows after a scan: a headline, a grid of cards, and a back button on the
-// detail list that returns to the brief.
-
-/// Gradient pairs for overview card icon tiles.
 enum OverviewTint {
-    static let violet = [Color(red: 0.55, green: 0.45, blue: 1.0), Color(red: 0.95, green: 0.45, blue: 0.85)]
-    static let ocean = [Color(red: 0.25, green: 0.65, blue: 1.0), Color(red: 0.30, green: 0.90, blue: 0.85)]
-    static let sunset = [Color(red: 1.0, green: 0.62, blue: 0.30), Color(red: 1.0, green: 0.38, blue: 0.50)]
-    static let mint = [Color(red: 0.35, green: 0.85, blue: 0.55), Color(red: 0.20, green: 0.70, blue: 0.95)]
-    static let gold = [Color(red: 1.0, green: 0.80, blue: 0.30), Color(red: 1.0, green: 0.52, blue: 0.25)]
-    static let rose = [Color(red: 1.0, green: 0.42, blue: 0.62), Color(red: 0.70, green: 0.40, blue: 1.0)]
+    static let violet = [Color(red: 0.44, green: 0.48, blue: 0.96), Color(red: 0.56, green: 0.44, blue: 0.94)]
+    static let ocean = [Color(red: 0.24, green: 0.62, blue: 0.96), Color(red: 0.24, green: 0.76, blue: 0.86)]
+    static let sunset = [Color(red: 0.90, green: 0.54, blue: 0.24), Color(red: 0.86, green: 0.38, blue: 0.42)]
+    static let mint = [Color(red: 0.22, green: 0.72, blue: 0.54), Color(red: 0.20, green: 0.62, blue: 0.76)]
+    static let gold = [Color(red: 0.88, green: 0.66, blue: 0.26), Color(red: 0.86, green: 0.48, blue: 0.24)]
+    static let rose = [Color(red: 0.84, green: 0.40, blue: 0.54), Color(red: 0.60, green: 0.42, blue: 0.92)]
 
     static let all = [violet, ocean, sunset, mint, gold, rose]
 }
 
-/// Big number + label, a one-line summary, and the section's main actions.
+/// Crisp native summary header at the top of each post-scan overview.
 struct OverviewHeadline<Actions: View>: View {
     let value: String
     let label: String
@@ -25,52 +20,52 @@ struct OverviewHeadline<Actions: View>: View {
     @ViewBuilder let actions: Actions
 
     var body: some View {
-        VStack(spacing: 14) {
-            HStack(alignment: .firstTextBaseline, spacing: 10) {
-                Text(value)
-                    .font(.system(size: 54, weight: .heavy, design: .rounded))
-                    .foregroundStyle(Theme.accent)
-                    .contentTransition(.numericText())
-                Text(label)
-                    .font(.system(size: 26, weight: .bold, design: .rounded))
-                    .foregroundStyle(Theme.textGradient)
+        HStack(alignment: .center, spacing: 20) {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(value)
+                        .font(.system(size: 32, weight: .bold))
+                        .monospacedDigit()
+                        .foregroundStyle(Theme.textPrimary)
+                    Text(label)
+                        .font(.system(size: 18, weight: .medium))
+                        .foregroundStyle(Theme.textSecondary)
+                }
+                Text(subtitle)
+                    .font(.system(size: 12.5))
+                    .foregroundStyle(Theme.textSecondary)
             }
-            Text(subtitle)
-                .font(.system(size: 14, design: .rounded))
-                .foregroundStyle(Theme.textSecondary)
-                .multilineTextAlignment(.center)
-            HStack(spacing: 10) {
+            Spacer(minLength: 12)
+            HStack(spacing: 8) {
                 actions
             }
             .controlSize(.large)
-            .padding(.top, 4)
         }
+        .padding(.bottom, 4)
         .frame(maxWidth: .infinity)
     }
 }
 
-/// Scrollable page holding a headline and rows of cards.
 struct OverviewPage<Content: View>: View {
     @ViewBuilder let content: Content
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 26) {
+            VStack(spacing: 18) {
                 content
             }
-            .padding(.horizontal, 28)
+            .padding(.horizontal, 24)
             .padding(.top, 18)
             .padding(.bottom, 24)
         }
     }
 }
 
-/// A row of cards that all share the tallest card's height.
 struct OverviewRow<Content: View>: View {
     @ViewBuilder let content: Content
 
     var body: some View {
-        HStack(alignment: .top, spacing: 16) {
+        HStack(alignment: .top, spacing: 14) {
             content
         }
         .fixedSize(horizontal: false, vertical: true)
@@ -87,16 +82,16 @@ struct OverviewCard<Visual: View, Actions: View>: View {
     @ViewBuilder let actions: Actions
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .top, spacing: 12) {
-                VStack(alignment: .leading, spacing: 6) {
+                VStack(alignment: .leading, spacing: 4) {
                     Text(title)
-                        .font(.system(size: 19, weight: .bold, design: .rounded))
-                        .foregroundStyle(.white)
+                        .font(.system(size: 15, weight: .semibold))
+                        .monospacedDigit()
+                        .foregroundStyle(Theme.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
-                        .contentTransition(.numericText())
                     Text(detail)
-                        .font(.system(size: 13, design: .rounded))
+                        .font(.system(size: 12))
                         .foregroundStyle(Theme.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -105,14 +100,14 @@ struct OverviewCard<Visual: View, Actions: View>: View {
             }
             visual
             Spacer(minLength: 0)
-            HStack(spacing: 10) {
+            HStack(spacing: 8) {
                 Spacer()
                 actions
             }
         }
-        .padding(20)
+        .padding(16)
         .frame(maxWidth: .infinity, minHeight: minHeight, maxHeight: .infinity, alignment: .topLeading)
-        .glassCard(cornerRadius: 22, glow: tint[0])
+        .glassCard(cornerRadius: 12, glow: tint[0])
     }
 }
 
@@ -122,21 +117,18 @@ struct OverviewIconTile: View {
 
     var body: some View {
         ZStack {
-            RoundedRectangle(cornerRadius: 13, style: .continuous)
-                .fill(LinearGradient(colors: tint, startPoint: .topLeading, endPoint: .bottomTrailing))
-            RoundedRectangle(cornerRadius: 13, style: .continuous)
-                .fill(LinearGradient(colors: [.white.opacity(0.35), .clear], startPoint: .top, endPoint: .center))
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .fill(tint[0].opacity(0.16))
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .strokeBorder(tint[0].opacity(0.30), lineWidth: 1)
             Image(systemName: icon)
-                .font(.system(size: 21, weight: .semibold))
-                .foregroundStyle(.white)
-                .shadow(color: .black.opacity(0.2), radius: 2, y: 1)
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(tint[0])
         }
-        .frame(width: 46, height: 46)
-        .shadow(color: tint[0].opacity(0.55), radius: 10, y: 4)
+        .frame(width: 34, height: 34)
     }
 }
 
-/// One line inside a card's preview list.
 struct OverviewEntry: Identifiable {
     enum Icon {
         case file(String)
@@ -147,48 +139,49 @@ struct OverviewEntry: Identifiable {
     let icon: Icon
     let name: String
     let value: String
-    /// 0…1 — draws a bar when set.
     var fraction: Double?
 }
 
-/// Up to a few top items with optional bars, shown inside a card.
+/// Top entries preview using zero-GeometryReader fixed proportional bars for fast layout.
 struct OverviewEntries: View {
     let entries: [OverviewEntry]
     let tint: [Color]
-    /// Width of the size bar; the name takes whatever is left.
-    var barWidth: CGFloat = 64
+    var barWidth: CGFloat = 56
 
     var body: some View {
-        VStack(spacing: 8) {
+        VStack(spacing: 7) {
             ForEach(entries) { entry in
-                HStack(spacing: 10) {
+                HStack(spacing: 9) {
                     switch entry.icon {
                     case .file(let path):
                         Image(nsImage: FileIcon.image(forPath: path))
                             .resizable()
-                            .frame(width: 22, height: 22)
+                            .frame(width: 18, height: 18)
                     case .symbol(let name):
                         Image(systemName: name)
-                            .font(.system(size: 12, weight: .semibold))
+                            .font(.system(size: 11, weight: .medium))
                             .foregroundStyle(tint[0])
-                            .frame(width: 22, height: 22)
+                            .frame(width: 18, height: 18)
                     }
                     Text(entry.name)
-                        .font(.system(size: 12, weight: .semibold, design: .rounded))
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(Theme.textPrimary)
                         .lineLimit(1)
                         .truncationMode(.middle)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     if let fraction = entry.fraction {
-                        GeometryReader { geo in
+                        let clamped = CGFloat(min(max(fraction, 0.08), 1.0))
+                        ZStack(alignment: .leading) {
                             Capsule()
-                                .fill(LinearGradient(colors: tint, startPoint: .leading, endPoint: .trailing))
-                                .frame(width: max(8, geo.size.width * CGFloat(min(max(fraction, 0), 1))))
-                                .frame(maxHeight: .infinity)
+                                .fill(Color.white.opacity(0.06))
+                            Capsule()
+                                .fill(tint[0].opacity(0.85))
+                                .frame(width: barWidth * clamped)
                         }
-                        .frame(width: barWidth, height: 7)
+                        .frame(width: barWidth, height: 5)
                     }
                     Text(entry.value)
-                        .font(.system(size: 11, weight: .semibold, design: .rounded))
+                        .font(.system(size: 11, weight: .medium))
                         .foregroundStyle(Theme.textSecondary)
                         .monospacedDigit()
                         .lineLimit(1)
@@ -196,27 +189,24 @@ struct OverviewEntries: View {
                 }
             }
         }
-        .padding(.top, 4)
+        .padding(.top, 2)
     }
 }
 
-/// Chevron that takes a detail list back to its section's brief.
 struct OverviewBackButton: View {
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
             Image(systemName: "chevron.left")
-                .font(.system(size: 13, weight: .bold))
+                .font(.system(size: 12, weight: .semibold))
                 .frame(width: 14, height: 18)
         }
         .help("Back to overview")
-        .padding(.trailing, 6)
+        .padding(.trailing, 4)
     }
 }
 
-/// "Section › Category" line above a focused list, so it's always clear
-/// which part of the scan the list (and its delete button) covers.
 struct OverviewBreadcrumb: View {
     let parent: String
     let current: String
@@ -226,17 +216,16 @@ struct OverviewBreadcrumb: View {
             Text(parent)
                 .foregroundStyle(Theme.textTertiary)
             Image(systemName: "chevron.right")
-                .font(.system(size: 9, weight: .bold))
+                .font(.system(size: 8.5, weight: .bold))
                 .foregroundStyle(Theme.textTertiary)
             Text(current)
-                .foregroundStyle(.white)
+                .foregroundStyle(Theme.textSecondary)
         }
-        .font(.system(size: 12, weight: .semibold, design: .rounded))
+        .font(.system(size: 11.5, weight: .medium))
         .padding(.bottom, 2)
     }
 }
 
-/// "a, b, c and 4 more" for confirmation messages.
 func overviewNameList(_ names: [String], limit: Int = 5) -> String {
     let shown = names.prefix(limit).joined(separator: ", ")
     return names.count > limit ? "\(shown) and \(names.count - limit) more" : shown

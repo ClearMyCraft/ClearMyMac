@@ -31,13 +31,12 @@ struct UninstallIntroView: View {
         SectionHero(
             section: .applications,
             title: "Applications",
-            subtitle: "Uninstall apps with every last trace — and catch what removed apps left behind.",
+            subtitle: "Uninstall apps cleanly together with hidden ~/Library preferences, caches, and containers.",
             features: [
-                HeroFeature(icon: "xmark.app.fill", title: "Complete uninstalls"),
-                HeroFeature(icon: "gearshape.2.fill", title: "Preferences, caches & containers"),
-                HeroFeature(icon: "archivebox.fill", title: "Leftovers from removed apps"),
+                HeroFeature(icon: "xmark.app", title: "Complete app + ~/Library leftover removal"),
+                HeroFeature(icon: "square.and.arrow.down", title: "Drag & drop any .app onto this window to inspect instantly"),
+                HeroFeature(icon: "archivebox", title: "Orphan leftovers from previously deleted apps"),
             ],
-            satellites: ["app.badge.fill", "gearshape.fill", "archivebox.fill", "xmark.bin.fill"],
             action: { engine.startScan() }
         )
     }
@@ -160,7 +159,8 @@ struct UninstallBrowserView: View {
                     guard !app.isSystem else { return }
                     engine.loadPlan(for: app)
                     pendingApp = app
-                }
+                },
+                onExclude: { engine.excludeApp(app) }
             )
         }
         if let apps = engine.results?.applications, apps.isEmpty {
@@ -177,12 +177,14 @@ struct UninstallBrowserView: View {
 
     @ViewBuilder
     private var leftoverRows: some View {
-        if let leftovers = engine.results?.leftovers, !leftovers.isEmpty {
+        let leftovers = engine.visibleLeftovers
+        if !leftovers.isEmpty {
             ForEach(leftovers) { leftover in
                 LeftoverRow(
                     leftover: leftover,
                     isSelected: engine.leftoverSelection.contains(leftover.id),
-                    onToggle: { engine.toggleLeftover(leftover) }
+                    onToggle: { engine.toggleLeftover(leftover) },
+                    onExclude: { engine.excludeLeftover(leftover) }
                 )
             }
         } else {
@@ -204,39 +206,69 @@ struct UninstallBrowserView: View {
             OverviewBreadcrumb(parent: "Applications", current: engine.scopeName)
             if engine.browserTab == .installers {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(Theme.byteString(engine.installerBytes))
-                        .font(.system(size: 34, weight: .bold, design: .rounded))
-                        .foregroundStyle(Theme.accent)
-                    Text("in installer files (Downloads and Desktop)")
-                        .font(.system(size: 13, design: .rounded))
-                        .foregroundStyle(Theme.textSecondary)
-                }
-            } else if engine.browserTab == .applications {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("\(engine.visibleApps.count)")
-                        .font(.system(size: 40, weight: .bold, design: .rounded))
-                        .foregroundStyle(Theme.accent)
-                    Text(appsCaption)
-                        .font(.system(size: 13, design: .rounded))
-                        .foregroundStyle(Theme.textSecondary)
-                    if engine.protectedAppCount > 0 {
-                        Text("\(engine.protectedAppCount) system or protected apps hidden")
-                            .font(.system(size: 11, design: .rounded))
-                            .foregroundStyle(Theme.textTertiary)
+                        Text(Theme.byteString(engine.installerBytes))
+                            .font(.system(size: 26, weight: .bold))
+                            .monospacedDigit()
+                            .foregroundStyle(Theme.textPrimary)
+                        Text("in installer files (Downloads and Desktop)")
+                            .font(.system(size: 12.5))
+                            .foregroundStyle(Theme.textSecondary)
+                    }
+                } else if engine.browserTab == .applications {
+                    VStack(alignment: .leading, spacing: 2) {
+                        HStack(alignment: .firstTextBaseline, spacing: 8) {
+                            Text("\(engine.visibleApps.count)")
+                                .font(.system(size: 26, weight: .bold))
+                                .monospacedDigit()
+                                .foregroundStyle(Theme.textPrimary)
+                            Text(appsCaption)
+                                .font(.system(size: 12.5))
+                                .foregroundStyle(Theme.textSecondary)
+                        }
+                        if engine.protectedAppCount > 0 {
+                            Text("\(engine.protectedAppCount) system apps hidden")
+                                .font(.system(size: 11))
+                                .foregroundStyle(Theme.textTertiary)
+                        }
+                    }
+                } else {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(Theme.byteString(engine.allLeftoverBytes))
+                            .font(.system(size: 26, weight: .bold))
+                            .monospacedDigit()
+                            .foregroundStyle(Theme.textPrimary)
+                        Text("in leftovers from uninstalled apps")
+                            .font(.system(size: 12.5))
+                            .foregroundStyle(Theme.textSecondary)
                     }
                 }
-            } else {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(Theme.byteString(engine.leftoverBytes))
-                        .font(.system(size: 34, weight: .bold, design: .rounded))
-                        .foregroundStyle(Theme.accent)
-                    Text("in leftovers from uninstalled apps")
-                        .font(.system(size: 13, design: .rounded))
-                        .foregroundStyle(Theme.textSecondary)
-                }
-            }
             }
             Spacer()
+            if engine.browserTab != .installers {
+                HStack(spacing: 6) {
+                    Image(systemName: "magnifyingglass")
+                        .font(.system(size: 12))
+                        .foregroundStyle(Theme.textTertiary)
+                    TextField(engine.browserTab == .applications ? "Filter apps…" : "Filter leftovers…", text: $engine.searchText)
+                        .textFieldStyle(.plain)
+                        .font(.system(size: 12.5))
+                        .frame(width: 150)
+                    if !engine.searchText.isEmpty {
+                        Button {
+                            engine.searchText = ""
+                        } label: {
+                            Image(systemName: "xmark.circle.fill")
+                                .font(.system(size: 11))
+                                .foregroundStyle(Theme.textTertiary)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding(.horizontal, 9)
+                .padding(.vertical, 5)
+                .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(Color.white.opacity(0.05)))
+                .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(Theme.hairline, lineWidth: 1))
+            }
             VStack(alignment: .trailing, spacing: 8) {
                 HStack(spacing: 10) {
                     if engine.browserTab == .installers {
@@ -377,6 +409,7 @@ struct AppRow: View {
     let onToggleSelect: () -> Void
     let onToggleExpand: () -> Void
     let onUninstall: () -> Void
+    var onExclude: (() -> Void)? = nil
 
     @State private var hover = false
 
@@ -399,7 +432,7 @@ struct AppRow: View {
                             .lineLimit(1)
                         if let version = app.version, !version.isEmpty {
                             Text(version)
-                                .font(.system(size: 10, design: .rounded))
+                                .font(.system(size: 10))
                                 .foregroundStyle(Theme.textSecondary)
                                 .padding(.horizontal, 5)
                                 .padding(.vertical, 1)
@@ -407,7 +440,7 @@ struct AppRow: View {
                         }
                         if app.isSystem {
                             Text("System")
-                                .font(.system(size: 9, weight: .semibold, design: .rounded))
+                                .font(.system(size: 9, weight: .semibold))
                                 .padding(.horizontal, 6)
                                 .padding(.vertical, 2)
                                 .background(Capsule().fill(Color.gray.opacity(0.18)))
@@ -422,7 +455,7 @@ struct AppRow: View {
                 }
                 Spacer()
                 Text(Theme.byteString(app.bytes))
-                    .font(.system(size: 13, weight: .semibold, design: .rounded))
+                    .font(.system(size: 13, weight: .medium))
                     .monospacedDigit()
                 Button("Uninstall") { onUninstall() }
                     .controlSize(.small)
@@ -440,6 +473,7 @@ struct AppRow: View {
             .contentShape(Rectangle())
             .onHover { hover = $0 }
             .onTapGesture { onToggleExpand() }
+            .fileContextMenu(url: app.url, onExclude: onExclude)
 
             if isExpanded {
                 GlowDivider().opacity(0.6)
@@ -511,7 +545,7 @@ struct RelatedGroupRow: View {
                     .foregroundStyle(Theme.textSecondary)
                 Spacer()
                 Text(Theme.byteString(group.totalBytes))
-                    .font(.system(size: 12, weight: .semibold, design: .rounded))
+                    .font(.system(size: 12, weight: .semibold))
                     .monospacedDigit()
             }
         }
@@ -531,7 +565,7 @@ struct RelatedGroupRow: View {
         case .containers: return "shippingbox"
         case .groupContainers: return "square.stack.3d.up"
         case .logs: return "doc.text"
-        case .launchAgents, .launchDaemons: return "play_circle"
+        case .launchAgents, .launchDaemons: return "play.circle"
         case .privacy: return "hand.raised"
         case .other: return "doc"
         }
@@ -542,6 +576,7 @@ struct LeftoverRow: View {
     let leftover: Leftover
     let isSelected: Bool
     let onToggle: () -> Void
+    var onExclude: (() -> Void)? = nil
 
     @State private var hover = false
 
@@ -565,7 +600,7 @@ struct LeftoverRow: View {
             }
             Spacer()
             Text(Theme.byteString(leftover.bytes))
-                .font(.system(size: 13, weight: .semibold, design: .rounded))
+                .font(.system(size: 13, weight: .semibold))
                 .monospacedDigit()
         }
         .padding(.horizontal, 16)
@@ -574,7 +609,8 @@ struct LeftoverRow: View {
         .contentShape(Rectangle())
         .onHover { hover = $0 }
         .onTapGesture { onToggle() }
-        .opacity(isSelected ? 1 : 0.85)
+        .fileContextMenu(url: leftover.url, onExclude: onExclude)
+        .opacity(isSelected ? 1 : 0.88)
     }
 }
 
@@ -589,7 +625,7 @@ struct UninstallCleanedView: View {
             SuccessBadge()
             VStack(spacing: 8) {
                 Text("\(Theme.byteString(freed)) removed")
-                    .font(.system(size: 34, weight: .bold, design: .rounded))
+                    .font(.system(size: 34, weight: .bold))
                     .foregroundStyle(Theme.textGradient)
                 if failed > 0 {
                     Text("\(failed) item\(failed == 1 ? "" : "s") couldn't be removed (permission denied).")
@@ -648,7 +684,7 @@ private struct InstallerRow: View {
                 .frame(width: 30, height: 30)
             VStack(alignment: .leading, spacing: 2) {
                 Text(file.name)
-                    .font(.system(size: 13, weight: .semibold, design: .rounded))
+                    .font(.system(size: 13, weight: .semibold))
                     .lineLimit(1)
                     .truncationMode(.middle)
                 Text(file.url.deletingLastPathComponent().path.replacingOccurrences(of: DemoMode.homePath, with: "~")
@@ -659,7 +695,7 @@ private struct InstallerRow: View {
             }
             Spacer()
             Text(Theme.byteString(file.bytes))
-                .font(.system(size: 13, weight: .semibold, design: .rounded))
+                .font(.system(size: 13, weight: .semibold))
                 .monospacedDigit()
             Button {
                 NSWorkspace.shared.activateFileViewerSelecting([file.url])
@@ -675,6 +711,7 @@ private struct InstallerRow: View {
         .contentShape(Rectangle())
         .onHover { hover = $0 }
         .onTapGesture { onToggle() }
+        .fileContextMenu(url: file.url)
         .glassCard(cornerRadius: 10)
     }
 }

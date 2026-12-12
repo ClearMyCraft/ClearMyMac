@@ -411,10 +411,11 @@ private struct PerformanceHeader: View {
             VStack(alignment: .leading, spacing: 2) {
                 OverviewBreadcrumb(parent: "Performance", current: engine.tab.rawValue)
                 Text(headerValue)
-                    .font(.system(size: 40, weight: .bold, design: .rounded))
-                    .foregroundStyle(Theme.accent)
+                    .font(.system(size: 26, weight: .bold))
+                    .monospacedDigit()
+                    .foregroundStyle(Theme.textPrimary)
                 Text(headerCaption)
-                    .font(.system(size: 13, design: .rounded))
+                    .font(.system(size: 12.5))
                     .foregroundStyle(Theme.textSecondary)
             }
             Spacer()
@@ -536,14 +537,14 @@ struct StartupItemRow: View {
                         .font(.system(size: 13, weight: .medium))
                         .lineLimit(1)
                     Text(item.type.rawValue)
-                        .font(.system(size: 9, weight: .semibold, design: .rounded))
+                        .font(.system(size: 9, weight: .semibold))
                         .padding(.horizontal, 6)
                         .padding(.vertical, 2)
                         .background(Capsule().fill(Color.gray.opacity(0.18)))
                         .foregroundStyle(.gray)
                     if item.isApple {
                         Text("Apple")
-                            .font(.system(size: 9, weight: .semibold, design: .rounded))
+                            .font(.system(size: 9, weight: .semibold))
                             .padding(.horizontal, 6)
                             .padding(.vertical, 2)
                             .background(Capsule().fill(Color.blue.opacity(0.12)))
@@ -558,7 +559,7 @@ struct StartupItemRow: View {
             }
             Spacer()
             Text(Theme.byteString(item.bytes))
-                .font(.system(size: 13, weight: .semibold, design: .rounded))
+                .font(.system(size: 13, weight: .semibold))
                 .monospacedDigit()
         }
         .padding(.horizontal, 16)
@@ -593,14 +594,14 @@ private struct ConsumerRow: View {
                         .lineLimit(1)
                     if process.isApple {
                         Text("Apple")
-                            .font(.system(size: 9, weight: .semibold, design: .rounded))
+                            .font(.system(size: 9, weight: .semibold))
                             .padding(.horizontal, 6)
                             .padding(.vertical, 2)
                             .background(Capsule().fill(Color.blue.opacity(0.12)))
                             .foregroundStyle(.blue)
                     }
                     Text("pid \(process.pid)")
-                        .font(.system(size: 10, design: .rounded))
+                        .font(.system(size: 10))
                         .foregroundStyle(Theme.textSecondary)
                 }
                 Text(process.path)
@@ -612,10 +613,10 @@ private struct ConsumerRow: View {
             Spacer()
             VStack(alignment: .trailing, spacing: 3) {
                 Text(String(format: "%.0f%% CPU", process.cpuPercent))
-                    .font(.system(size: 12, weight: .semibold, design: .rounded))
+                    .font(.system(size: 12, weight: .semibold))
                     .monospacedDigit()
                 Text(Theme.byteString(process.memoryBytes))
-                    .font(.system(size: 11, design: .rounded))
+                    .font(.system(size: 11))
                     .foregroundStyle(Theme.textSecondary)
                     .monospacedDigit()
             }
@@ -643,7 +644,7 @@ private struct QuitDoneView: View {
             SuccessBadge(systemImage: "bolt.badge.checkmark")
             VStack(spacing: 8) {
                 Text("\(quit) app\(quit == 1 ? "" : "s") quit")
-                    .font(.system(size: 34, weight: .bold, design: .rounded))
+                    .font(.system(size: 34, weight: .bold))
                     .foregroundStyle(Theme.textGradient)
                 if failed > 0 {
                     Text("About \(Theme.byteString(freed)) of memory freed · \(failed) couldn't be quit.")

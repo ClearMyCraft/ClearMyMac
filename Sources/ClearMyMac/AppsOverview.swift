@@ -71,39 +71,23 @@ struct AppsOverviewView: View {
     // MARK: Headline
 
     private var headline: some View {
-        VStack(spacing: 14) {
-            HStack(alignment: .firstTextBaseline, spacing: 10) {
-                Text("\(engine.allApps.count)")
-                    .font(.system(size: 54, weight: .heavy, design: .rounded))
-                    .foregroundStyle(Theme.accent)
-                    .contentTransition(.numericText())
-                Text("apps you can manage")
-                    .font(.system(size: 26, weight: .bold, design: .rounded))
-                    .foregroundStyle(Theme.textGradient)
+        OverviewHeadline(
+            value: "\(engine.allApps.count)",
+            label: "applications",
+            subtitle: subtitle
+        ) {
+            Button {
+                engine.open(.applications)
+            } label: {
+                Label("Manage All Apps", systemImage: "square.grid.2x2")
             }
-            Text(subtitle)
-                .font(.system(size: 14, design: .rounded))
-                .foregroundStyle(Theme.textSecondary)
-            HStack(spacing: 10) {
-                Button {
-                    engine.open(.applications)
-                } label: {
-                    Label("Manage All Apps", systemImage: "square.grid.2x2.fill")
-                        .padding(.horizontal, 6)
-                }
-                .controlSize(.large)
-                .buttonStyle(.glow)
-                Button {
-                    engine.startOver()
-                } label: {
-                    Label("Start Over", systemImage: "arrow.counterclockwise")
-                }
-                .help("Back to the start page")
-                    .controlSize(.large)
+            .buttonStyle(.glow)
+            Button {
+                engine.startOver()
+            } label: {
+                Label("Rescan", systemImage: "arrow.counterclockwise")
             }
-            .padding(.top, 4)
         }
-        .frame(maxWidth: .infinity)
     }
 
     private var subtitle: String {
@@ -155,7 +139,7 @@ struct AppsOverviewView: View {
                             .resizable()
                             .frame(width: 22, height: 22)
                         Text(app.name)
-                            .font(.system(size: 12, weight: .semibold, design: .rounded))
+                            .font(.system(size: 12, weight: .semibold))
                             .lineLimit(1)
                             .frame(width: 120, alignment: .leading)
                         GeometryReader { geo in
@@ -166,7 +150,7 @@ struct AppsOverviewView: View {
                         }
                         .frame(height: 7)
                         Text(Theme.byteString(app.bytes))
-                            .font(.system(size: 11, weight: .semibold, design: .rounded))
+                            .font(.system(size: 11, weight: .semibold))
                             .foregroundStyle(Theme.textSecondary)
                             .monospacedDigit()
                             .frame(width: 64, alignment: .trailing)

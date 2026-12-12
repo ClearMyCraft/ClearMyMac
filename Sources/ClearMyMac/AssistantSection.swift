@@ -14,34 +14,44 @@ struct AssistantView: View {
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 16) {
+            VStack(alignment: .leading, spacing: 18) {
                 greetingCard
-                    .padding(.horizontal, 28)
-                    .padding(.top, 24)
-                ForEach(assistantCards) { card in
-                    AssistantCardView(card: card) {
-                        selection = card.section
+
+                LazyVGrid(
+                    columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)],
+                    spacing: 12
+                ) {
+                    ForEach(assistantCards) { card in
+                        AssistantCardView(card: card) {
+                            selection = card.section
+                        }
                     }
-                    .padding(.horizontal, 28)
                 }
-                Text("Everything runs locally · nothing leaves this Mac")
-                    .font(.caption2)
-                    .foregroundStyle(Theme.textSecondary)
-                    .padding(.bottom, 24)
             }
+            .padding(.horizontal, 24)
+            .padding(.vertical, 20)
         }
     }
 
     private var greetingCard: some View {
         HStack(spacing: 14) {
-            Image(systemName: "sparkles")
-                .font(.system(size: 30, weight: .medium))
-                .foregroundStyle(Theme.accent)
+            ZStack {
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .fill(Section.smartCare.glow.opacity(0.14))
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .strokeBorder(Section.smartCare.glow.opacity(0.30), lineWidth: 1)
+                Image(systemName: "sparkles")
+                    .font(.system(size: 18, weight: .semibold))
+                    .foregroundStyle(Section.smartCare.glow)
+            }
+            .frame(width: 40, height: 40)
+
             VStack(alignment: .leading, spacing: 3) {
-                Text(greeting)
-                    .font(.system(size: 24, weight: .bold, design: .rounded))
+                Text("System Overview")
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(Theme.textPrimary)
                 Text(healthLine)
-                    .font(.system(size: 13, design: .rounded))
+                    .font(.system(size: 12.5))
                     .foregroundStyle(Theme.textSecondary)
             }
             Spacer()
@@ -52,8 +62,8 @@ struct AssistantView: View {
             .controlSize(.large)
             .buttonStyle(.glow)
         }
-        .padding(18)
-        .glassCard(cornerRadius: 14)
+        .padding(16)
+        .glassCard(cornerRadius: 10)
     }
 
     private var greeting: String {
@@ -236,36 +246,35 @@ struct AssistantCardView: View {
 
     var body: some View {
         Button(action: onOpen) {
-            HStack(spacing: 14) {
-                Image(systemName: card.symbol)
-                    .font(.system(size: 20, weight: .medium))
-                    .foregroundStyle(Theme.accent)
-                    .frame(width: 44, height: 44)
-                    .background(Circle().fill(Color.primary.opacity(0.05)))
-                VStack(alignment: .leading, spacing: 3) {
+            HStack(spacing: 12) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .fill(card.section.glow.opacity(0.14))
+                    Image(systemName: card.section.icon)
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(card.section.glow)
+                }
+                .frame(width: 34, height: 34)
+
+                VStack(alignment: .leading, spacing: 2) {
                     Text(card.title)
-                        .font(.system(size: 15, weight: .semibold, design: .rounded))
-                        .foregroundStyle(.primary)
+                        .font(.system(size: 13.5, weight: .semibold))
+                        .foregroundStyle(Theme.textPrimary)
                     Text(card.detail)
-                        .font(.system(size: 12))
+                        .font(.system(size: 11.5))
                         .foregroundStyle(Theme.textSecondary)
-                        .lineLimit(2)
+                        .lineLimit(1)
                 }
                 Spacer()
                 Image(systemName: "chevron.right")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(Theme.textSecondary)
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(Theme.textTertiary)
             }
-            .padding(.horizontal, 16)
+            .padding(.horizontal, 14)
             .padding(.vertical, 12)
-            .background(
-                RoundedRectangle(cornerRadius: 12)
-                    .stroke(Color.primary.opacity(hover ? 0.15 : 0.08), lineWidth: 1)
-                    .background(RoundedRectangle(cornerRadius: 12).fill(Color.primary.opacity(hover ? 0.04 : 0.02)))
-            )
+            .glassCard(cornerRadius: 10)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .onHover { hover = $0 }
     }
 }

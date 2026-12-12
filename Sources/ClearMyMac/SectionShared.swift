@@ -8,20 +8,21 @@ struct SectionDoneView: View {
     let onDone: () -> Void
 
     var body: some View {
-        VStack(spacing: 24) {
+        VStack(spacing: 18) {
             Spacer()
             SuccessBadge()
-            VStack(spacing: 8) {
+            VStack(spacing: 6) {
                 Text("\(Theme.byteString(freed)) removed")
-                    .font(.system(size: 34, weight: .bold, design: .rounded))
-                    .foregroundStyle(Theme.textGradient)
+                    .font(.system(size: 26, weight: .bold))
+                    .monospacedDigit()
+                    .foregroundStyle(Theme.textPrimary)
                 if failed > 0 {
                     Text("\(removed) \(what) removed · \(failed) couldn't be (permission denied).")
-                        .font(.system(size: 14))
+                        .font(.system(size: 13))
                         .foregroundStyle(.orange)
                 } else {
                     Text("All \(what) removed.")
-                        .font(.system(size: 15))
+                        .font(.system(size: 13.5))
                         .foregroundStyle(Theme.textSecondary)
                 }
             }

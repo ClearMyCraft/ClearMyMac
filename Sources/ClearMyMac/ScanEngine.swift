@@ -21,7 +21,8 @@ final class ScanEngine: ObservableObject {
     @Published private(set) var results: ScanResults?
     @Published private(set) var progress: Double = 0
     @Published private(set) var progressText = ""
-    @Published var moveToTrash = true
+    @Published var searchText = ""
+    @Published var moveToTrash: Bool = UserDefaults.standard.object(forKey: IgnoreStore.defaultMoveToTrashKey) as? Bool ?? true
 
     private var task: Task<Void, Never>?
 
@@ -57,7 +58,15 @@ final class ScanEngine: ObservableObject {
 
     func open(_ category: JunkCategory?) {
         focusCategory = category
+        searchText = ""
         showOverview = false
+    }
+
+    func exclude(_ item: ScannedItem) {
+        IgnoreStore.shared.add(item.path)
+        guard var remaining = results else { return }
+        remaining.items.removeAll { IgnoreStore.shared.isExcluded($0.path) }
+        results = remaining
     }
 
     func isCategorySelected(_ category: JunkCategory) -> Bool {
@@ -161,7 +170,8 @@ final class ScanEngine: ObservableObject {
                 try await scanTask.run(sink: sink)
             }
             guard !Task.isCancelled else { return }
-            let resolved = ScanResults(items: items)
+            let filtered = items.filter { !IgnoreStore.shared.isExcluded($0.path) }
+            let resolved = ScanResults(items: filtered)
             results = resolved
             progress = 1
             phase = resolved.items.isEmpty

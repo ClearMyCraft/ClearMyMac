@@ -1,6 +1,5 @@
 import SwiftUI
 
-/// The sidebar row under the pointer, in the root view's coordinates.
 struct SidebarHint: Equatable {
     static let space = "root"
     let section: Section
@@ -9,30 +8,59 @@ struct SidebarHint: Equatable {
 
 struct SidebarView: View {
     @Binding var selection: Section
-    /// Icons only; names appear as a floating hint on hover.
     var collapsed = false
     @Binding var hint: SidebarHint?
-    /// Section whose task is running right now (shows a busy marker).
     var busySection: Section?
-    @Namespace private var selectionNamespace
+    var excludedCount: Int = 0
+    var onOpenSettings: () -> Void = {}
 
-    /// Main tools on top; the Assistant sits apart at the bottom.
-    private let mainSections: [Section] = Section.allCases.filter { $0 != .assistant }
+    private let cleanSections: [Section] = [.smartCare, .aiTools, .applications, .myClutter, .cloudCleanup]
+    private let inspectSections: [Section] = [.spaceLens, .performance, .protection]
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             header
-            VStack(spacing: 3) {
-                ForEach(mainSections) { row($0) }
+
+            ScrollView(.vertical, showsIndicators: false) {
+                VStack(alignment: .leading, spacing: 14) {
+                    group(title: "Clean", sections: cleanSections)
+                    group(title: "Inspect", sections: inspectSections)
+                }
+                .padding(.horizontal, collapsed ? 10 : 12)
+                .padding(.top, 4)
             }
-            .padding(.horizontal, collapsed ? 12 : 14)
+
             Spacer(minLength: 8)
-            row(.assistant)
-                .padding(.horizontal, collapsed ? 12 : 14)
-            footer
+            GlowDivider()
+            VStack(spacing: 2) {
+                row(.assistant)
+                settingsButton
+            }
+            .padding(.horizontal, collapsed ? 10 : 12)
+            .padding(.vertical, 10)
         }
         .frame(maxHeight: .infinity, alignment: .top)
-        .foregroundStyle(.white)
+        .background(Theme.sidebarBg)
+        .overlay(alignment: .trailing) {
+            Rectangle()
+                .fill(Theme.hairline)
+                .frame(width: 1)
+        }
+        .foregroundStyle(Theme.textPrimary)
+    }
+
+    @ViewBuilder
+    private func group(title: String, sections: [Section]) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            if !collapsed {
+                Text(title)
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(Theme.textTertiary)
+                    .padding(.horizontal, 10)
+                    .padding(.bottom, 3)
+            }
+            ForEach(sections) { row($0) }
+        }
     }
 
     private func row(_ section: Section) -> some View {
@@ -41,7 +69,6 @@ struct SidebarView: View {
             isSelected: section == selection,
             isBusy: section == busySection,
             collapsed: collapsed,
-            namespace: selectionNamespace,
             onHover: { frame in
                 if let frame {
                     hint = SidebarHint(section: section, frame: frame)
@@ -50,53 +77,56 @@ struct SidebarView: View {
                 }
             }
         ) {
-            withAnimation(.spring(response: 0.22, dampingFraction: 0.88)) {
-                selection = section
-            }
+            selection = section
         }
     }
 
     private var header: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: 10) {
             BrandMark()
-                .frame(width: 46, height: 46)
-                .shadow(color: Theme.glowPurple.opacity(0.45), radius: 8)
+                .frame(width: 28, height: 28)
             if !collapsed {
-                VStack(alignment: .leading, spacing: 0) {
-                    Text("ClearMyMac")
-                        .font(.system(size: 17, weight: .heavy, design: .rounded))
-                        .foregroundStyle(Theme.textGradient)
-                    Text("glass edition")
-                        .font(.system(size: 10, weight: .medium, design: .rounded))
-                        .foregroundStyle(.white.opacity(0.5))
-                }
-                .transition(.opacity)
+                Text("ClearMyMac")
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(Theme.textPrimary)
                 Spacer(minLength: 0)
             }
         }
         .frame(maxWidth: .infinity, alignment: collapsed ? .center : .leading)
-        .padding(.horizontal, collapsed ? 0 : 24)
-        // Room for the window's close/minimize/zoom buttons above.
-        .padding(.top, 46)
-        .padding(.bottom, 16)
+        .padding(.horizontal, collapsed ? 0 : 18)
+        .padding(.top, 40)
+        .padding(.bottom, 14)
     }
 
-    private var footer: some View {
-        HStack(spacing: 8) {
-            PulsingDot(color: .green)
-            if !collapsed {
-                Text("Local only · nothing leaves this Mac")
-                    .font(.system(size: 10, weight: .medium, design: .rounded))
-                    .foregroundStyle(.white.opacity(0.45))
-                    .lineLimit(1)
-                    .transition(.opacity)
-                Spacer(minLength: 0)
+    private var settingsButton: some View {
+        Button(action: onOpenSettings) {
+            HStack(spacing: 10) {
+                Image(systemName: "gearshape")
+                    .font(.system(size: 14, weight: .medium))
+                    .foregroundStyle(Theme.textSecondary)
+                    .frame(width: 20, height: 20)
+                if !collapsed {
+                    Text("Settings")
+                        .font(.system(size: 13, weight: .regular))
+                        .foregroundStyle(Theme.textSecondary)
+                    Spacer(minLength: 4)
+                    if excludedCount > 0 {
+                        Text("\(excludedCount) ignored")
+                            .font(.system(size: 10, weight: .medium))
+                            .foregroundStyle(Theme.textTertiary)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background(Capsule().fill(Color.white.opacity(0.06)))
+                    }
+                }
             }
+            .frame(maxWidth: .infinity, alignment: collapsed ? .center : .leading)
+            .padding(.horizontal, collapsed ? 0 : 10)
+            .padding(.vertical, 6)
+            .contentShape(Rectangle())
         }
-        .frame(maxWidth: .infinity, alignment: collapsed ? .center : .leading)
-        .padding(.horizontal, collapsed ? 0 : 24)
-        .padding(.top, 8)
-        .padding(.bottom, 14)
+        .buttonStyle(.plain)
+        .help("Settings & Exclusions (⌘,)")
     }
 }
 
@@ -105,85 +135,55 @@ private struct SidebarRow: View {
     let isSelected: Bool
     let isBusy: Bool
     let collapsed: Bool
-    let namespace: Namespace.ID
     let onHover: (CGRect?) -> Void
     let action: () -> Void
 
     @State private var hover = false
     @State private var frame: CGRect = .zero
 
-    /// Solid glyphs read as soft 3D shapes on the dark column.
-    private var glyph: String {
-        switch section {
-        case .smartCare: return "sparkles"
-        case .applications: return "shippingbox.fill"
-        case .performance: return "bolt.fill"
-        case .protection: return "hand.raised.fill"
-        case .myClutter: return "folder.fill"
-        case .spaceLens: return "magnifyingglass.circle.fill"
-        case .cloudCleanup: return "cloud.fill"
-        case .aiTools: return "brain.head.profile.fill"
-        case .assistant: return "bubble.left.and.bubble.right.fill"
-        }
-    }
-
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 16) {
-                Image(systemName: glyph)
-                    .font(.system(size: 21, weight: .semibold))
-                    .foregroundStyle(isSelected
-                        ? AnyShapeStyle(section.gradient)
-                        : AnyShapeStyle(LinearGradient(colors: [.white, Color(red: 0.80, green: 0.78, blue: 0.95)], startPoint: .top, endPoint: .bottom)))
-                    .shadow(color: isSelected ? section.glow.opacity(0.7) : .black.opacity(0.35), radius: isSelected ? 8 : 3, y: isSelected ? 0 : 2)
-                    .frame(width: 30, height: 30)
-                    .symbolEffect(.bounce, value: isSelected)
-                    .scaleEffect(hover && !isSelected ? 1.08 : 1)
+            HStack(spacing: 10) {
+                Image(systemName: section.icon)
+                    .font(.system(size: 14, weight: isSelected ? .semibold : .medium))
+                    .foregroundStyle(isSelected ? section.glow : Theme.textSecondary)
+                    .frame(width: 20, height: 20)
                     .overlay(alignment: .topTrailing) {
                         if collapsed && isBusy {
                             Circle()
                                 .fill(section.glow)
-                                .frame(width: 8, height: 8)
-                                .shadow(color: section.glow, radius: 4)
-                                .offset(x: 4, y: -4)
+                                .frame(width: 6, height: 6)
+                                .offset(x: 3, y: -2)
                         }
                     }
 
                 if !collapsed {
                     Text(section.rawValue)
-                        .font(.system(size: 16, weight: isSelected ? .semibold : .medium, design: .rounded))
-                        .foregroundStyle(isSelected ? Color.white : Color.white.opacity(0.82))
+                        .font(.system(size: 13, weight: isSelected ? .medium : .regular))
+                        .foregroundStyle(isSelected ? Color.white : Theme.textPrimary.opacity(0.84))
                         .lineLimit(1)
-                        .fixedSize()
-                        .transition(.opacity)
                     Spacer(minLength: 4)
                     if isBusy {
-                        BusyDots(color: section.glow)
+                        ProgressView()
+                            .controlSize(.mini)
                     }
                 }
             }
             .frame(maxWidth: .infinity, alignment: collapsed ? .center : .leading)
-            .padding(.horizontal, collapsed ? 0 : 14)
-            .padding(.vertical, 10)
+            .padding(.horizontal, collapsed ? 0 : 10)
+            .padding(.vertical, 6)
             .background {
                 if isSelected {
-                    RoundedRectangle(cornerRadius: 16, style: .continuous)
-                        .fill(LinearGradient(colors: [Color.white.opacity(0.13), Color.white.opacity(0.06)], startPoint: .top, endPoint: .bottom))
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                                .strokeBorder(Color.white.opacity(0.14), lineWidth: 1)
-                        )
-                        .shadow(color: .black.opacity(0.25), radius: 8, y: 3)
-                        .matchedGeometryEffect(id: "selection", in: namespace)
+                    RoundedRectangle(cornerRadius: 7, style: .continuous)
+                        .fill(Color.white.opacity(0.095))
                 } else if hover {
-                    RoundedRectangle(cornerRadius: 16, style: .continuous)
-                        .fill(Color.white.opacity(0.05))
+                    RoundedRectangle(cornerRadius: 7, style: .continuous)
+                        .fill(Color.white.opacity(0.045))
                 }
             }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .animation(.easeOut(duration: 0.12), value: hover)
         .background {
             if collapsed {
                 Color.clear
@@ -204,16 +204,9 @@ struct PulsingDot: View {
     let color: Color
 
     var body: some View {
-        ZStack {
-            Circle()
-                .fill(color.opacity(0.24))
-                .frame(width: 14, height: 14)
-            Circle()
-                .fill(color)
-                .frame(width: 8, height: 8)
-                .shadow(color: color.opacity(0.85), radius: 4)
-        }
-        .frame(width: 22, height: 22)
+        Circle()
+            .fill(color)
+            .frame(width: 7, height: 7)
     }
 }
 
@@ -221,18 +214,7 @@ struct BusyDots: View {
     let color: Color
 
     var body: some View {
-        Clock(fps: 12) { t in
-            HStack(spacing: 3) {
-                ForEach(0..<3, id: \.self) { i in
-                    let v = 0.5 + 0.5 * sin(t * 6 - Double(i) * 0.9)
-                    Circle()
-                        .fill(color)
-                        .frame(width: 4, height: 4)
-                        .scaleEffect(0.6 + 0.7 * v)
-                        .opacity(0.4 + 0.6 * v)
-                }
-            }
-        }
-        .frame(width: 22, height: 8)
+        ProgressView()
+            .controlSize(.mini)
     }
 }

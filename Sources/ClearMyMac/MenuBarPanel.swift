@@ -66,11 +66,9 @@ struct MenuBarPanel: View {
             footer
         }
         .padding(12)
-        .frame(width: 380)
-        .foregroundStyle(.white)
-        .background {
-            AuroraBackground(palette: router.section.palette)
-        }
+        .frame(width: 372)
+        .foregroundStyle(Theme.textPrimary)
+        .background(Theme.windowBg)
         .environment(\.activeSection, router.section)
         .preferredColorScheme(.dark)
         .onAppear {
@@ -104,17 +102,15 @@ struct MenuBarPanel: View {
 
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 6) {
-                    Text("Mac Health:")
-                        .font(.system(size: 19, weight: .bold, design: .rounded))
+                    Text("System:")
+                        .font(.system(size: 16, weight: .semibold))
                     Text(monitor.health.rawValue)
-                        .font(.system(size: 19, weight: .heavy, design: .rounded))
+                        .font(.system(size: 16, weight: .bold))
                         .foregroundStyle(monitor.health.color)
-                        .shadow(color: monitor.health.color.opacity(0.6), radius: 8)
-                        .contentTransition(.opacity)
                 }
                 Text(DemoMode.computerName)
-                    .font(.system(size: 12, design: .rounded))
-                    .foregroundStyle(.white.opacity(0.6))
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(Theme.textSecondary)
                     .lineLimit(1)
             }
             Spacer(minLength: 0)
@@ -162,7 +158,7 @@ struct MenuBarPanel: View {
         case .idle:
             Button("Free Up") { monitor.freeUpMemory() }
                 .buttonStyle(.plain)
-                .font(.system(size: 12, weight: .bold, design: .rounded))
+                .font(.system(size: 12, weight: .bold))
                 .foregroundStyle(LinearGradient(colors: [Theme.glowCyan, Theme.glowBlue], startPoint: .leading, endPoint: .trailing))
         case .freeing(let fraction):
             HStack(spacing: 6) {
@@ -176,12 +172,12 @@ struct MenuBarPanel: View {
                 }
                 .frame(width: 13, height: 13)
                 Text("Freeing…")
-                    .font(.system(size: 12, weight: .bold, design: .rounded))
+                    .font(.system(size: 12, weight: .bold))
                     .foregroundStyle(.white.opacity(0.8))
             }
         case .freed(let bytes):
             Label(bytes > 50 << 20 ? "\(Theme.byteString(bytes)) freed" : "Already lean", systemImage: "checkmark.circle.fill")
-                .font(.system(size: 12, weight: .bold, design: .rounded))
+                .font(.system(size: 12, weight: .bold))
                 .foregroundStyle(Color(red: 0.35, green: 0.95, blue: 0.6))
                 .transition(.scale.combined(with: .opacity))
         }
@@ -216,11 +212,11 @@ struct MenuBarPanel: View {
                 // Test result replaces the live rates until it's dismissed.
                 HStack(spacing: 4) {
                     Image(systemName: "arrow.down").foregroundStyle(Theme.glowCyan)
-                    Text(mbps(down)).font(.system(size: 13, weight: .bold, design: .rounded))
+                    Text(mbps(down)).font(.system(size: 13, weight: .bold))
                 }
                 HStack(spacing: 4) {
                     Image(systemName: "arrow.up").foregroundStyle(Theme.glowPink)
-                    Text(mbps(up)).font(.system(size: 13, weight: .bold, design: .rounded))
+                    Text(mbps(up)).font(.system(size: 13, weight: .bold))
                     Text("· \(Int(ping.rounded())) ms").foregroundStyle(.white.opacity(0.6))
                 }
             } else {
@@ -235,7 +231,7 @@ struct MenuBarPanel: View {
                 if network.canAskForName {
                     Button("Show Wi-Fi name") { network.askForName() }
                         .buttonStyle(.plain)
-                        .font(.system(size: 10, weight: .semibold, design: .rounded))
+                        .font(.system(size: 10, weight: .semibold))
                         .foregroundStyle(Theme.glowCyan.opacity(0.9))
                         .help("macOS shares Wi-Fi names only with apps allowed to use Location")
                 }
@@ -261,7 +257,7 @@ struct MenuBarPanel: View {
                 }
                 .frame(width: 13, height: 13)
                 Text("Testing…")
-                    .font(.system(size: 12, weight: .bold, design: .rounded))
+                    .font(.system(size: 12, weight: .bold))
                     .foregroundStyle(.white.opacity(0.8))
                 linkButton("Stop") { network.stopSpeedTest() }
             }
@@ -270,7 +266,7 @@ struct MenuBarPanel: View {
         case .failed(let message):
             HStack(spacing: 6) {
                 Text(message)
-                    .font(.system(size: 10, weight: .semibold, design: .rounded))
+                    .font(.system(size: 10, weight: .semibold))
                     .foregroundStyle(.orange)
                     .lineLimit(1)
                 linkButton("Retry") { network.runSpeedTest() }
@@ -281,7 +277,7 @@ struct MenuBarPanel: View {
     private func linkButton(_ title: String, action: @escaping () -> Void) -> some View {
         Button(title, action: action)
             .buttonStyle(.plain)
-            .font(.system(size: 12, weight: .bold, design: .rounded))
+            .font(.system(size: 12, weight: .bold))
             .foregroundStyle(LinearGradient(colors: [Theme.glowCyan, Theme.glowBlue], startPoint: .leading, endPoint: .trailing))
     }
 
@@ -297,7 +293,7 @@ struct MenuBarPanel: View {
                 .foregroundStyle(.white.opacity(0.7))
             if r.uptime > 7 * 86_400 {
                 Text("A restart may help")
-                    .font(.system(size: 10, design: .rounded))
+                    .font(.system(size: 10))
                     .foregroundStyle(.orange)
             }
         }
@@ -416,12 +412,12 @@ private struct MenuTile<Content: View>: View {
                     .shadow(color: tint.opacity(0.8), radius: 5)
                     .frame(width: 18)
                 Text(title)
-                    .font(.system(size: 13, weight: .bold, design: .rounded))
+                    .font(.system(size: 13, weight: .bold))
                     .lineLimit(1)
                 Spacer(minLength: 0)
                 if let badge {
                     Text(badge)
-                        .font(.system(size: 12, weight: .bold, design: .rounded))
+                        .font(.system(size: 12, weight: .bold))
                         .monospacedDigit()
                         .foregroundStyle(badgeColor)
                         .contentTransition(.numericText())
@@ -430,7 +426,7 @@ private struct MenuTile<Content: View>: View {
             VStack(alignment: .leading, spacing: 4) {
                 content
             }
-            .font(.system(size: 11, weight: .medium, design: .rounded))
+            .font(.system(size: 11, weight: .medium))
             .monospacedDigit()
             Spacer(minLength: 0)
             if let footer {
@@ -445,7 +441,7 @@ private struct MenuTile<Content: View>: View {
                     Spacer()
                     Button(label, action: run)
                         .buttonStyle(.plain)
-                        .font(.system(size: 12, weight: .bold, design: .rounded))
+                        .font(.system(size: 12, weight: .bold))
                         .foregroundStyle(LinearGradient(colors: [Theme.glowCyan, Theme.glowBlue], startPoint: .leading, endPoint: .trailing))
                 }
             }
