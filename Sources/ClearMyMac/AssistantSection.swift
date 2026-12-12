@@ -11,144 +11,187 @@ struct AssistantView: View {
     @EnvironmentObject private var clutter: ClutterEngine
     @EnvironmentObject private var cloud: CloudCleanupEngine
     @EnvironmentObject private var aiTools: AIToolsEngine
+    @EnvironmentObject private var monitor: SystemStatusMonitor
+
+    private let columns = [
+        GridItem(.flexible(), spacing: 14),
+        GridItem(.flexible(), spacing: 14),
+    ]
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                greetingCard
+            VStack(spacing: 18) {
+                heroBanner
+                    .entrance()
 
-                LazyVGrid(
-                    columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)],
-                    spacing: 12
-                ) {
-                    ForEach(assistantCards) { card in
+                LazyVGrid(columns: columns, spacing: 14) {
+                    ForEach(Array(assistantCards.enumerated()), id: \.element.id) { index, card in
                         AssistantCardView(card: card) {
-                            selection = card.section
+                            withAnimation(.spring(response: 0.26, dampingFraction: 0.86)) {
+                                selection = card.section
+                            }
                         }
+                        .entrance(delay: 0.05 + Double(index) * 0.03)
                     }
                 }
             }
-            .padding(.horizontal, 24)
-            .padding(.vertical, 20)
+            .padding(.horizontal, 28)
+            .padding(.top, 14)
+            .padding(.bottom, 26)
         }
     }
 
-    private var greetingCard: some View {
-        HStack(spacing: 14) {
+    private var heroBanner: some View {
+        HStack(spacing: 18) {
             ZStack {
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .fill(Section.smartCare.glow.opacity(0.14))
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .strokeBorder(Section.smartCare.glow.opacity(0.30), lineWidth: 1)
-                Image(systemName: "sparkles")
-                    .font(.system(size: 18, weight: .semibold))
-                    .foregroundStyle(Section.smartCare.glow)
+                Circle()
+                    .stroke(Color.white.opacity(0.10), lineWidth: 5.5)
+                Circle()
+                    .trim(from: 0, to: healthFraction)
+                    .stroke(
+                        AngularGradient(colors: [monitor.health.color.opacity(0.65), monitor.health.color], center: .center),
+                        style: StrokeStyle(lineWidth: 5.5, lineCap: .round)
+                    )
+                    .rotationEffect(.degrees(-90))
+                    .shadow(color: monitor.health.color.opacity(0.65), radius: 6)
+                Image(systemName: "laptopcomputer")
+                    .font(.system(size: 20, weight: .semibold))
+                    .foregroundStyle(monitor.health.color)
             }
-            .frame(width: 40, height: 40)
+            .frame(width: 56, height: 56)
 
-            VStack(alignment: .leading, spacing: 3) {
-                Text("System Overview")
-                    .font(.system(size: 16, weight: .semibold))
-                    .foregroundStyle(Theme.textPrimary)
-                Text(healthLine)
-                    .font(.system(size: 12.5))
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 8) {
+                    Text("\(DemoMode.computerName) · \(monitor.health.rawValue)")
+                        .font(.system(size: 19, weight: .bold))
+                        .foregroundStyle(Theme.textGradient)
+                    PulsingDot(color: monitor.health.color)
+                }
+                Text("\(Theme.byteString(monitor.reading.diskFree)) free on disk · Memory \(Int(monitor.reading.memoryPercent))% · CPU \(Int(monitor.reading.cpuPercent))%")
+                    .font(.system(size: 13))
                     .foregroundStyle(Theme.textSecondary)
+                    .monospacedDigit()
             }
-            Spacer()
-            Button("Run Smart Care") {
-                engine.startScan()
-                selection = .smartCare
+
+            Spacer(minLength: 12)
+
+            Button {
+                withAnimation(.spring(response: 0.26, dampingFraction: 0.86)) {
+                    selection = .smartCare
+                }
+                if !engine.isBusy {
+                    engine.startScan()
+                }
+            } label: {
+                Label("Run Smart Care", systemImage: "sparkles")
+                    .padding(.horizontal, 4)
             }
             .controlSize(.large)
             .buttonStyle(.glow)
         }
-        .padding(16)
-        .glassCard(cornerRadius: 10)
+        .padding(20)
+        .glassCard(cornerRadius: 20, glow: monitor.health.color)
     }
 
-    private var greeting: String {
-        let hour = Calendar.current.component(.hour, from: Date())
-        switch hour {
-        case 5..<12: return "Good morning"
-        case 12..<17: return "Good afternoon"
-        case 17..<22: return "Good evening"
-        default: return "Working late"
+    private var healthFraction: Double {
+        switch monitor.health {
+        case .excellent: return 1.0
+        case .good: return 0.78
+        case .fair: return 0.52
+        case .poor: return 0.28
         }
-    }
-
-    private var healthLine: String {
-        if case .cleaned(let freed, _) = engine.phase {
-            return "Last cleanup freed \(Theme.byteString(freed)) — a fresh scan keeps it that way."
-        }
-        if engine.phase == .review, let results = engine.results {
-            return "Smart Care found \(Theme.byteString(results.totalBytes)) cleanable — run it when you like."
-        }
-        return "Run Smart Care for a full sweep, or pick a tool below."
     }
 
     private var assistantCards: [AssistantCard] {
         [
-            AssistantCard(
-                section: .smartCare,
-                title: "Smart Care",
-                detail: smartCareDetail,
-                symbol: "sparkles"
-            ),
-            AssistantCard(
-                section: .performance,
-                title: "Performance",
-                detail: performanceDetail,
-                symbol: "speedometer"
-            ),
-            AssistantCard(
-                section: .protection,
-                title: "Protection",
-                detail: protectionDetail,
-                symbol: "shield.lefthalf.filled"
-            ),
-            AssistantCard(
-                section: .myClutter,
-                title: "My Clutter",
-                detail: clutterDetail,
-                symbol: "folder.badge.gearshape"
-            ),
-            AssistantCard(
-                section: .spaceLens,
-                title: "Space Lens",
-                detail: spaceLensDetail,
-                symbol: "circle.hexagongrid.circle"
-            ),
-            AssistantCard(
-                section: .applications,
-                title: "Applications",
-                detail: applicationsDetail,
-                symbol: "shippingbox"
-            ),
-            AssistantCard(
-                section: .cloudCleanup,
-                title: "Cloud Cleanup",
-                detail: cloudDetail,
-                symbol: "cloud"
-            ),
-            AssistantCard(
-                section: .aiTools,
-                title: "AI Tools",
-                detail: aiToolsDetail,
-                symbol: "brain.head.profile"
-            ),
+            AssistantCard(section: .smartCare, title: "Smart Care", detail: smartCareDetail, symbol: "sparkles", tint: OverviewTint.violet),
+            AssistantCard(section: .aiTools, title: "AI Tools & Worktrees", detail: aiToolsDetail, symbol: "brain.head.profile.fill", tint: OverviewTint.rose),
+            AssistantCard(section: .applications, title: "Applications", detail: applicationsDetail, symbol: "shippingbox.fill", tint: OverviewTint.ocean),
+            AssistantCard(section: .spaceLens, title: "Space Lens", detail: spaceLensDetail, symbol: "circle.hexagongrid.circle.fill", tint: OverviewTint.ocean),
+            AssistantCard(section: .myClutter, title: "My Clutter", detail: clutterDetail, symbol: "folder.fill", tint: OverviewTint.rose),
+            AssistantCard(section: .cloudCleanup, title: "Cloud Cleanup", detail: cloudDetail, symbol: "cloud.fill", tint: OverviewTint.ocean),
+            AssistantCard(section: .performance, title: "Performance", detail: performanceDetail, symbol: "bolt.fill", tint: OverviewTint.sunset),
+            AssistantCard(section: .protection, title: "Protection", detail: protectionDetail, symbol: "shield.lefthalf.filled", tint: OverviewTint.mint),
         ]
     }
 
     private var smartCareDetail: String {
         switch engine.phase {
         case .idle:
-            return "Not scanned yet — junk categories, trashes, caches, leftovers"
+            return "Caches, logs, Trash & dev toolchains ready to scan"
         case .scanning, .cleaning:
             return "Working… \(Int(engine.progress * 100))%"
         case .review:
-            return "Found \(Theme.byteString(engine.results?.totalBytes ?? 0)) in \(engine.results?.items.count ?? 0) items"
+            let bytes = engine.results?.totalBytes ?? 0
+            return "\(Theme.byteString(bytes)) ready to clean"
         case .cleaned(let freed, _):
-            return "Last cleanup freed \(Theme.byteString(freed))"
+            return "Last sweep freed \(Theme.byteString(freed))"
+        case .failed(let message):
+            return "Failed: \(message)"
+        }
+    }
+
+    private var aiToolsDetail: String {
+        switch aiTools.phase {
+        case .idle:
+            return "Claude Code, Codex, Gemini, Grok & agent worktrees"
+        case .scanning, .removing:
+            return "Working… \(Int(aiTools.progress * 100))%"
+        case .browsing:
+            let count = aiTools.results?.artifacts.count ?? 0
+            let total = aiTools.results?.totalBytes ?? 0
+            return "\(Theme.byteString(total)) across \(count) AI artifact\(count == 1 ? "" : "s")"
+        case .done(let freed, let removed, _):
+            return "Cleaned \(removed) artifact\(removed == 1 ? "" : "s") · freed \(Theme.byteString(freed))"
+        case .failed(let message):
+            return "Failed: \(message)"
+        }
+    }
+
+    private var applicationsDetail: String {
+        switch uninstaller.phase {
+        case .idle:
+            return "Uninstall apps or drop any .app to inspect leftovers"
+        default:
+            return "\(uninstaller.results?.applications.count ?? 0) apps · \(uninstaller.results?.leftovers.count ?? 0) leftover groups"
+        }
+    }
+
+    private var spaceLensDetail: String {
+        switch lens.phase {
+        case .idle:
+            return "Interactive visual map of folders filling your drive"
+        default:
+            return "Storage map ready to explore"
+        }
+    }
+
+    private var clutterDetail: String {
+        switch clutter.phase {
+        case .idle:
+            return "Large, old, and duplicate files in your home folders"
+        case .scanning, .removing:
+            return "Working…"
+        case .browsing:
+            let res = clutter.results
+            return "\(res?.largeFiles.count ?? 0) large · \(res?.oldFiles.count ?? 0) old · \(res?.duplicates.count ?? 0) duplicate groups"
+        case .done(_, let removed, _):
+            return "Removed \(removed) item\(removed == 1 ? "" : "s")"
+        case .failed(let message):
+            return "Failed: \(message)"
+        }
+    }
+
+    private var cloudDetail: String {
+        switch cloud.phase {
+        case .idle:
+            return "iCloud Drive, Dropbox, Google Drive & OneDrive caches"
+        case .scanning, .removing:
+            return "Working…"
+        case .browsing:
+            return "\(cloud.cards.count) provider\(cloud.cards.count == 1 ? "" : "s") · \(Theme.byteString(cloud.cards.map { $0.summary.localBytes }.reduce(0, +))) local"
+        case .done(_, let removed, _):
+            return "Cleared \(removed) cache item\(removed == 1 ? "" : "s")"
         case .failed(let message):
             return "Failed: \(message)"
         }
@@ -156,73 +199,31 @@ struct AssistantView: View {
 
     private var performanceDetail: String {
         switch performance.phase {
-        case .idle: return "Login items & launch agents not scanned yet"
-        case .scanning, .removing: return "Working…"
-        case .browsing: return "\(performance.results?.items.count ?? 0) startup items found"
-        case .done(_, let removed, _): return "Removed \(removed) startup item\(removed == 1 ? "" : "s")"
-        case .failed(let message): return "Failed: \(message)"
+        case .idle:
+            return "Login items, launch agents, and active memory hogs"
+        case .scanning, .removing:
+            return "Working…"
+        case .browsing:
+            let items = performance.results?.items.count ?? 0
+            let procs = performance.consumers?.processes.count ?? 0
+            return "\(items) startup item\(items == 1 ? "" : "s") · \(procs) active apps"
+        case .done(_, let removed, _):
+            return "Removed \(removed) startup item\(removed == 1 ? "" : "s")"
+        case .failed(let message):
+            return "Failed: \(message)"
         }
     }
 
     private var protectionDetail: String {
         switch protection.phase {
-        case .idle: return "Privacy traces & browser extensions not scanned yet"
-        case .scanning, .removing: return "Working…"
-        case .browsing: return "\(protection.allTraces.count) traces · \(protection.allExtensions.count) extensions"
-        case .done(_, let removed, _): return "Removed \(removed) item\(removed == 1 ? "" : "s")"
-        case .failed(let message): return "Failed: \(message)"
-        }
-    }
-
-    private var clutterDetail: String {
-        switch clutter.phase {
-        case .idle: return "Large, old and duplicate files not scanned yet"
-        case .scanning, .removing: return "Working…"
-        case .browsing:
-            let res = clutter.results
-            return "\(res?.largeFiles.count ?? 0) large · \(res?.oldFiles.count ?? 0) old · \(res?.duplicates.count ?? 0) duplicate group\(res?.duplicates.count == 1 ? "" : "s")"
-        case .done(_, let removed, _): return "Removed \(removed) item\(removed == 1 ? "" : "s")"
-        case .failed(let message): return "Failed: \(message)"
-        }
-    }
-
-    private var spaceLensDetail: String {
-        switch lens.phase {
-        case .idle: return "Map your disk to see what eats the space"
-        default: return "Map shows how your storage is laid out"
-        }
-    }
-
-    private var applicationsDetail: String {
-        switch uninstaller.phase {
-        case .idle: return "Installed apps and leftovers not scanned yet"
-        default: return "\(uninstaller.results?.applications.count ?? 0) apps · \(uninstaller.results?.leftovers.count ?? 0) leftover groups"
-        }
-    }
-
-    private var cloudDetail: String {
-        switch cloud.phase {
-        case .idle: return "Cloud providers not measured yet"
-        case .scanning, .removing: return "Working…"
-        case .browsing:
-            return "\(cloud.cards.count) provider\(cloud.cards.count == 1 ? "" : "s") · \(Theme.byteString(cloud.cards.map { $0.summary.localBytes }.reduce(0, +))) local"
-        case .done(_, let removed, _): return "Cleared \(removed) cache item\(removed == 1 ? "" : "s")"
-        case .failed(let message): return "Failed: \(message)"
-        }
-    }
-
-    private var aiToolsDetail: String {
-        switch aiTools.phase {
         case .idle:
-            return "Claude Code, ChatGPT/Codex, Gemini, Grok & agent git worktrees not scanned yet"
+            return "Local privacy traces & installed browser extensions"
         case .scanning, .removing:
-            return "Working… \(Int(aiTools.progress * 100))%"
+            return "Working…"
         case .browsing:
-            let count = aiTools.results?.artifacts.count ?? 0
-            let total = aiTools.results?.totalBytes ?? 0
-            return "Found \(Theme.byteString(total)) across \(count) AI artifact\(count == 1 ? "" : "s")"
-        case .done(let freed, let removed, _):
-            return "Cleaned \(removed) AI artifact\(removed == 1 ? "" : "s") · freed \(Theme.byteString(freed))"
+            return "\(protection.allTraces.count) traces · \(protection.allExtensions.count) extensions"
+        case .done(_, let removed, _):
+            return "Removed \(removed) item\(removed == 1 ? "" : "s")"
         case .failed(let message):
             return "Failed: \(message)"
         }
@@ -234,6 +235,7 @@ struct AssistantCard: Identifiable {
     let title: String
     let detail: String
     let symbol: String
+    let tint: [Color]
 
     var id: String { section.rawValue }
 }
@@ -241,40 +243,37 @@ struct AssistantCard: Identifiable {
 struct AssistantCardView: View {
     let card: AssistantCard
     let onOpen: () -> Void
-
     @State private var hover = false
 
     var body: some View {
         Button(action: onOpen) {
-            HStack(spacing: 12) {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .fill(card.section.glow.opacity(0.14))
-                    Image(systemName: card.section.icon)
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(card.section.glow)
-                }
-                .frame(width: 34, height: 34)
+            HStack(spacing: 14) {
+                OverviewIconTile(icon: card.symbol, tint: card.tint)
+                    .scaleEffect(hover ? 1.05 : 1.0)
 
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: 3) {
                     Text(card.title)
-                        .font(.system(size: 13.5, weight: .semibold))
+                        .font(.system(size: 15, weight: .semibold))
                         .foregroundStyle(Theme.textPrimary)
                     Text(card.detail)
-                        .font(.system(size: 11.5))
+                        .font(.system(size: 12))
                         .foregroundStyle(Theme.textSecondary)
-                        .lineLimit(1)
+                        .lineLimit(2)
+                        .multilineTextAlignment(.leading)
                 }
-                Spacer()
+                Spacer(minLength: 8)
                 Image(systemName: "chevron.right")
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(Theme.textTertiary)
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(hover ? .white : Theme.textTertiary)
+                    .offset(x: hover ? 2 : 0)
             }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 12)
-            .glassCard(cornerRadius: 10)
+            .padding(16)
+            .frame(maxWidth: .infinity, minHeight: 84, alignment: .leading)
+            .glassCard(cornerRadius: 18, glow: card.section.glow)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .animation(.spring(response: 0.25, dampingFraction: 0.75), value: hover)
+        .onHover { hover = $0 }
     }
 }

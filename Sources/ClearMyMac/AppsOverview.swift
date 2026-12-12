@@ -27,6 +27,7 @@ struct AppsOverviewView: View {
                         .entrance(delay: 0.08)
                     VStack(spacing: 16) {
                         largestCard
+                            .fixedSize(horizontal: false, vertical: true)
                             .entrance(delay: 0.14)
                         HStack(alignment: .top, spacing: 16) {
                             leftoversCard
@@ -73,20 +74,22 @@ struct AppsOverviewView: View {
     private var headline: some View {
         OverviewHeadline(
             value: "\(engine.allApps.count)",
-            label: "applications",
+            label: "apps you can manage",
             subtitle: subtitle
         ) {
             Button {
                 engine.open(.applications)
             } label: {
-                Label("Manage All Apps", systemImage: "square.grid.2x2")
+                Label("Manage All Apps", systemImage: "square.grid.2x2.fill")
+                    .padding(.horizontal, 4)
             }
             .buttonStyle(.glow)
             Button {
                 engine.startOver()
             } label: {
-                Label("Rescan", systemImage: "arrow.counterclockwise")
+                Label("Start Over", systemImage: "arrow.counterclockwise")
             }
+            .help("Back to the start page")
         }
     }
 
@@ -128,36 +131,23 @@ struct AppsOverviewView: View {
         let maxBytes = max(top.first?.bytes ?? 1, 1)
         return OverviewCard(
             icon: "chart.bar.fill",
-            tint: [Color(red: 0.25, green: 0.65, blue: 1.0), Color(red: 0.30, green: 0.90, blue: 0.85)],
+            tint: OverviewTint.ocean,
             title: "Your heaviest apps",
             detail: "The top 4 take \(Theme.byteString(top.map(\.bytes).reduce(0, +)))."
         ) {
-            VStack(spacing: 9) {
-                ForEach(top) { app in
-                    HStack(spacing: 10) {
-                        Image(nsImage: FileIcon.image(forPath: app.url.path))
-                            .resizable()
-                            .frame(width: 22, height: 22)
-                        Text(app.name)
-                            .font(.system(size: 12, weight: .semibold))
-                            .lineLimit(1)
-                            .frame(width: 120, alignment: .leading)
-                        GeometryReader { geo in
-                            Capsule()
-                                .fill(LinearGradient(colors: [Color(red: 0.25, green: 0.65, blue: 1.0), Color(red: 0.30, green: 0.90, blue: 0.85)], startPoint: .leading, endPoint: .trailing))
-                                .frame(width: max(8, geo.size.width * CGFloat(Double(app.bytes) / Double(maxBytes))))
-                                .frame(maxHeight: .infinity)
-                        }
-                        .frame(height: 7)
-                        Text(Theme.byteString(app.bytes))
-                            .font(.system(size: 11, weight: .semibold))
-                            .foregroundStyle(Theme.textSecondary)
-                            .monospacedDigit()
-                            .frame(width: 64, alignment: .trailing)
-                    }
-                }
-            }
-            .padding(.top, 4)
+            OverviewEntries(
+                entries: top.map { app in
+                    OverviewEntry(
+                        id: app.id,
+                        icon: .file(app.url.path),
+                        name: app.name,
+                        value: Theme.byteString(app.bytes),
+                        fraction: Double(app.bytes) / Double(maxBytes)
+                    )
+                },
+                tint: OverviewTint.ocean,
+                barWidth: 160
+            )
         } actions: {
             Button("Review") { engine.open(.applications, filter: .largest) }
                 .buttonStyle(.glow)

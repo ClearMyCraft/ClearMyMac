@@ -68,7 +68,7 @@ struct MenuBarPanel: View {
         .padding(12)
         .frame(width: 372)
         .foregroundStyle(Theme.textPrimary)
-        .background(Theme.windowBg)
+        .background(AuroraBackground(palette: router.section.palette))
         .environment(\.activeSection, router.section)
         .preferredColorScheme(.dark)
         .onAppear {
@@ -81,44 +81,44 @@ struct MenuBarPanel: View {
     // MARK: Header
 
     private var healthCard: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: 14) {
             ZStack {
                 Circle()
-                    .stroke(Color.white.opacity(0.08), lineWidth: 4.5)
+                    .stroke(Color.white.opacity(0.10), lineWidth: 5.5)
                 Circle()
                     .trim(from: 0, to: healthFraction)
                     .stroke(
-                        monitor.health.color,
-                        style: StrokeStyle(lineWidth: 4.5, lineCap: .round)
+                        AngularGradient(colors: [monitor.health.color.opacity(0.65), monitor.health.color], center: .center),
+                        style: StrokeStyle(lineWidth: 5.5, lineCap: .round)
                     )
                     .rotationEffect(.degrees(-90))
+                    .shadow(color: monitor.health.color.opacity(0.65), radius: 5)
                 Image(systemName: "laptopcomputer")
-                    .font(.system(size: 16, weight: .medium))
+                    .font(.system(size: 17, weight: .semibold))
                     .foregroundStyle(monitor.health.color)
             }
-            .frame(width: 44, height: 44)
+            .frame(width: 50, height: 50)
+            .animation(.spring(response: 0.7, dampingFraction: 0.8), value: healthFraction)
 
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 5) {
-                    Text("System:")
-                        .font(.system(size: 14, weight: .medium))
-                        .foregroundStyle(Theme.textSecondary)
-                    Text(monitor.health.rawValue)
-                        .font(.system(size: 14, weight: .semibold))
+                    Text("Mac Health:")
+                        .font(.system(size: 15, weight: .semibold))
                         .foregroundStyle(Theme.textPrimary)
+                    Text(monitor.health.rawValue)
+                        .font(.system(size: 15, weight: .bold))
+                        .foregroundStyle(monitor.health.color)
                 }
                 Text(DemoMode.computerName)
                     .font(.system(size: 11.5))
-                    .foregroundStyle(Theme.textTertiary)
+                    .foregroundStyle(Theme.textSecondary)
                     .lineLimit(1)
             }
             Spacer(minLength: 0)
-            Circle()
-                .fill(monitor.health.color)
-                .frame(width: 7, height: 7)
+            PulsingDot(color: monitor.health.color)
         }
-        .padding(12)
-        .glassCard(cornerRadius: 10)
+        .padding(14)
+        .glassCard(cornerRadius: 16, glow: monitor.health.color)
     }
 
     private var healthFraction: Double {
@@ -446,9 +446,9 @@ private struct MenuTile<Content: View>: View {
                 }
             }
         }
-        .padding(11)
-        .frame(maxWidth: .infinity, minHeight: 88, alignment: .topLeading)
-        .glassCard(cornerRadius: 10)
+        .padding(12)
+        .frame(maxWidth: .infinity, minHeight: 90, alignment: .topLeading)
+        .glassCard(cornerRadius: 15, glow: tint)
     }
 }
 

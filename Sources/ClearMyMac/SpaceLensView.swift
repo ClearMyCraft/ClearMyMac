@@ -6,15 +6,29 @@ import SpaceLensScanning
 struct SpaceLensView: View {
     @EnvironmentObject private var lens: SpaceLensEngine
 
-    var body: some View {
+    private var stageID: String {
         switch lens.phase {
-        case .idle: LensIntroView()
-        case .scanning: RingView(progress: lens.progress, subtitle: lens.progressText, onCancel: { lens.cancel() })
-        case .cleaning: RingView(progress: lens.progress, subtitle: lens.progressText, onCancel: nil)
-        case .mapped: LensMapView()
-        case .cleaned(let freed, let failed): LensCleanedView(freed: freed, failed: failed)
-        case .failed(let message): LensFailureView(message: message)
+        case .idle: return "idle"
+        case .scanning: return "scanning"
+        case .cleaning: return "cleaning"
+        case .mapped: return "mapped"
+        case .cleaned: return "cleaned"
+        case .failed: return "failed"
         }
+    }
+
+    var body: some View {
+        ZStack {
+            switch lens.phase {
+            case .idle: LensIntroView()
+            case .scanning: RingView(progress: lens.progress, subtitle: lens.progressText, onCancel: { lens.cancel() })
+            case .cleaning: RingView(progress: lens.progress, subtitle: lens.progressText, onCancel: nil)
+            case .mapped: LensMapView()
+            case .cleaned(let freed, let failed): LensCleanedView(freed: freed, failed: failed)
+            case .failed(let message): LensFailureView(message: message)
+            }
+        }
+        .animation(.spring(response: 0.34, dampingFraction: 0.86), value: stageID)
     }
 }
 
