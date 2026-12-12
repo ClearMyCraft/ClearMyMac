@@ -85,6 +85,13 @@ struct AppsOverviewView: View {
             }
             .buttonStyle(.glow)
             Button {
+                engine.setBrowserTab(.updates)
+                engine.open(.updates)
+            } label: {
+                Label("Updates (Opt-In)", systemImage: "arrow.down.circle")
+            }
+            .help("Opt-in update checker for non-App-Store apps (offline by default)")
+            Button {
                 engine.startOver()
             } label: {
                 Label("Start Over", systemImage: "arrow.counterclockwise")

@@ -146,6 +146,11 @@ struct ClutterOverview: View {
                 subtitle: "In Downloads, Documents, Desktop and your media folders · nothing is selected until you choose"
             ) {
                 Button {
+                    engine.open(.mediaSqueezer)
+                } label: {
+                    Label("Media Squeezer", systemImage: "film.stack")
+                }
+                Button {
                     engine.startOver()
                 } label: {
                     Label("Start Over", systemImage: "arrow.counterclockwise")
@@ -450,6 +455,11 @@ struct ProtectionOverview: View {
                         .padding(.horizontal, 6)
                 }
                 .buttonStyle(.glow)
+                Button {
+                    engine.open(.persistence)
+                } label: {
+                    Label("Persistence Audit", systemImage: "shield.lefthalf.filled")
+                }
                 Button {
                     engine.open(.scrubber)
                 } label: {

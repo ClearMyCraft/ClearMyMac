@@ -1,6 +1,7 @@
 import AppKit
 import SwiftUI
 import ScanningCore
+import ToolkitScanning
 import UninstallerScanning
 
 struct UninstallerView: View {
@@ -78,6 +79,8 @@ struct UninstallBrowserView: View {
                         leftoverRows
                     case .installers:
                         installerRows
+                    case .updates:
+                        updateRows
                     }
                 }
                 .padding(.horizontal, 28)
@@ -221,7 +224,25 @@ struct UninstallBrowserView: View {
             OverviewBackButton { engine.backToOverview() }
             VStack(alignment: .leading, spacing: 0) {
             OverviewBreadcrumb(parent: "Applications", current: engine.scopeName)
-            if engine.browserTab == .installers {
+            if engine.browserTab == .updates {
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: 8) {
+                        Text("\(engine.updateCandidates.filter(\.isUpdateAvailable).count)")
+                            .font(.system(size: 26, weight: .bold))
+                            .monospacedDigit()
+                            .foregroundStyle(Theme.textPrimary)
+                        Text("updates found · check-only by default")
+                            .font(.system(size: 12.5))
+                            .foregroundStyle(Theme.textSecondary)
+                        Text("OFFLINE BY DEFAULT · OPT-IN NETWORK")
+                            .font(.system(size: 9.5, weight: .bold))
+                            .foregroundStyle(Theme.glowCyan)
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 2.5)
+                            .background(Capsule().fill(Theme.glowCyan.opacity(0.14)))
+                    }
+                }
+            } else if engine.browserTab == .installers {
                 VStack(alignment: .leading, spacing: 2) {
                         Text(Theme.byteString(engine.installerBytes))
                             .font(.system(size: 26, weight: .bold))
@@ -261,7 +282,7 @@ struct UninstallBrowserView: View {
                 }
             }
             Spacer()
-            if engine.browserTab != .installers {
+            if engine.browserTab != .installers && engine.browserTab != .updates {
                 HStack(spacing: 6) {
                     Image(systemName: "magnifyingglass")
                         .font(.system(size: 12))
@@ -288,7 +309,17 @@ struct UninstallBrowserView: View {
             }
             VStack(alignment: .trailing, spacing: 8) {
                 HStack(spacing: 10) {
-                    if engine.browserTab == .installers {
+                    if engine.browserTab == .updates {
+                        Button {
+                            Task { await engine.checkAppUpdatesOptIn() }
+                        } label: {
+                            Label(engine.isCheckingUpdates ? "Checking…" : "Check Without Installing", systemImage: "arrow.triangle.2.circlepath")
+                                .padding(.horizontal, 6)
+                        }
+                        .controlSize(.large)
+                        .buttonStyle(.glow)
+                        .disabled(engine.isCheckingUpdates)
+                    } else if engine.browserTab == .installers {
                         Button(engine.installerSelection.count == engine.installers.count ? "Deselect All" : "Select All") {
                             engine.selectAllInstallers(engine.installerSelection.count != engine.installers.count)
                         }
@@ -370,6 +401,104 @@ struct UninstallBrowserView: View {
         }
     }
 
+    @AppStorage(AppUpdaterScanner.optInDefaultsKey) private var optInUpdaterEnabled = false
+
+    @ViewBuilder
+    private var updateRows: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Toggle("Allow Opt-In Network Update Checks (Appcast XML Feeds & Homebrew Casks)", isOn: $optInUpdaterEnabled)
+                    .toggleStyle(.glassCheck)
+                    .font(.system(size: 12.5, weight: .semibold))
+                Spacer()
+                Button("Refresh Local App List (Offline)") {
+                    engine.refreshLocalUpdaterInventory()
+                }
+                .buttonStyle(.glassPill)
+                .controlSize(.small)
+            }
+            Text(engine.updaterStatusMessage ?? "All other ClearMyMac scanners remain 100% offline. Nothing is ever downloaded or installed automatically.")
+                .font(.system(size: 11.5))
+                .foregroundStyle(Theme.textSecondary)
+        }
+        .padding(14)
+        .glassCard(cornerRadius: 10, glow: Theme.glowCyan)
+
+        if engine.updateCandidates.isEmpty {
+            VStack(spacing: 10) {
+                Spacer().frame(height: 30)
+                Image(systemName: "arrow.down.app")
+                    .font(.system(size: 38))
+                    .foregroundStyle(Theme.textTertiary)
+                Text("Click Refresh Local App List (Offline) or Check Without Installing")
+                    .foregroundStyle(Theme.textSecondary)
+            }
+        }
+
+        ForEach(engine.updateCandidates) { item in
+            HStack(spacing: 12) {
+                Image(nsImage: FileIcon.image(forPath: item.appURL.path))
+                    .resizable()
+                    .frame(width: 32, height: 32)
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack(spacing: 6) {
+                        Text(item.appName)
+                            .font(.system(size: 13.5, weight: .semibold))
+                        Text(item.channel.rawValue)
+                            .font(.system(size: 9.5, weight: .semibold))
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background(Capsule().fill(Color.white.opacity(0.10)))
+                            .foregroundStyle(Theme.textSecondary)
+                        if item.isUpdateAvailable, let latest = item.availableVersion {
+                            Text("\(item.currentVersion) → \(latest)")
+                                .font(.system(size: 10, weight: .bold))
+                                .padding(.horizontal, 7)
+                                .padding(.vertical, 2)
+                                .background(Capsule().fill(Theme.glowCyan.opacity(0.18)))
+                                .foregroundStyle(Theme.glowCyan)
+                        } else {
+                            Text("v\(item.currentVersion)")
+                                .font(.system(size: 10.5))
+                                .foregroundStyle(Theme.textTertiary)
+                        }
+                    }
+                    if let notes = item.releaseNotesSummary, !notes.isEmpty {
+                        Text(notes)
+                            .font(.system(size: 11))
+                            .foregroundStyle(Theme.textSecondary)
+                            .lineLimit(2)
+                    } else {
+                        Text("Why safe: \(item.safetyReason)")
+                            .font(.system(size: 10.5))
+                            .foregroundStyle(Theme.textTertiary)
+                            .lineLimit(1)
+                    }
+                }
+                Spacer()
+                if item.isUpdateAvailable {
+                    if item.caskToken != nil {
+                        Button("Upgrade Cask") {
+                            Task { await engine.upgradeBrewCask(item) }
+                        }
+                        .buttonStyle(.glow)
+                        .controlSize(.small)
+                        .disabled(engine.isCheckingUpdates)
+                    } else if let url = item.downloadOrReleaseURL {
+                        Button("Release Page ↗") {
+                            NSWorkspace.shared.open(url)
+                        }
+                        .buttonStyle(.glassPill)
+                        .controlSize(.small)
+                    }
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 9)
+            .glassCard(cornerRadius: 10)
+        }
+    }
+
     @ViewBuilder
     private var installerRows: some View {
         ForEach(engine.installers) { file in
@@ -401,7 +530,9 @@ struct UninstallBrowserView: View {
                 .font(.caption)
                 .toggleStyle(.glassCheck)
             Spacer()
-            Text(engine.browserTab == .installers
+            Text(engine.browserTab == .updates
+                ? "Opt-in check-only mode · zero background network activity when closed"
+                : engine.browserTab == .installers
                 ? "\(engine.installerSelection.count) selected · \(Theme.byteString(engine.selectedInstallerBytes))"
                 : engine.browserTab == .applications
                 ? (engine.appSelection.isEmpty

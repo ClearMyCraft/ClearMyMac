@@ -13,17 +13,61 @@
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>0.1.0</string>
+	<string>0.2.0</string>
 	<key>CFBundleVersion</key>
-	<string>1</string>
+	<string>2</string>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>en</string>
+	<key>CFBundleLocalizations</key>
+	<array>
+		<string>en</string>
+		<string>es</string>
+		<string>de</string>
+		<string>fr</string>
+		<string>ja</string>
+		<string>zh-Hans</string>
+	</array>
 	<key>NSLocationUsageDescription</key>
 	<string>macOS only shares your Wi-Fi network's name with apps allowed to use Location. ClearMyMac shows the name in its menu bar panel and never stores or sends it.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>macOS only shares your Wi-Fi network's name with apps allowed to use Location. ClearMyMac shows the name in its menu bar panel and never stores or sends it.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>ClearMyMac analyzes burst and visually similar photos 100% on-device when you explicitly scan your Apple Photos Library, moving any chosen duplicates to Photos Recently Deleted.</string>
+	<key>NSServices</key>
+	<array>
+		<dict>
+			<key>NSMenuItem</key>
+			<dict>
+				<key>default</key>
+				<string>Inspect in ClearMyMac Space Lens</string>
+			</dict>
+			<key>NSMessage</key>
+			<string>inspectInSpaceLens</string>
+			<key>NSPortName</key>
+			<string>ClearMyMac</string>
+			<key>NSSendFileTypes</key>
+			<array>
+				<string>public.folder</string>
+			</array>
+		</dict>
+		<dict>
+			<key>NSMenuItem</key>
+			<dict>
+				<key>default</key>
+				<string>Uninstall with ClearMyMac</string>
+			</dict>
+			<key>NSMessage</key>
+			<string>uninstallWithClearMyMac</string>
+			<key>NSPortName</key>
+			<string>ClearMyMac</string>
+			<key>NSSendFileTypes</key>
+			<array>
+				<string>com.apple.application-bundle</string>
+			</array>
+		</dict>
+	</array>
 	<key>CFBundleIconFile</key>
 	<string>AppIcon</string>
-	<key>CFBundleDevelopmentRegion</key>
-	<string>en</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>14.0</string>
 	<key>LSApplicationCategoryType</key>

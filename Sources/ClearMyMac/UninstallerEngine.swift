@@ -3,6 +3,7 @@ import SwiftUI
 import AppKit
 import ScanningCore
 import UninstallerScanning
+import ToolkitScanning
 import CoreServices
 import CleaningCore
 
@@ -43,6 +44,10 @@ final class UninstallerEngine: ObservableObject {
     /// Disk images and installer packages left in Downloads / Desktop.
     @Published private(set) var installers: [InstallerFile] = []
     @Published private(set) var installerSelection = Set<String>()
+    /// Opt-in non-App-Store update inventory (local by default; network check strictly opt-in).
+    @Published private(set) var updateCandidates: [AppUpdateCandidate] = []
+    @Published private(set) var isCheckingUpdates = false
+    @Published private(set) var updaterStatusMessage: String?
 
     enum AppFilter: Equatable {
         case all, unused, largest
@@ -63,6 +68,7 @@ final class UninstallerEngine: ObservableObject {
         case applications = "Applications"
         case leftovers = "Leftovers"
         case installers = "Installers"
+        case updates = "Updates (Opt-In)"
         var id: String { rawValue }
     }
 
@@ -89,6 +95,8 @@ final class UninstallerEngine: ObservableObject {
         })
         installers = DemoData.installers
         installerSelection = Set(installers.map(\.id))
+        updateCandidates = DemoData.appUpdates
+        updaterStatusMessage = "Demo preview · In live use, update checks stay offline unless you explicitly opt in."
         insightsReady = true
         protectedAppCount = 0
         expandedApps = []
@@ -274,6 +282,7 @@ final class UninstallerEngine: ObservableObject {
         switch browserTab {
         case .leftovers: return "Leftovers"
         case .installers: return "Installers"
+        case .updates: return "App Updates (Opt-In)"
         case .applications:
             switch appFilter {
             case .all: return "All apps"
@@ -724,5 +733,72 @@ final class UninstallerEngine: ObservableObject {
 
     func setBrowserTab(_ tab: BrowserTab) {
         browserTab = tab
+        if tab == .updates && updateCandidates.isEmpty && !DemoMode.isEnabled {
+            refreshLocalUpdaterInventory()
+        }
+    }
+
+    func refreshLocalUpdaterInventory() {
+        guard !DemoMode.isEnabled else {
+            updateCandidates = DemoData.appUpdates
+            return
+        }
+        Task {
+            let inventory = await Task.detached(priority: .userInitiated) {
+                AppUpdaterScanner().scanLocalInventory()
+            }.value
+            self.updateCandidates = inventory
+            self.updaterStatusMessage = "Loaded \(inventory.count) non-system apps locally (0 network calls). Enable Opt-In Network to check versions."
+        }
+    }
+
+    func checkAppUpdatesOptIn() async {
+        guard !isCheckingUpdates else { return }
+        if DemoMode.isEnabled {
+            updateCandidates = DemoData.appUpdates
+            updaterStatusMessage = "Found \(updateCandidates.filter(\.isUpdateAvailable).count) available updates (check-only preview)."
+            return
+        }
+        let optedIn = UserDefaults.standard.bool(forKey: AppUpdaterScanner.optInDefaultsKey)
+        guard optedIn else {
+            updaterStatusMessage = "Opt-In Network is currently OFF. Enable the consent switch first to check release feeds."
+            return
+        }
+
+        isCheckingUpdates = true
+        updaterStatusMessage = "Checking release feeds & Homebrew Casks (read-only, nothing will be installed)…"
+        let currentInventory: [AppUpdateCandidate]
+        if updateCandidates.isEmpty {
+            currentInventory = await Task.detached(priority: .userInitiated) {
+                AppUpdaterScanner().scanLocalInventory()
+            }.value
+        } else {
+            currentInventory = updateCandidates
+        }
+
+        do {
+            let scanner = AppUpdaterScanner()
+            let checked = try await scanner.checkUpdates(for: currentInventory, optInNetworkConsent: optedIn)
+            self.updateCandidates = checked
+            let count = checked.filter(\.isUpdateAvailable).count
+            self.updaterStatusMessage = count == 0
+                ? "All checked apps are up to date (0 installs performed)."
+                : "Found \(count) update\(count == 1 ? "" : "s") available — check-only mode never installs automatically."
+        } catch {
+            self.updaterStatusMessage = error.localizedDescription
+        }
+        isCheckingUpdates = false
+    }
+
+    func upgradeBrewCask(_ candidate: AppUpdateCandidate) async {
+        guard let token = candidate.caskToken, !DemoMode.isEnabled else { return }
+        isCheckingUpdates = true
+        updaterStatusMessage = "Upgrading \(candidate.appName) via Homebrew Cask (\(token))…"
+        let res = await AppUpdaterScanner.upgradeBrewCask(token: token)
+        updaterStatusMessage = res.message
+        isCheckingUpdates = false
+        if res.ok {
+            await checkAppUpdatesOptIn()
+        }
     }
 }

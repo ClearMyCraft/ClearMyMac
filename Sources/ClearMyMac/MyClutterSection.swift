@@ -12,6 +12,7 @@ final class ClutterEngine: ObservableObject {
         case duplicates = "Duplicates"
         case projectPurge = "Dev Build Folders"
         case similarPhotos = "Similar Photos"
+        case mediaSqueezer = "Media Squeezer"
 
         var id: String { rawValue }
     }
@@ -31,6 +32,9 @@ final class ClutterEngine: ObservableObject {
     @Published private(set) var results: ClutterScanResults?
     @Published private(set) var projectArtifacts: [PurgableProjectArtifact] = []
     @Published private(set) var similarPhotoClusters: [SimilarPhotoCluster] = []
+    @Published private(set) var squeezableMedia: [SqueezableMediaItem] = []
+    @Published private(set) var mediaSqueezeStatus: String?
+    @Published private(set) var isScanningPhotosLibrary = false
     @Published private(set) var customProjectRoots: [URL] = []
     @Published private(set) var selectedFiles = Set<String>()
     @Published private(set) var selectedGroups = Set<String>()
@@ -60,6 +64,7 @@ final class ClutterEngine: ObservableObject {
         results = demo
         projectArtifacts = DemoData.projectPurge
         similarPhotoClusters = DemoData.similarPhotos
+        squeezableMedia = DemoData.squeezableMedia
         selectedFiles = []
         selectedGroups = Set(demo.duplicates.map(\.id))
         selectedProjectIDs = Set(projectArtifacts.filter(\.isDefaultSelected).map(\.id))
@@ -75,6 +80,8 @@ final class ClutterEngine: ObservableObject {
         results = nil
         projectArtifacts = []
         similarPhotoClusters = []
+        squeezableMedia = []
+        mediaSqueezeStatus = nil
         selectedFiles = []
         selectedGroups = []
         selectedProjectIDs = []
@@ -105,8 +112,11 @@ final class ClutterEngine: ObservableObject {
             async let photoTask = offMain {
                 await PhotoSimilarityScanner().scan(sink: photoSink)
             }
+            async let mediaTask = offMain {
+                await MediaSqueezer().scan()
+            }
 
-            let (outcome, projectsFound, photosFound) = await (clutterTask, projectTask, photoTask)
+            let (outcome, projectsFound, photosFound, mediaFound) = await (clutterTask, projectTask, photoTask, mediaTask)
             guard !Task.isCancelled else { return }
 
             let filtered = ClutterScanResults(
@@ -126,6 +136,7 @@ final class ClutterEngine: ObservableObject {
             self.results = filtered
             self.projectArtifacts = filteredProjects
             self.similarPhotoClusters = filteredPhotos
+            self.squeezableMedia = mediaFound.filter { !IgnoreStore.shared.isExcluded($0.url) }
             self.selectedFiles = []
             self.selectedGroups = Set(filtered.duplicates.map(\.id))
             // Only projects untouched 30+ days AND clean in Git are selected by default
@@ -160,6 +171,8 @@ final class ClutterEngine: ObservableObject {
         results = nil
         projectArtifacts = []
         similarPhotoClusters = []
+        squeezableMedia = []
+        mediaSqueezeStatus = nil
         selectedFiles = []
         selectedGroups = []
         selectedProjectIDs = []
@@ -251,6 +264,8 @@ final class ClutterEngine: ObservableObject {
             selectedPhotoIDs = enabled
                 ? Set(similarPhotoClusters.flatMap { $0.members.filter { !$0.isBestShot }.map(\.id) })
                 : []
+        case .mediaSqueezer:
+            break
         }
     }
 
@@ -262,7 +277,7 @@ final class ClutterEngine: ObservableObject {
         switch tab {
         case .large: return results?.largeFiles ?? []
         case .old: return results?.oldFiles ?? []
-        case .duplicates, .projectPurge, .similarPhotos: return []
+        case .duplicates, .projectPurge, .similarPhotos, .mediaSqueezer: return []
         }
     }
 
@@ -320,18 +335,45 @@ final class ClutterEngine: ObservableObject {
                 safetyReason: proj.safetyReason
             ))
         }
+        var photoKitIDsToDelete: [String] = []
         for photo in scopePhotoMembers where selectedPhotoIDs.contains(photo.id) {
-            targets.append(RemovalTarget(
-                url: photo.url,
-                bytes: photo.bytes,
-                safetyReason: "Visually similar burst/duplicate photo; sharpest Best Shot in cluster stays untouched."
-            ))
+            if let assetID = photo.photoKitAssetID {
+                photoKitIDsToDelete.append(assetID)
+            } else {
+                targets.append(RemovalTarget(
+                    url: photo.url,
+                    bytes: photo.bytes,
+                    safetyReason: "Visually similar burst/duplicate photo; sharpest Best Shot in cluster stays untouched."
+                ))
+            }
         }
-        guard !targets.isEmpty, !DemoMode.isEnabled else { return }
+        guard (!targets.isEmpty || !photoKitIDsToDelete.isEmpty), !DemoMode.isEnabled else { return }
 
         phase = .removing
         progressText = "Cleaning up…"
         progress = 0
+
+        var photoKitRemovedCount = 0
+        var photoKitFreedBytes: Int64 = 0
+        if !photoKitIDsToDelete.isEmpty {
+            let matchingBytes = scopePhotoMembers
+                .filter { if let id = $0.photoKitAssetID { return photoKitIDsToDelete.contains(id) } else { return false } }
+                .map(\.bytes)
+                .reduce(0, +)
+            if let deleted = try? await PhotoSimilarityScanner.deletePhotoKitAssets(localIdentifiers: photoKitIDsToDelete) {
+                photoKitRemovedCount = deleted
+                photoKitFreedBytes = matchingBytes
+                let removedIDSet = Set(photoKitIDsToDelete)
+                selectedPhotoIDs.subtract(removedIDSet)
+                applyRemovedPaths(removedIDSet)
+            }
+        }
+
+        if targets.isEmpty {
+            phase = .done(freed: photoKitFreedBytes, removed: photoKitRemovedCount, failed: 0)
+            applyProgress(1, "Done")
+            return
+        }
         let sink = ProgressSink { [weak self] fraction, text in
             await MainActor.run { self?.applyProgress(fraction, text) }
         }
@@ -348,8 +390,51 @@ final class ClutterEngine: ObservableObject {
         selectedPhotoIDs.subtract(removedPaths)
         applyRemovedPaths(removedPaths)
 
-        phase = .done(freed: outcome.freed, removed: removedPaths.count, failed: failedPaths.count)
+        phase = .done(
+            freed: outcome.freed + photoKitFreedBytes,
+            removed: removedPaths.count + photoKitRemovedCount,
+            failed: failedPaths.count
+        )
         applyProgress(1, "Done")
+    }
+
+    func scanApplePhotosLibraryOptIn() {
+        guard !isScanningPhotosLibrary, !DemoMode.isEnabled else { return }
+        isScanningPhotosLibrary = true
+        Task {
+            let sink = ProgressSink { _, _ in }
+            let clusters = await offMain {
+                await PhotoSimilarityScanner().scanApplePhotosLibrary(sink: sink)
+            }
+            var existingIDs = Set(self.similarPhotoClusters.map(\.id))
+            for cluster in clusters where existingIDs.insert(cluster.id).inserted {
+                self.similarPhotoClusters.append(cluster)
+                for member in cluster.members where !member.isBestShot {
+                    self.selectedPhotoIDs.insert(member.id)
+                }
+            }
+            self.isScanningPhotosLibrary = false
+        }
+    }
+
+    func squeezeSingleMedia(_ item: SqueezableMediaItem) {
+        if DemoMode.isEnabled {
+            mediaSqueezeStatus = "Demo preview · In live use, \(item.name) compresses on-device and moves the untouched original to macOS Trash."
+            return
+        }
+        mediaSqueezeStatus = "Compressing \(item.name) on-device (original backed up to Trash)…"
+        Task {
+            do {
+                let outcome = try await Task.detached(priority: .userInitiated) {
+                    try await MediaSqueezer().squeeze(item)
+                }.value
+                self.squeezableMedia.removeAll { $0.id == item.id }
+                self.mediaSqueezeStatus = "Saved \(Theme.byteString(outcome.savedBytes)) on \(item.name) — original moved safely to macOS Trash."
+                SoundFX.play(.success)
+            } catch {
+                self.mediaSqueezeStatus = error.localizedDescription
+            }
+        }
     }
 
     private func applyRemovedPaths(_ removed: Set<String>) {
@@ -438,12 +523,16 @@ private struct ClutterBrowserView: View {
                         projectPurgeRows
                     case .similarPhotos:
                         similarPhotoRows
+                    case .mediaSqueezer:
+                        mediaSqueezerRows
                     }
                 }
                 .padding(.horizontal, 28)
                 .padding(.vertical, 12)
             }
-            ClutterFooter(pendingRemove: $pendingRemove)
+            if engine.tab != .mediaSqueezer {
+                ClutterFooter(pendingRemove: $pendingRemove)
+            }
         }
         .confirmationDialog(
             "Remove \(engine.selectedCount) item\(engine.selectedCount == 1 ? "" : "s") from \(engine.tab.rawValue)?",
@@ -520,11 +609,90 @@ private struct ClutterBrowserView: View {
 
     @ViewBuilder
     private var similarPhotoRows: some View {
+        HStack {
+            Text("Scans ~/Pictures, Desktop & Downloads offline. Optionally include your macOS Apple Photos Library via PhotoKit.")
+                .font(.system(size: 12))
+                .foregroundStyle(Theme.textSecondary)
+            Spacer()
+            Button(engine.isScanningPhotosLibrary ? "Scanning Photos Library…" : "Include Apple Photos Library") {
+                engine.scanApplePhotosLibraryOptIn()
+            }
+            .buttonStyle(.glassPill)
+            .controlSize(.small)
+            .disabled(engine.isScanningPhotosLibrary)
+        }
+        .padding(.bottom, 4)
+
         if engine.similarPhotoClusters.isEmpty {
             ClutterEmptyView(text: "No visually similar photo bursts found in ~/Pictures, Desktop, or Downloads")
         }
         ForEach(engine.similarPhotoClusters) { cluster in
             SimilarPhotoClusterCard(cluster: cluster)
+        }
+    }
+
+    @ViewBuilder
+    private var mediaSqueezerRows: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("Shrink oversized images (ImageIO) and high-bitrate videos (hardware HEVC) 100% on-device. Every untouched original is moved to macOS Trash first and logged in Cleanup History.")
+                .font(.system(size: 12))
+                .foregroundStyle(Theme.textSecondary)
+            if let status = engine.mediaSqueezeStatus {
+                Text(status)
+                    .font(.system(size: 11.5, weight: .semibold))
+                    .foregroundStyle(Theme.glowCyan)
+            }
+        }
+        .padding(.bottom, 6)
+
+        if engine.squeezableMedia.isEmpty {
+            ClutterEmptyView(text: "No oversized unoptimized images or high-bitrate videos found in ~/Pictures, ~/Movies, Desktop, or Downloads")
+        }
+        ForEach(engine.squeezableMedia) { item in
+            HStack(spacing: 12) {
+                Image(systemName: item.kind == .video ? "film.fill" : "photo.badge.arrow.down.fill")
+                    .font(.system(size: 18, weight: .semibold))
+                    .foregroundStyle(Theme.glowPurple)
+                    .frame(width: 30, height: 30)
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: 6) {
+                        Text(item.name)
+                            .font(.system(size: 13, weight: .semibold))
+                        Text(item.dimensionsDescription)
+                            .font(.system(size: 9.5, weight: .semibold))
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background(Capsule().fill(Color.white.opacity(0.10)))
+                            .foregroundStyle(Theme.textSecondary)
+                    }
+                    Text("Why safe: \(item.safetyReason)")
+                        .font(.system(size: 10.5))
+                        .foregroundStyle(Theme.textSecondary)
+                        .lineLimit(1)
+                    Text(item.url.path.replacingOccurrences(of: DemoMode.homePath, with: "~"))
+                        .font(.system(size: 10))
+                        .foregroundStyle(Theme.textTertiary)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                }
+                Spacer()
+                VStack(alignment: .trailing, spacing: 2) {
+                    Text(Theme.byteString(item.originalBytes))
+                        .font(.system(size: 12.5, weight: .semibold))
+                        .monospacedDigit()
+                    Text("Save ~\(Theme.byteString(item.estimatedSavedBytes))")
+                        .font(.system(size: 10.5, weight: .semibold))
+                        .foregroundStyle(Theme.glowCyan)
+                }
+                Button("Squeeze") {
+                    engine.squeezeSingleMedia(item)
+                }
+                .buttonStyle(.glow)
+                .controlSize(.small)
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 9)
+            .glassCard(cornerRadius: 10)
         }
     }
 }
@@ -741,6 +909,8 @@ private struct ClutterHeader: View {
             return Theme.byteString(engine.projectArtifacts.map(\.bytes).reduce(0, +))
         case .similarPhotos:
             return Theme.byteString(engine.similarPhotoClusters.map(\.reclaimableBytes).reduce(0, +))
+        case .mediaSqueezer:
+            return Theme.byteString(engine.squeezableMedia.map(\.estimatedSavedBytes).reduce(0, +))
         }
     }
 
@@ -751,6 +921,7 @@ private struct ClutterHeader: View {
         case .duplicates: return "wasted by exact duplicate copies"
         case .projectPurge: return "in rebuildable node_modules, target, .venv, .next & Pods folders"
         case .similarPhotos: return "in visually similar burst & near-duplicate photos (64-bit dHash)"
+        case .mediaSqueezer: return "estimated savings from on-device ImageIO & hardware HEVC compression"
         }
     }
 }

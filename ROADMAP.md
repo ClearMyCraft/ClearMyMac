@@ -14,16 +14,19 @@ ClearMyMac is built in public under the [**Clear My Craft**](https://clearmycraf
 ### 2. Protection, History & System Data Transparency
 - [x] Plain-language `"System Data"` explainer with macOS known-bug detectors (4K Aerial caches, staged `/Library/Updates`, diagnostic reports, CloudDocs staging)
 - [x] Cleanup History ledger with 1-click Restore from Trash, `.txt` audit export, and Storage Trend deltas
-- [ ] Integrate transparent open-source malware/adware scanning rules (YARA / community macOS adware persistence signatures across `LaunchAgents`, `LaunchDaemons`, configuration profiles, and browser hijacks) running 100% offline
+- [x] Transparent 100% offline adware & persistence scanner across `LaunchAgents`, `LaunchDaemons`, configuration profiles, PAC proxies, and browser policy overrides (`AdwarePersistenceScanner`)
+- [x] Opt-in non-App-Store update checker (Appcast XML feeds & Homebrew Casks, off by default, check-only without auto-installing)
 
 ### 3. Automation & macOS Integration
 - [x] Opt-in, ultra-lightweight scheduled preview reminders & low-storage alerts (`LaunchAgent`, zero persistent root daemons, never deletes unattended)
 - [x] Zero-polling `O_EVTONLY` Trash Sentinel detecting newly trashed `.app` bundles for leftover `~/Library` cleanup
-- [ ] Finder Quick Action / Finder Extension ("Inspect in Space Lens" / "Uninstall with Leftovers")
+- [x] Finder Quick Actions & `NSServices` integration ("Inspect in ClearMyMac Space Lens" & "Uninstall with ClearMyMac")
+- [x] Direct Apple Photos Library (`PhotoKit`) burst similarity scanning & on-device `MediaSqueezer` (`ImageIO` + hardware `HEVC`)
 - [ ] Native macOS **Shortcuts** & App Intents support
 
 ### 4. Global Localization & Accessibility
-- [ ] Externalize UI strings Catalog (`Localizable.xcstrings`) for community translations (European, CJK, Arabic/Persian/Hebrew RTL, Indic, and Latin American locales)
+- [x] Live 6-language UI localization (`en`, `es`, `de`, `fr`, `ja`, `zh-Hans`) with automatic macOS locale detection & instant override
+- [ ] Expand community translations to additional RTL and European/Indic locales
 - [ ] Comprehensive VoiceOver rotor labels, keyboard-only traversal across Space Lens trees, and Reduced Motion / Increase Contrast audits
 
 ---

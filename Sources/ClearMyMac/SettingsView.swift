@@ -1,12 +1,16 @@
 import AppKit
 import SwiftUI
+import ToolkitScanning
 
 struct SettingsView: View {
     @ObservedObject private var ignoreStore = IgnoreStore.shared
     @ObservedObject private var scheduleManager = ScheduleManager.shared
     @ObservedObject private var trashSentinel = TrashSentinel.shared
+    @ObservedObject private var finderIntegration = FinderIntegrationManager.shared
+    @ObservedObject private var localizer = AppLocalizer.shared
     @AppStorage(IgnoreStore.defaultMoveToTrashKey) private var defaultMoveToTrash = true
     @AppStorage(SoundFX.enabledKey) private var soundEnabled = false
+    @AppStorage(AppUpdaterScanner.optInDefaultsKey) private var optInUpdaterEnabled = false
     @State private var tab: SettingsTab = .general
 
     enum SettingsTab: String, CaseIterable, Identifiable {
@@ -14,6 +18,16 @@ struct SettingsView: View {
         case schedule = "Schedule & Alerts"
         case exclusions = "Exclusions"
         var id: String { rawValue }
+
+        @MainActor
+        var localizedLabel: String {
+            let loc = AppLocalizer.shared
+            switch self {
+            case .general: return loc.t("settings.general")
+            case .schedule: return loc.t("settings.schedule")
+            case .exclusions: return loc.t("settings.exclusions")
+            }
+        }
     }
 
     var body: some View {
@@ -21,12 +35,12 @@ struct SettingsView: View {
             HStack(spacing: 8) {
                 Picker("", selection: $tab) {
                     ForEach(SettingsTab.allCases) { item in
-                        Text(item.rawValue).tag(item)
+                        Text(item.localizedLabel).tag(item)
                     }
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
-                .frame(width: 360)
+                .frame(width: 400)
             }
             .padding(.vertical, 14)
 
@@ -41,35 +55,55 @@ struct SettingsView: View {
                 exclusionsPane
             }
         }
-        .frame(width: 560, height: 420)
+        .frame(width: 580, height: 470)
         .background(Theme.windowBg)
         .preferredColorScheme(.dark)
     }
 
     private var generalPane: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            VStack(alignment: .leading, spacing: 10) {
-                Text("Safety & Cleanup")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(Theme.textPrimary)
+        VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    Text("Safety & Cleanup")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(Theme.textPrimary)
+                    Spacer()
+                    HStack(spacing: 6) {
+                        Text(localizer.t("settings.language"))
+                            .font(.system(size: 11.5))
+                            .foregroundStyle(Theme.textSecondary)
+                        Picker("", selection: $localizer.selectedLanguage) {
+                            ForEach(AppLanguage.allCases) { lang in
+                                Text(lang.displayName).tag(lang)
+                            }
+                        }
+                        .labelsHidden()
+                        .frame(width: 145)
+                    }
+                }
 
                 Toggle("Move items to macOS Trash by default (recommended)", isOn: $defaultMoveToTrash)
                     .toggleStyle(.glassCheck)
                     .font(.system(size: 12.5))
                     .foregroundStyle(Theme.textPrimary)
 
-                Text("Cleaned caches, leftovers, and files move to Trash first and are logged in Cleanup History for 1-click restore.")
+                Text("Cleaned caches, leftovers, and compressed originals move to Trash first and are logged in Cleanup History for 1-click restore.")
                     .font(.system(size: 11.5))
                     .foregroundStyle(Theme.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            .padding(14)
+            .padding(13)
             .frame(maxWidth: .infinity, alignment: .leading)
             .glassCard(cornerRadius: 10)
 
-            VStack(alignment: .leading, spacing: 10) {
-                Text("Trash Leftover Monitor & Interface")
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Finder Integration, Sentinel & Interface")
                     .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(Theme.textPrimary)
+
+                Toggle(localizer.t("settings.finderQuickActions"), isOn: $finderIntegration.isQuickActionsInstalled)
+                    .toggleStyle(.glassCheck)
+                    .font(.system(size: 12.5))
                     .foregroundStyle(Theme.textPrimary)
 
                 Toggle("Detect ~/Library leftovers when an app is moved to Trash", isOn: $trashSentinel.isEnabled)
@@ -81,21 +115,50 @@ struct SettingsView: View {
                     .toggleStyle(.glassCheck)
                     .font(.system(size: 12.5))
                     .foregroundStyle(Theme.textPrimary)
+
+                if let finderMsg = finderIntegration.statusMessage {
+                    Text(finderMsg)
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(Theme.glowCyan)
+                }
             }
-            .padding(14)
+            .padding(13)
             .frame(maxWidth: .infinity, alignment: .leading)
             .glassCard(cornerRadius: 10)
 
-            Spacer()
+            VStack(alignment: .leading, spacing: 6) {
+                HStack {
+                    Text("Opt-In Non-App-Store Update Checker")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(Theme.textPrimary)
+                    Spacer()
+                    Text(localizer.t("badge.offlineByDefault"))
+                        .font(.system(size: 9.5, weight: .bold))
+                        .foregroundStyle(Theme.glowCyan)
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 2.5)
+                        .background(Capsule().fill(Theme.glowCyan.opacity(0.14)))
+                }
+
+                Toggle(localizer.t("settings.optInUpdater"), isOn: $optInUpdaterEnabled)
+                    .toggleStyle(.glassCheck)
+                    .font(.system(size: 12.5))
+                    .foregroundStyle(Theme.textPrimary)
+            }
+            .padding(13)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .glassCard(cornerRadius: 10)
+
+            Spacer(minLength: 0)
 
             HStack {
-                Text("ClearMyMac runs 100% offline with zero network calls. Headless CLI: ClearMyMac --cli --dry-run")
+                Text("All cleanup scanners run 100% offline. Headless CLI: ClearMyMac --cli --dry-run --json")
                     .font(.system(size: 11))
                     .foregroundStyle(Theme.textTertiary)
                 Spacer()
             }
         }
-        .padding(20)
+        .padding(18)
     }
 
     private var schedulePane: some View {

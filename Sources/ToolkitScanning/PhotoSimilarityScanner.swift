@@ -1,6 +1,7 @@
 import CoreGraphics
 import Foundation
 import ImageIO
+import Photos
 import ScanningCore
 
 public struct SimilarPhotoMember: Identifiable, Hashable, Sendable {
@@ -11,6 +12,7 @@ public struct SimilarPhotoMember: Identifiable, Hashable, Sendable {
     public let sharpnessScore: Double
     public let dHash: UInt64
     public let isBestShot: Bool
+    public let photoKitAssetID: String?
 
     public init(
         url: URL,
@@ -19,7 +21,8 @@ public struct SimilarPhotoMember: Identifiable, Hashable, Sendable {
         pixelHeight: Int,
         sharpnessScore: Double,
         dHash: UInt64,
-        isBestShot: Bool
+        isBestShot: Bool,
+        photoKitAssetID: String? = nil
     ) {
         self.url = url
         self.bytes = bytes
@@ -28,10 +31,12 @@ public struct SimilarPhotoMember: Identifiable, Hashable, Sendable {
         self.sharpnessScore = sharpnessScore
         self.dHash = dHash
         self.isBestShot = isBestShot
+        self.photoKitAssetID = photoKitAssetID
     }
 
-    public var id: String { url.path }
+    public var id: String { photoKitAssetID ?? url.path }
     public var name: String { url.lastPathComponent }
+    public var isFromPhotosLibrary: Bool { photoKitAssetID != nil }
 }
 
 public struct SimilarPhotoCluster: Identifiable, Hashable, Sendable {
@@ -275,5 +280,133 @@ public struct PhotoSimilarityScanner: Sendable {
             }
         }
         return candidateFiles
+    }
+
+    // MARK: - Opt-In Apple Photos Library (PhotoKit) Scanner
+
+    public func scanApplePhotosLibrary(
+        sink: ProgressSink,
+        maxAssets: Int = 800
+    ) async -> [SimilarPhotoCluster] {
+        let status = await PHPhotoLibrary.requestAuthorization(for: .readWrite)
+        guard status == .authorized || status == .limited else {
+            return []
+        }
+
+        let fetchOpts = PHFetchOptions()
+        fetchOpts.sortDescriptors = [NSSortDescriptor(key: "creationDate", ascending: false)]
+        fetchOpts.fetchLimit = maxAssets
+        let assetsResult = PHAsset.fetchAssets(with: .image, options: fetchOpts)
+        guard assetsResult.count >= 2 else { return [] }
+
+        struct PhotoKitEntry {
+            let localID: String
+            let filename: String
+            let bytes: Int64
+            let width: Int
+            let height: Int
+            let sharpness: Double
+            let hash: UInt64
+        }
+
+        let manager = PHImageManager.default()
+        let reqOpts = PHImageRequestOptions()
+        reqOpts.isSynchronous = true
+        reqOpts.deliveryMode = .fastFormat
+        reqOpts.resizeMode = .fast
+        reqOpts.isNetworkAccessAllowed = false
+
+        var rawEntries: [PhotoKitEntry] = []
+        let total = assetsResult.count
+
+        for idx in 0..<total {
+            if Task.isCancelled { break }
+            let asset = assetsResult.object(at: idx)
+            if idx % 25 == 0 {
+                await sink.report(Double(idx) / Double(total), "Analyzing Apple Photos Library (\(idx + 1)/\(total))…")
+            }
+
+            let resources = PHAssetResource.assetResources(for: asset)
+            let primaryRes = resources.first
+            let filename = primaryRes?.originalFilename ?? "Photo_\(idx + 1).HEIC"
+            let byteSize = (primaryRes?.value(forKey: "fileSize") as? Int64)
+                ?? Int64(max(asset.pixelWidth * asset.pixelHeight / 3, 250_000))
+
+            var cgThumb: CGImage?
+            manager.requestImageDataAndOrientation(for: asset, options: reqOpts) { data, _, _, _ in
+                guard let data,
+                      let src = CGImageSourceCreateWithData(data as CFData, nil) else { return }
+                let opts: [CFString: Any] = [
+                    kCGImageSourceCreateThumbnailFromImageAlways: true,
+                    kCGImageSourceThumbnailMaxPixelSize: 96,
+                    kCGImageSourceCreateThumbnailWithTransform: true
+                ]
+                cgThumb = CGImageSourceCreateThumbnailAtIndex(src, 0, opts as CFDictionary)
+            }
+
+            guard let thumb = cgThumb,
+                  let dHash = Self.computeDHash(from: thumb) else { continue }
+            let sharpness = Self.computeLaplacianVariance(from: thumb)
+
+            rawEntries.append(PhotoKitEntry(
+                localID: asset.localIdentifier,
+                filename: filename,
+                bytes: byteSize,
+                width: asset.pixelWidth,
+                height: asset.pixelHeight,
+                sharpness: sharpness,
+                hash: dHash
+            ))
+        }
+
+        var visited = [Bool](repeating: false, count: rawEntries.count)
+        var clusters: [SimilarPhotoCluster] = []
+
+        for i in rawEntries.indices where !visited[i] {
+            var group = [i]
+            visited[i] = true
+            for j in (i + 1)..<rawEntries.count where !visited[j] {
+                if Self.hammingDistance(rawEntries[i].hash, rawEntries[j].hash) <= Self.maxHammingDistance {
+                    visited[j] = true
+                    group.append(j)
+                }
+            }
+            guard group.count >= 2 else { continue }
+
+            let sorted = group.sorted { a, b in
+                let scoreA = Double(max(rawEntries[a].width * rawEntries[a].height, 1)) * (1.0 + rawEntries[a].sharpness)
+                let scoreB = Double(max(rawEntries[b].width * rawEntries[b].height, 1)) * (1.0 + rawEntries[b].sharpness)
+                return scoreA > scoreB
+            }
+            let best = sorted[0]
+            let members = sorted.map { idx -> SimilarPhotoMember in
+                let item = rawEntries[idx]
+                let pseudoURL = URL(fileURLWithPath: "/PhotosLibrary/\(item.filename)")
+                return SimilarPhotoMember(
+                    url: pseudoURL,
+                    bytes: item.bytes,
+                    pixelWidth: item.width,
+                    pixelHeight: item.height,
+                    sharpnessScore: item.sharpness,
+                    dHash: item.hash,
+                    isBestShot: idx == best,
+                    photoKitAssetID: item.localID
+                )
+            }
+            clusters.append(SimilarPhotoCluster(id: "photokit:\(rawEntries[best].localID)", members: members))
+        }
+
+        await sink.report(1.0, "Apple Photos Library scan complete")
+        return clusters.sorted { $0.reclaimableBytes > $1.reclaimableBytes }
+    }
+
+    public static func deletePhotoKitAssets(localIdentifiers: [String]) async throws -> Int {
+        guard !localIdentifiers.isEmpty else { return 0 }
+        let fetched = PHAsset.fetchAssets(withLocalIdentifiers: localIdentifiers, options: nil)
+        guard fetched.count > 0 else { return 0 }
+        try await PHPhotoLibrary.shared().performChanges {
+            PHAssetChangeRequest.deleteAssets(fetched)
+        }
+        return fetched.count
     }
 }

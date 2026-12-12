@@ -120,6 +120,19 @@ struct ClearMyMacApp: App {
                     )
                     statusMonitor.start()
                     TrashSentinel.shared.startIfEnabled()
+                    let finder = FinderIntegrationManager.shared
+                    finder.onOpenFolderInSpaceLens = { url in
+                        lens.rootKind = .custom(url)
+                        lens.scan()
+                        router.section = .spaceLens
+                    }
+                    finder.onOpenAppInUninstaller = { url in
+                        if uninstaller.inspectDroppedApps([url]) {
+                            router.section = .applications
+                        }
+                    }
+                    finder.registerNSServicesProvider()
+                    finder.handleLaunchArguments()
                     if DemoMode.isEnabled {
                         Task { @MainActor in
                             try? await Task.sleep(for: .milliseconds(300))
@@ -199,9 +212,11 @@ struct RootView: View {
     @Environment(\.openSettings) private var openSettings
     @EnvironmentObject private var busyObserver: BusyStateObserver
     @EnvironmentObject private var uninstaller: UninstallerEngine
+    @EnvironmentObject private var lens: SpaceLensEngine
     @EnvironmentObject private var ignoreStore: IgnoreStore
     @ObservedObject private var trashSentinel = TrashSentinel.shared
     @ObservedObject private var scheduleManager = ScheduleManager.shared
+    @ObservedObject private var localizer = AppLocalizer.shared
     @EnvironmentObject private var statusMonitor: SystemStatusMonitor
 
     private var busySection: Section? { busyObserver.busySection }
@@ -354,11 +369,19 @@ struct RootView: View {
                 } else {
                     url = nil
                 }
-                guard let url, url.pathExtension.lowercased() == "app" else { return }
+                guard let url else { return }
                 Task { @MainActor in
-                    if uninstaller.inspectDroppedApps([url]) {
+                    if url.pathExtension.lowercased() == "app" {
+                        if uninstaller.inspectDroppedApps([url]) {
+                            withAnimation(.spring(response: 0.28, dampingFraction: 0.86)) {
+                                section = .applications
+                            }
+                        }
+                    } else if (try? url.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true {
+                        lens.rootKind = .custom(url)
+                        lens.scan()
                         withAnimation(.spring(response: 0.28, dampingFraction: 0.86)) {
-                            section = .applications
+                            section = .spaceLens
                         }
                     }
                 }
@@ -392,7 +415,7 @@ struct RootView: View {
                     .font(.system(size: 19, weight: .semibold))
                     .foregroundStyle(section.gradient)
                     .shadow(color: section.glow.opacity(0.55), radius: 5)
-                Text(section.rawValue)
+                Text(section.localizedTitle)
                     .font(.system(size: 24, weight: .bold))
                     .foregroundStyle(Theme.textGradient)
                     .lineLimit(1)
@@ -405,7 +428,7 @@ struct RootView: View {
             Button {
                 showSystemDataSheet = true
             } label: {
-                Label("System Data", systemImage: "internaldrive.fill")
+                Label(localizer.t("top.systemData"), systemImage: "internaldrive.fill")
                     .font(.system(size: 11.5, weight: .semibold))
             }
             .buttonStyle(.glassPill)
@@ -414,7 +437,7 @@ struct RootView: View {
             Button {
                 showHistorySheet = true
             } label: {
-                Label("History", systemImage: "clock.arrow.circlepath")
+                Label(localizer.t("top.history"), systemImage: "clock.arrow.circlepath")
                     .font(.system(size: 11.5, weight: .semibold))
             }
             .buttonStyle(.glassPill)
@@ -439,7 +462,7 @@ struct RootView: View {
     @ViewBuilder
     private var hintBubble: some View {
         if sidebarCollapsed, let hint = sidebarHint {
-            Text(hint.section.rawValue)
+            Text(hint.section.localizedTitle)
                 .font(.system(size: 12.5, weight: .semibold))
                 .foregroundStyle(.white)
                 .padding(.horizontal, 12)

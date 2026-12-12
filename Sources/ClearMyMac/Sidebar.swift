@@ -29,6 +29,7 @@ struct SidebarView: View {
     var busySection: Section?
     var excludedCount: Int = 0
     var onOpenSettings: (() -> Void)? = nil
+    @ObservedObject private var localizer = AppLocalizer.shared
     @Namespace private var selectionNamespace
 
     private let mainSections: [Section] = Section.allCases.filter { $0 != .assistant }
@@ -104,7 +105,7 @@ struct SidebarView: View {
                     .foregroundStyle(Color.white.opacity(0.74))
                     .frame(width: 28, height: 26)
                 if !collapsed {
-                    Text("Settings")
+                    Text(localizer.t("nav.settings"))
                         .font(.system(size: 14, weight: .medium))
                         .foregroundStyle(Color.white.opacity(0.78))
                     Spacer(minLength: 4)
@@ -140,6 +141,7 @@ private struct SidebarRow: View {
 
     @State private var hover = false
     @State private var frame: CGRect = .zero
+    @ObservedObject private var localizer = AppLocalizer.shared
 
     private var glyph: String {
         switch section {
@@ -184,7 +186,7 @@ private struct SidebarRow: View {
                     }
 
                 if !collapsed {
-                    Text(section.rawValue)
+                    Text(section.localizedTitle)
                         .font(.system(size: 14.5, weight: isSelected ? .semibold : .medium))
                         .foregroundStyle(isSelected ? Color.white : Color.white.opacity(0.80))
                         .lineLimit(1)
@@ -234,7 +236,7 @@ private struct SidebarRow: View {
                 onHover(inside ? frame : nil)
             }
         }
-        .accessibilityLabel(section.rawValue)
+        .accessibilityLabel(section.localizedTitle)
     }
 }
 

@@ -9,6 +9,7 @@ import CleaningCore
 final class ProtectionEngine: ObservableObject {
     enum Tab: String, CaseIterable, Identifiable {
         case pushAlerts = "Web Push Alerts"
+        case persistence = "Persistence Audit"
         case privacy = "Privacy Traces"
         case extensions = "Browser Extensions"
         case scrubber = "Metadata & Links"
@@ -29,9 +30,11 @@ final class ProtectionEngine: ObservableObject {
         didSet { SoundFX.phaseChanged(from: oldValue, to: phase) }
     }
     @Published private(set) var pushResults: BrowserPushScanResults?
+    @Published private(set) var persistenceFindings: [PersistenceFinding] = []
     @Published private(set) var privacy: PrivacyTracesScanResults?
     @Published private(set) var extensions: BrowserExtensionsScanResults?
     @Published private(set) var selectedPushIDs = Set<String>()
+    @Published private(set) var selectedPersistenceIDs = Set<String>()
     @Published private(set) var selectedTraces = Set<String>()
     @Published private(set) var selectedExtensions = Set<String>()
     @Published private(set) var scrubItems: [ScrubbableMetadataItem] = []
@@ -60,12 +63,18 @@ final class ProtectionEngine: ObservableObject {
 
     func loadDemo() {
         pushResults = DemoData.pushPermissions
+        persistenceFindings = DemoData.persistenceFindings
         privacy = DemoData.privacy
         extensions = DemoData.extensions
         scrubItems = DemoData.scrubItems
         selectedPushIDs = Set(
             DemoData.pushPermissions.permissions
                 .filter { $0.risk >= .suspicious }
+                .map(\.id)
+        )
+        selectedPersistenceIDs = Set(
+            DemoData.persistenceFindings
+                .filter { $0.canMoveToTrash && $0.severity == .highRisk }
                 .map(\.id)
         )
         selectedTraces = Set(allTraces.map(\.id))
@@ -81,9 +90,11 @@ final class ProtectionEngine: ObservableObject {
         guard !isBusy else { return }
         if DemoMode.isEnabled { return loadDemo() }
         pushResults = nil
+        persistenceFindings = []
         privacy = nil
         extensions = nil
         selectedPushIDs = []
+        selectedPersistenceIDs = []
         selectedTraces = []
         selectedExtensions = []
         progress = 0
@@ -97,9 +108,11 @@ final class ProtectionEngine: ObservableObject {
     func startOver() {
         guard !isBusy else { return }
         pushResults = nil
+        persistenceFindings = []
         privacy = nil
         extensions = nil
         selectedPushIDs = []
+        selectedPersistenceIDs = []
         selectedTraces = []
         selectedExtensions = []
         showOverview = true
@@ -143,14 +156,19 @@ final class ProtectionEngine: ObservableObject {
         async let extensionTask = offMain {
             await BrowserExtensionScanner().scan(sink: extensionSink)
         }
-        let (pushFound, privacyResults, extensionResults) = await (pushTask, privacyTask, extensionTask)
+        async let persistenceTask = offMain {
+            AdwarePersistenceScanner().scan()
+        }
+        let (pushFound, privacyResults, extensionResults, persistenceFound) = await (pushTask, privacyTask, extensionTask, persistenceTask)
         guard !Task.isCancelled else { return }
 
         pushResults = pushFound
+        persistenceFindings = persistenceFound
         privacy = privacyResults
         extensions = extensionResults
         // Pre-select only high-risk/suspicious web-push domains so trusted sites stay untouched unless chosen
         selectedPushIDs = Set(pushFound.permissions.filter { $0.risk >= .suspicious }.map(\.id))
+        selectedPersistenceIDs = Set(persistenceFound.filter { $0.canMoveToTrash && $0.severity == .highRisk }.map(\.id))
         selectedTraces = Set(privacyResults.groups.flatMap { $0.traces }.map(\.id))
         selectedExtensions = []
         refreshClipboardPreview()
@@ -204,14 +222,20 @@ final class ProtectionEngine: ObservableObject {
     private var scopedTraces: [TraceRecord] { tab == .privacy ? selectedTraceRecords : [] }
     private var scopedExtensions: [BrowserExtension] { tab == .extensions ? selectedExtensionItems : [] }
     private var scopedPush: [BrowserPushPermission] { tab == .pushAlerts ? selectedPushItems : [] }
+    private var scopedPersistence: [PersistenceFinding] {
+        tab == .persistence ? persistenceFindings.filter { selectedPersistenceIDs.contains($0.id) && $0.canMoveToTrash } : []
+    }
 
     var selectedBytes: Int64 {
-        scopedTraces.map(\.bytes).reduce(0, +) + scopedExtensions.map(\.bytes).reduce(0, +)
+        scopedTraces.map(\.bytes).reduce(0, +)
+            + scopedExtensions.map(\.bytes).reduce(0, +)
+            + Int64(scopedPersistence.count * 4_096)
     }
 
     var selectedCount: Int {
         switch tab {
         case .pushAlerts: return scopedPush.count
+        case .persistence: return scopedPersistence.count
         case .privacy: return scopedTraces.count
         case .extensions: return scopedExtensions.count
         case .scrubber: return scrubItems.count
@@ -222,6 +246,8 @@ final class ProtectionEngine: ObservableObject {
         switch tab {
         case .pushAlerts:
             return scopedPush.map { "\($0.displayHost) (\($0.browser.rawValue))" }
+        case .persistence:
+            return scopedPersistence.map { "\($0.title) [\($0.ruleID)]" }
         case .privacy:
             return scopedTraces.sorted { $0.bytes > $1.bytes }.map(\.name)
         case .extensions:
@@ -256,10 +282,21 @@ final class ProtectionEngine: ObservableObject {
         }
     }
 
+    func togglePersistence(_ finding: PersistenceFinding) {
+        guard finding.canMoveToTrash else { return }
+        if selectedPersistenceIDs.contains(finding.id) {
+            selectedPersistenceIDs.remove(finding.id)
+        } else {
+            selectedPersistenceIDs.insert(finding.id)
+        }
+    }
+
     func setAll(_ enabled: Bool) {
         switch tab {
         case .pushAlerts:
             selectedPushIDs = enabled ? Set(allPushPermissions.map(\.id)) : []
+        case .persistence:
+            selectedPersistenceIDs = enabled ? Set(persistenceFindings.filter(\.canMoveToTrash).map(\.id)) : []
         case .privacy:
             selectedTraces = enabled ? Set(allTraces.map(\.id)) : []
         case .extensions:
@@ -319,13 +356,19 @@ final class ProtectionEngine: ObservableObject {
 
         let traces = scopedTraces
         let extensionItems = scopedExtensions
-        guard !traces.isEmpty || !extensionItems.isEmpty else { return }
+        let persistenceItems = scopedPersistence
+        guard !traces.isEmpty || !extensionItems.isEmpty || !persistenceItems.isEmpty else { return }
         phase = .removing
         progress = 0
-        progressText = "Removing traces…"
+        progressText = "Removing selected items…"
 
         var targets = traces.map { RemovalTarget(url: $0.url, bytes: $0.bytes) }
         targets.append(contentsOf: extensionItems.map { RemovalTarget(url: $0.directory, bytes: $0.bytes) })
+        for finding in persistenceItems {
+            if let path = finding.path {
+                targets.append(RemovalTarget(url: path, bytes: 4_096, safetyReason: finding.safetyNote))
+            }
+        }
         let sink = ProgressSink { [weak self] fraction, text in
             await MainActor.run { self?.applyProgress(fraction, text) }
         }
@@ -338,6 +381,13 @@ final class ProtectionEngine: ObservableObject {
         let removedPaths = Set(targets.map(\.url.path)).subtracting(failedPaths)
         selectedTraces.subtract(removedPaths)
         selectedExtensions.subtract(removedPaths)
+        persistenceFindings.removeAll { item in
+            guard let p = item.path?.path else { return false }
+            return removedPaths.contains(p)
+        }
+        selectedPersistenceIDs = selectedPersistenceIDs.filter { id in
+            persistenceFindings.contains(where: { $0.id == id })
+        }
 
         applyPrivacyUpdate(removedPaths: removedPaths)
         applyExtensionUpdate(removedPaths: removedPaths)
@@ -523,6 +573,8 @@ struct ProtectionBrowserView: View {
                     switch engine.tab {
                     case .pushAlerts:
                         pushAlertsContent
+                    case .persistence:
+                        persistenceAuditContent
                     case .privacy:
                         privacyGroups
                     case .extensions:
@@ -633,6 +685,83 @@ struct ProtectionBrowserView: View {
                     .foregroundStyle(Theme.textSecondary)
             }
             .padding(.top, 6)
+        }
+    }
+
+    @ViewBuilder
+    private var persistenceAuditContent: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("Rule-based 100% offline audit of LaunchAgents, LaunchDaemons, Browser Managed Policies, PAC Proxies, and Configuration Profiles. Every flag discloses its exact rule ID and reason.")
+                .font(.system(size: 12))
+                .foregroundStyle(Theme.textSecondary)
+        }
+        .padding(.bottom, 4)
+
+        if engine.persistenceFindings.isEmpty {
+            emptyBlock(icon: "checkmark.shield.fill", text: "No suspicious persistence plists, proxy hijacks, or policy overrides found")
+        } else {
+            ForEach(engine.persistenceFindings) { finding in
+                let isSelected = engine.selectedPersistenceIDs.contains(finding.id)
+                let sevColor: Color = finding.severity == .highRisk ? Theme.glowPink : (finding.severity == .review ? .orange : Theme.glowCyan)
+                HStack(alignment: .top, spacing: 12) {
+                    if finding.canMoveToTrash {
+                        GlassCheck(isOn: isSelected, size: 20)
+                            .padding(.top, 2)
+                            .onTapGesture { engine.togglePersistence(finding) }
+                    } else {
+                        Image(systemName: "info.circle.fill")
+                            .foregroundStyle(sevColor)
+                            .frame(width: 20)
+                            .padding(.top, 2)
+                    }
+                    VStack(alignment: .leading, spacing: 3) {
+                        HStack(spacing: 6) {
+                            Text(finding.title)
+                                .font(.system(size: 13, weight: .semibold))
+                            Text(finding.surface.rawValue)
+                                .font(.system(size: 9.5, weight: .semibold))
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 2)
+                                .background(Capsule().fill(Color.white.opacity(0.10)))
+                                .foregroundStyle(Theme.textSecondary)
+                            Text("\(finding.severity.label) · \(finding.ruleID)")
+                                .font(.system(size: 9.5, weight: .bold))
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 2)
+                                .background(Capsule().fill(sevColor.opacity(0.18)))
+                                .foregroundStyle(sevColor)
+                        }
+                        Text(finding.flagReason)
+                            .font(.system(size: 11.5))
+                            .foregroundStyle(Theme.textPrimary.opacity(0.9))
+                        Text(finding.safetyNote)
+                            .font(.system(size: 10.5))
+                            .foregroundStyle(Theme.textSecondary)
+                        if let path = finding.path {
+                            Text(path.path.replacingOccurrences(of: DemoMode.homePath, with: "~"))
+                                .font(.system(size: 10))
+                                .foregroundStyle(Theme.textTertiary)
+                                .lineLimit(1)
+                                .truncationMode(.middle)
+                        }
+                    }
+                    Spacer()
+                    if let path = finding.path {
+                        Button("Reveal") {
+                            NSWorkspace.shared.activateFileViewerSelecting([path])
+                        }
+                        .buttonStyle(.glassPill)
+                        .controlSize(.small)
+                    }
+                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 10)
+                .glassCard(cornerRadius: 10)
+                .contentShape(Rectangle())
+                .onTapGesture {
+                    if finding.canMoveToTrash { engine.togglePersistence(finding) }
+                }
+            }
         }
     }
 
@@ -1166,6 +1295,9 @@ private struct ProtectionHeader: View {
         case .pushAlerts:
             let count = engine.allPushPermissions.count
             return "\(count) \(count == 1 ? "site" : "sites")"
+        case .persistence:
+            let count = engine.persistenceFindings.count
+            return "\(count) \(count == 1 ? "finding" : "findings")"
         case .privacy:
             return Theme.byteString(engine.privacy?.totalBytes ?? 0)
         case .extensions:
@@ -1182,6 +1314,8 @@ private struct ProtectionHeader: View {
             return risky > 0
                 ? "\(risky) flagged as scareware or high-spam · profile backups saved automatically"
                 : "allowed to send browser desktop push alerts"
+        case .persistence:
+            return "offline rule-based audit across LaunchAgents, Daemons, browser policies & PAC proxies"
         case .privacy:
             return "retrievable privacy traces on this Mac"
         case .extensions:

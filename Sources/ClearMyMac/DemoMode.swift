@@ -1289,6 +1289,103 @@ enum DemoData {
         ]
     }
 
+    // MARK: Wave 3 Demo Fixtures (Opt-In App Updates, Persistence Audit, Media Squeezer)
+
+    static var appUpdates: [AppUpdateCandidate] {
+        [
+            AppUpdateCandidate(
+                appName: "Blender",
+                bundleID: "org.blenderfoundation.blender",
+                appURL: URL(fileURLWithPath: "/Applications/Blender.app"),
+                currentVersion: "4.2.1",
+                currentBuild: "4210",
+                availableVersion: "4.3.2",
+                channel: .homebrewCask,
+                feedURL: nil,
+                downloadOrReleaseURL: nil,
+                caskToken: "blender",
+                releaseNotesSummary: "Update available via Homebrew Cask (4.2.1 → 4.3.2). Geometry Nodes & Metal viewport fixes."
+            ),
+            AppUpdateCandidate(
+                appName: "VLC",
+                bundleID: "org.videolan.vlc",
+                appURL: URL(fileURLWithPath: "/Applications/VLC.app"),
+                currentVersion: "3.0.20",
+                currentBuild: "3020",
+                availableVersion: "3.0.21",
+                channel: .appcastFeed,
+                feedURL: URL(string: "https://update.videolan.org/vlc/sparkle/vlc-arm64.xml"),
+                downloadOrReleaseURL: URL(string: "https://www.videolan.org/vlc/releases/3.0.21.html"),
+                caskToken: nil,
+                releaseNotesSummary: "Hardware AV1 & HEVC decoding improvements on Apple Silicon."
+            ),
+            AppUpdateCandidate(
+                appName: "Figma",
+                bundleID: "com.figma.Desktop",
+                appURL: URL(fileURLWithPath: "/Applications/Figma.app"),
+                currentVersion: "124.5.2",
+                currentBuild: "12452",
+                availableVersion: "124.5.2",
+                channel: .appcastFeed,
+                feedURL: URL(string: "https://desktop.figma.com/mac/appcast.xml"),
+                downloadOrReleaseURL: nil,
+                caskToken: nil,
+                releaseNotesSummary: nil
+            )
+        ]
+    }
+
+    static var persistenceFindings: [PersistenceFinding] {
+        [
+            PersistenceFinding(
+                title: "com.unknown.searchprotect.agent",
+                surface: .userLaunchAgent,
+                severity: .highRisk,
+                path: url("~/Library/LaunchAgents/com.unknown.searchprotect.agent.plist"),
+                ruleID: "PERSIST-ADWARE-TOKEN",
+                flagReason: "Matched known adware/search-hijack persistence signature 'searchprotect' in com.unknown.searchprotect.agent.plist.",
+                safetyNote: "Why safe: Removes only the persistence launch trigger to macOS Trash without deleting personal files.",
+                canMoveToTrash: true
+            ),
+            PersistenceFinding(
+                title: "com.legacy.videohelper",
+                surface: .userLaunchAgent,
+                severity: .review,
+                path: url("~/Library/LaunchAgents/com.legacy.videohelper.plist"),
+                ruleID: "PERSIST-ORPHAN-BINARY",
+                flagReason: "Target executable no longer exists on disk (/Applications/OldVideoTool.app/Contents/MacOS/helper) — leftover from an uninstalled app.",
+                safetyNote: "Why safe: macOS launchd repeatedly fails trying to spawn this missing binary; moving the orphaned plist to Trash stops wasted retries.",
+                canMoveToTrash: true
+            )
+        ]
+    }
+
+    static var squeezableMedia: [SqueezableMediaItem] {
+        [
+            SqueezableMediaItem(
+                url: url("~/Movies/Screen_Demo_4K_Uncompressed.mov"),
+                kind: .video,
+                originalBytes: 412 * MB,
+                estimatedSavedBytes: 214 * MB,
+                dimensionsDescription: "MOV → HEVC"
+            ),
+            SqueezableMediaItem(
+                url: url("~/Pictures/Studio_Render_Raw.tiff"),
+                kind: .image,
+                originalBytes: 38 * MB,
+                estimatedSavedBytes: 25 * MB,
+                dimensionsDescription: "3840×2160 · TIFF"
+            ),
+            SqueezableMediaItem(
+                url: url("~/Desktop/Architecture_Diagram_Retina.png"),
+                kind: .image,
+                originalBytes: 14 * MB,
+                estimatedSavedBytes: 6 * MB,
+                dimensionsDescription: "2880×1800 · PNG"
+            )
+        ]
+    }
+
     // MARK: System status
 
     static var reading: SystemStatusMonitor.Reading {
