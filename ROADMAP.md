@@ -26,12 +26,4 @@ ClearMyMac is built in public under the [**Clear My Craft**](https://clearmycraf
 
 ---
 
-## Sibling Platforms (`Clear My Craft` Ecosystem)
-
-We are inviting founding open-source contributors around the world to co-architect native, zero-telemetry sibling utilities sharing our 5 cleanup safety laws and aurora liquid-glass identity (<https://clearmycraft.com/roadmap>):
-
-- **Clear My Windows / PC:** Temp & installer caches, Win32/MSIX leftover detection, startup impact inspector, and interactive disk treemap without adware.
-- **Clear My Linux:** Systemd journals, orphaned package/Flatpak/Snap caches, container layers, and `~/.cache` toolchain cleanup with dry-run CLI & desktop GUI.
-- **Clear My Android:** Zero-network residual cache cleanup, orphaned APKs, and on-device duplicate media detection.
-- **Clear My iPhone:** 100% local duplicate burst grouping, oversized video/screenshot clutter sweep, and iOS storage lens without cloud uploads.
-- **Clear My Android TV:** D-pad native remote UI to reclaim tight 8–32 GB Smart TV flash storage from runaway streaming caches and sideloaded APKs.
+Part of [**Clear My Craft**](https://clearmycraft.com) — see the multi-platform roadmap (Windows, Linux, Android, iPhone, Android TV) at <https://clearmycraft.com/roadmap>.

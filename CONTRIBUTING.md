@@ -40,7 +40,6 @@ You can also open `Package.swift` in Xcode and run the `ClearMyMac` scheme.
 | `Sources/ToolkitScanning` | Startup items, processes, privacy traces, browser extensions, cloud storage, clutter |
 | `Tests/` | Unit tests |
 | `Tools/MakeIcon.swift` | Generates the app icon from `Resources/LogoSource.png` |
-| `docs/brand/` | Official Clear My Craft crest & sibling platform icons (see `docs/brand/BRAND.md`) |
 
 ## Ground rules for cleanup code
 
