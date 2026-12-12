@@ -2,17 +2,17 @@ import AppKit
 import SwiftUI
 
 enum OverviewTint {
-    static let violet = [Color(red: 0.44, green: 0.48, blue: 0.96), Color(red: 0.56, green: 0.44, blue: 0.94)]
-    static let ocean = [Color(red: 0.24, green: 0.62, blue: 0.96), Color(red: 0.24, green: 0.76, blue: 0.86)]
-    static let sunset = [Color(red: 0.90, green: 0.54, blue: 0.24), Color(red: 0.86, green: 0.38, blue: 0.42)]
-    static let mint = [Color(red: 0.22, green: 0.72, blue: 0.54), Color(red: 0.20, green: 0.62, blue: 0.76)]
-    static let gold = [Color(red: 0.88, green: 0.66, blue: 0.26), Color(red: 0.86, green: 0.48, blue: 0.24)]
-    static let rose = [Color(red: 0.84, green: 0.40, blue: 0.54), Color(red: 0.60, green: 0.42, blue: 0.92)]
+    static let violet = [Color(red: 0.54, green: 0.44, blue: 0.98), Color(red: 0.88, green: 0.42, blue: 0.80)]
+    static let ocean = [Color(red: 0.24, green: 0.64, blue: 0.98), Color(red: 0.26, green: 0.86, blue: 0.86)]
+    static let sunset = [Color(red: 0.96, green: 0.58, blue: 0.26), Color(red: 0.94, green: 0.36, blue: 0.46)]
+    static let mint = [Color(red: 0.28, green: 0.84, blue: 0.56), Color(red: 0.18, green: 0.68, blue: 0.92)]
+    static let gold = [Color(red: 0.96, green: 0.76, blue: 0.28), Color(red: 0.94, green: 0.50, blue: 0.24)]
+    static let rose = [Color(red: 0.94, green: 0.40, blue: 0.60), Color(red: 0.66, green: 0.40, blue: 0.96)]
 
     static let all = [violet, ocean, sunset, mint, gold, rose]
 }
 
-/// Crisp native summary header at the top of each post-scan overview.
+/// Centered CleanMyMac-style summary hero at the top of each post-scan overview.
 struct OverviewHeadline<Actions: View>: View {
     let value: String
     let label: String
@@ -20,28 +20,27 @@ struct OverviewHeadline<Actions: View>: View {
     @ViewBuilder let actions: Actions
 
     var body: some View {
-        HStack(alignment: .center, spacing: 20) {
-            VStack(alignment: .leading, spacing: 4) {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text(value)
-                        .font(.system(size: 32, weight: .bold))
-                        .monospacedDigit()
-                        .foregroundStyle(Theme.textPrimary)
-                    Text(label)
-                        .font(.system(size: 18, weight: .medium))
-                        .foregroundStyle(Theme.textSecondary)
-                }
-                Text(subtitle)
-                    .font(.system(size: 12.5))
-                    .foregroundStyle(Theme.textSecondary)
+        VStack(spacing: 12) {
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                Text(value)
+                    .font(.system(size: 50, weight: .bold))
+                    .monospacedDigit()
+                    .foregroundStyle(Theme.accent)
+                    .contentTransition(.numericText())
+                Text(label)
+                    .font(.system(size: 25, weight: .semibold))
+                    .foregroundStyle(Theme.textGradient)
             }
-            Spacer(minLength: 12)
-            HStack(spacing: 8) {
+            Text(subtitle)
+                .font(.system(size: 13.5))
+                .foregroundStyle(Theme.textSecondary)
+                .multilineTextAlignment(.center)
+            HStack(spacing: 10) {
                 actions
             }
             .controlSize(.large)
+            .padding(.top, 4)
         }
-        .padding(.bottom, 4)
         .frame(maxWidth: .infinity)
     }
 }
@@ -51,11 +50,11 @@ struct OverviewPage<Content: View>: View {
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 18) {
+            VStack(spacing: 24) {
                 content
             }
-            .padding(.horizontal, 24)
-            .padding(.top, 18)
+            .padding(.horizontal, 28)
+            .padding(.top, 16)
             .padding(.bottom, 24)
         }
     }
@@ -65,7 +64,7 @@ struct OverviewRow<Content: View>: View {
     @ViewBuilder let content: Content
 
     var body: some View {
-        HStack(alignment: .top, spacing: 14) {
+        HStack(alignment: .top, spacing: 16) {
             content
         }
         .fixedSize(horizontal: false, vertical: true)
@@ -82,16 +81,17 @@ struct OverviewCard<Visual: View, Actions: View>: View {
     @ViewBuilder let actions: Actions
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .top, spacing: 12) {
-                VStack(alignment: .leading, spacing: 4) {
+                VStack(alignment: .leading, spacing: 5) {
                     Text(title)
-                        .font(.system(size: 15, weight: .semibold))
+                        .font(.system(size: 18, weight: .semibold))
                         .monospacedDigit()
-                        .foregroundStyle(Theme.textPrimary)
+                        .foregroundStyle(.white)
                         .fixedSize(horizontal: false, vertical: true)
+                        .contentTransition(.numericText())
                     Text(detail)
-                        .font(.system(size: 12))
+                        .font(.system(size: 12.5))
                         .foregroundStyle(Theme.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -100,14 +100,14 @@ struct OverviewCard<Visual: View, Actions: View>: View {
             }
             visual
             Spacer(minLength: 0)
-            HStack(spacing: 8) {
+            HStack(spacing: 10) {
                 Spacer()
                 actions
             }
         }
-        .padding(16)
+        .padding(20)
         .frame(maxWidth: .infinity, minHeight: minHeight, maxHeight: .infinity, alignment: .topLeading)
-        .glassCard(cornerRadius: 12, glow: tint[0])
+        .glassCard(cornerRadius: 20, glow: tint[0])
     }
 }
 
@@ -117,15 +117,17 @@ struct OverviewIconTile: View {
 
     var body: some View {
         ZStack {
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .fill(tint[0].opacity(0.16))
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .strokeBorder(tint[0].opacity(0.30), lineWidth: 1)
+            RoundedRectangle(cornerRadius: 13, style: .continuous)
+                .fill(LinearGradient(colors: tint, startPoint: .topLeading, endPoint: .bottomTrailing))
+            RoundedRectangle(cornerRadius: 13, style: .continuous)
+                .fill(LinearGradient(colors: [.white.opacity(0.32), .clear], startPoint: .top, endPoint: .center))
             Image(systemName: icon)
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(tint[0])
+                .font(.system(size: 20, weight: .semibold))
+                .foregroundStyle(.white)
+                .shadow(color: .black.opacity(0.20), radius: 2, y: 1)
         }
-        .frame(width: 34, height: 34)
+        .frame(width: 44, height: 44)
+        .shadow(color: tint[0].opacity(0.45), radius: 9, y: 3)
     }
 }
 
@@ -142,43 +144,42 @@ struct OverviewEntry: Identifiable {
     var fraction: Double?
 }
 
-/// Top entries preview using zero-GeometryReader fixed proportional bars for fast layout.
+/// Top-items preview inside an `OverviewCard` — uses fast `scaleEffect(x:)` instead of `GeometryReader`.
 struct OverviewEntries: View {
     let entries: [OverviewEntry]
     let tint: [Color]
-    var barWidth: CGFloat = 56
+    var barWidth: CGFloat = 64
 
     var body: some View {
-        VStack(spacing: 7) {
+        VStack(spacing: 8) {
             ForEach(entries) { entry in
-                HStack(spacing: 9) {
+                HStack(spacing: 10) {
                     switch entry.icon {
                     case .file(let path):
                         Image(nsImage: FileIcon.image(forPath: path))
                             .resizable()
-                            .frame(width: 18, height: 18)
+                            .frame(width: 22, height: 22)
                     case .symbol(let name):
                         Image(systemName: name)
-                            .font(.system(size: 11, weight: .medium))
+                            .font(.system(size: 12, weight: .semibold))
                             .foregroundStyle(tint[0])
-                            .frame(width: 18, height: 18)
+                            .frame(width: 22, height: 22)
                     }
                     Text(entry.name)
                         .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(Theme.textPrimary)
                         .lineLimit(1)
                         .truncationMode(.middle)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     if let fraction = entry.fraction {
-                        let clamped = CGFloat(min(max(fraction, 0.08), 1.0))
-                        ZStack(alignment: .leading) {
-                            Capsule()
-                                .fill(Color.white.opacity(0.06))
-                            Capsule()
-                                .fill(tint[0].opacity(0.85))
-                                .frame(width: barWidth * clamped)
-                        }
-                        .frame(width: barWidth, height: 5)
+                        let clamped = CGFloat(min(max(fraction, 0.08), 1))
+                        Capsule()
+                            .fill(Color.white.opacity(0.08))
+                            .frame(width: barWidth, height: 6)
+                            .overlay(alignment: .leading) {
+                                Capsule()
+                                    .fill(LinearGradient(colors: tint, startPoint: .leading, endPoint: .trailing))
+                                    .frame(width: max(6, barWidth * clamped), height: 6)
+                            }
                     }
                     Text(entry.value)
                         .font(.system(size: 11, weight: .medium))
@@ -189,7 +190,7 @@ struct OverviewEntries: View {
                 }
             }
         }
-        .padding(.top, 2)
+        .padding(.top, 4)
     }
 }
 
@@ -199,11 +200,11 @@ struct OverviewBackButton: View {
     var body: some View {
         Button(action: action) {
             Image(systemName: "chevron.left")
-                .font(.system(size: 12, weight: .semibold))
+                .font(.system(size: 13, weight: .bold))
                 .frame(width: 14, height: 18)
         }
         .help("Back to overview")
-        .padding(.trailing, 4)
+        .padding(.trailing, 6)
     }
 }
 
@@ -216,12 +217,12 @@ struct OverviewBreadcrumb: View {
             Text(parent)
                 .foregroundStyle(Theme.textTertiary)
             Image(systemName: "chevron.right")
-                .font(.system(size: 8.5, weight: .bold))
+                .font(.system(size: 9, weight: .bold))
                 .foregroundStyle(Theme.textTertiary)
             Text(current)
-                .foregroundStyle(Theme.textSecondary)
+                .foregroundStyle(.white)
         }
-        .font(.system(size: 11.5, weight: .medium))
+        .font(.system(size: 12, weight: .semibold))
         .padding(.bottom, 2)
     }
 }

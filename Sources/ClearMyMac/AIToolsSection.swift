@@ -265,31 +265,45 @@ final class AIToolsEngine: ObservableObject {
 struct AIToolsView: View {
     @EnvironmentObject private var engine: AIToolsEngine
 
-    var body: some View {
+    private var stageID: String {
         switch engine.phase {
-        case .idle:
-            AIToolsIntroView()
-        case .scanning:
-            RingView(progress: engine.progress, subtitle: engine.progressText, onCancel: { engine.cancel() })
-        case .browsing:
-            if engine.showOverview {
-                AIToolsOverview()
-            } else {
-                AIToolsBrowserView()
-            }
-        case .removing:
-            RingView(progress: engine.progress, subtitle: engine.progressText, onCancel: nil)
-        case .done(let freed, let removed, let failed):
-            SectionDoneView(
-                freed: freed,
-                removed: removed,
-                failed: failed,
-                what: "AI artifact\(removed == 1 ? "" : "s")",
-                onDone: { engine.dismissSummary() }
-            )
-        case .failed(let message):
-            SectionFailureView(message: message) { engine.startScan() }
+        case .idle: return "idle"
+        case .scanning: return "scanning"
+        case .browsing: return engine.showOverview ? "overview" : "browser"
+        case .removing: return "removing"
+        case .done: return "done"
+        case .failed: return "failed"
         }
+    }
+
+    var body: some View {
+        ZStack {
+            switch engine.phase {
+            case .idle:
+                AIToolsIntroView()
+            case .scanning:
+                RingView(progress: engine.progress, subtitle: engine.progressText, onCancel: { engine.cancel() })
+            case .browsing:
+                if engine.showOverview {
+                    AIToolsOverview()
+                } else {
+                    AIToolsBrowserView()
+                }
+            case .removing:
+                RingView(progress: engine.progress, subtitle: engine.progressText, onCancel: nil)
+            case .done(let freed, let removed, let failed):
+                SectionDoneView(
+                    freed: freed,
+                    removed: removed,
+                    failed: failed,
+                    what: "AI artifact\(removed == 1 ? "" : "s")",
+                    onDone: { engine.dismissSummary() }
+                )
+            case .failed(let message):
+                SectionFailureView(message: message) { engine.startScan() }
+            }
+        }
+        .animation(.spring(response: 0.34, dampingFraction: 0.86), value: stageID)
     }
 }
 

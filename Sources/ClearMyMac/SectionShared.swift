@@ -13,9 +13,9 @@ struct SectionDoneView: View {
             SuccessBadge()
             VStack(spacing: 6) {
                 Text("\(Theme.byteString(freed)) removed")
-                    .font(.system(size: 26, weight: .bold))
+                    .font(.system(size: 34, weight: .bold))
                     .monospacedDigit()
-                    .foregroundStyle(Theme.textPrimary)
+                    .foregroundStyle(Theme.accent)
                 if failed > 0 {
                     Text("\(removed) \(what) removed · \(failed) couldn't be (permission denied).")
                         .font(.system(size: 13))
@@ -32,6 +32,7 @@ struct SectionDoneView: View {
             Spacer()
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .entrance()
     }
 }
 
@@ -56,5 +57,6 @@ struct SectionFailureView: View {
             Spacer()
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .entrance()
     }
 }

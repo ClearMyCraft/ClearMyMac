@@ -6,21 +6,36 @@ import UninstallerScanning
 struct UninstallerView: View {
     @EnvironmentObject private var engine: UninstallerEngine
 
-    var body: some View {
+    private var stageID: String {
         switch engine.phase {
-        case .idle: UninstallIntroView()
-        case .scanning: RingView(progress: engine.progress, subtitle: engine.progressText, onCancel: { engine.cancel() })
-        case .uninstalling(let appName): RingView(progress: engine.progress, subtitle: "Uninstalling \(appName)…", onCancel: nil)
-        case .removingLeftovers: RingView(progress: engine.progress, subtitle: engine.progressText, onCancel: nil)
-        case .browsing:
-            if engine.showOverview {
-                AppsOverviewView()
-            } else {
-                UninstallBrowserView()
-            }
-        case .done(let freed, let failed): UninstallCleanedView(freed: freed, failed: failed)
-        case .failed(let message): UninstallFailureView(message: message)
+        case .idle: return "idle"
+        case .scanning: return "scanning"
+        case .uninstalling: return "uninstalling"
+        case .removingLeftovers: return "removing"
+        case .browsing: return engine.showOverview ? "overview" : "browser"
+        case .done: return "done"
+        case .failed: return "failed"
         }
+    }
+
+    var body: some View {
+        ZStack {
+            switch engine.phase {
+            case .idle: UninstallIntroView()
+            case .scanning: RingView(progress: engine.progress, subtitle: engine.progressText, onCancel: { engine.cancel() })
+            case .uninstalling(let appName): RingView(progress: engine.progress, subtitle: "Uninstalling \(appName)…", onCancel: nil)
+            case .removingLeftovers: RingView(progress: engine.progress, subtitle: engine.progressText, onCancel: nil)
+            case .browsing:
+                if engine.showOverview {
+                    AppsOverviewView()
+                } else {
+                    UninstallBrowserView()
+                }
+            case .done(let freed, let failed): UninstallCleanedView(freed: freed, failed: failed)
+            case .failed(let message): UninstallFailureView(message: message)
+            }
+        }
+        .animation(.spring(response: 0.34, dampingFraction: 0.86), value: stageID)
     }
 }
 
@@ -33,10 +48,12 @@ struct UninstallIntroView: View {
             title: "Applications",
             subtitle: "Uninstall apps cleanly together with hidden ~/Library preferences, caches, and containers.",
             features: [
-                HeroFeature(icon: "xmark.app", title: "Complete app + ~/Library leftover removal"),
-                HeroFeature(icon: "square.and.arrow.down", title: "Drag & drop any .app onto this window to inspect instantly"),
-                HeroFeature(icon: "archivebox", title: "Orphan leftovers from previously deleted apps"),
+                HeroFeature(icon: "xmark.app.fill", title: "Complete app + ~/Library leftover removal"),
+                HeroFeature(icon: "square.and.arrow.down.fill", title: "Drag & drop any .app onto this window to inspect instantly"),
+                HeroFeature(icon: "archivebox.fill", title: "Orphan leftovers from previously deleted apps"),
+                HeroFeature(icon: "externaldrive.fill", title: "Forgotten .dmg & .pkg installers"),
             ],
+            satellites: ["shippingbox.fill", "xmark.app.fill", "archivebox.fill", "square.and.arrow.down.fill"],
             action: { engine.startScan() }
         )
     }

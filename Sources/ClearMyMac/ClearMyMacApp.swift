@@ -91,8 +91,8 @@ struct ClearMyMacApp: App {
                 .environmentObject(ignoreStore)
                 .buttonStyle(.glassPill)
                 .preferredColorScheme(.dark)
-                .tint(Theme.brandAccent)
-                .frame(minWidth: 1000, minHeight: 640)
+                .tint(Theme.glowPurple)
+                .frame(minWidth: 1020, minHeight: 660)
                 .onAppear {
                     busyObserver.bind(
                         scan: engine,
@@ -118,7 +118,7 @@ struct ClearMyMacApp: App {
                 }
         }
         .windowStyle(.hiddenTitleBar)
-        .defaultSize(DemoMode.isEnabled ? DemoMode.windowSize : CGSize(width: 1180, height: 760))
+        .defaultSize(DemoMode.isEnabled ? DemoMode.windowSize : CGSize(width: 1200, height: 780))
         .commands {
             CommandMenu("Tools") {
                 Button("Scan Current Tool") {
@@ -130,7 +130,9 @@ struct ClearMyMacApp: App {
 
                 ForEach(Section.allCases) { sec in
                     Button(sec.rawValue) {
-                        router.section = sec
+                        withAnimation(.spring(response: 0.26, dampingFraction: 0.86)) {
+                            router.section = sec
+                        }
                     }
                     .keyboardShortcut(sec.shortcutKey, modifiers: [.command])
                 }
@@ -169,6 +171,8 @@ struct ClearMyMacApp: App {
     }
 }
 
+/// Continuous CleanMyMac glass scene: the drifting aurora fills the window and
+/// the sidebar floats directly over it with smooth transitions between tools.
 struct RootView: View {
     @Binding var section: Section
     @State private var motionActive = true
@@ -186,6 +190,15 @@ struct RootView: View {
         ZStack {
             AuroraBackground(palette: section.palette)
 
+            LinearGradient(
+                colors: [Color.black.opacity(0.24), Color.black.opacity(0.08), .clear],
+                startPoint: .leading,
+                endPoint: .trailing
+            )
+            .frame(width: sidebarCollapsed ? 200 : 400)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .allowsHitTesting(false)
+
             HStack(spacing: 0) {
                 SidebarView(
                     selection: $section,
@@ -195,17 +208,18 @@ struct RootView: View {
                     excludedCount: ignoreStore.excludedPaths.count,
                     onOpenSettings: { openSettings() }
                 )
-                .frame(width: sidebarCollapsed ? 68 : 216)
+                .frame(width: sidebarCollapsed ? 82 : 250)
                 .frame(maxHeight: .infinity)
 
                 VStack(spacing: 0) {
                     header
-                    GlowDivider()
                     ZStack {
                         content
                             .id(section)
+                            .transition(.opacity.combined(with: .scale(scale: 0.988)))
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .animation(.spring(response: 0.28, dampingFraction: 0.88), value: section)
                 }
                 .frame(minWidth: 0, maxWidth: .infinity)
                 .clipped()
@@ -213,29 +227,32 @@ struct RootView: View {
 
             if isDropTargeted {
                 ZStack {
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .fill(Color.black.opacity(0.65))
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        .fill(Color.black.opacity(0.62))
+                    RoundedRectangle(cornerRadius: 16, style: .continuous)
                         .strokeBorder(Section.applications.glow, style: StrokeStyle(lineWidth: 2, dash: [8, 6]))
-                        .padding(14)
-                    VStack(spacing: 10) {
-                        Image(systemName: "shippingbox.and.arrow.backward.fill")
-                            .font(.system(size: 32, weight: .semibold))
-                            .foregroundStyle(Section.applications.glow)
+                        .padding(16)
+                    VStack(spacing: 12) {
+                        OverviewIconTile(icon: "shippingbox.and.arrow.backward.fill", tint: OverviewTint.ocean)
                         Text("Drop Application to Inspect & Uninstall")
-                            .font(.system(size: 16, weight: .semibold))
+                            .font(.system(size: 18, weight: .semibold))
                             .foregroundStyle(Theme.textPrimary)
-                        Text("Finds the .app bundle alongside all ~/Library caches, preferences, and containers")
-                            .font(.system(size: 12.5))
+                        Text("Reveals the .app bundle alongside all ~/Library caches, preferences, and containers")
+                            .font(.system(size: 13))
                             .foregroundStyle(Theme.textSecondary)
                     }
+                    .padding(28)
+                    .glassCard(cornerRadius: 22, glow: Section.applications.glow)
                 }
+                .transition(.opacity)
                 .allowsHitTesting(false)
             }
         }
         .coordinateSpace(.named(SidebarHint.space))
         .overlay(alignment: .topLeading) { hintBubble }
         .ignoresSafeArea()
+        .animation(.spring(response: 0.30, dampingFraction: 0.88), value: sidebarCollapsed)
+        .animation(.easeOut(duration: 0.16), value: isDropTargeted)
         .environment(\.activeSection, section)
         .environment(\.motionActive, motionActive)
         .onDrop(of: [.fileURL], isTargeted: $isDropTargeted) { providers in
@@ -266,7 +283,9 @@ struct RootView: View {
                 guard let url, url.pathExtension.lowercased() == "app" else { return }
                 Task { @MainActor in
                     if uninstaller.inspectDroppedApps([url]) {
-                        section = .applications
+                        withAnimation(.spring(response: 0.28, dampingFraction: 0.86)) {
+                            section = .applications
+                        }
                     }
                 }
             }
@@ -281,68 +300,72 @@ struct RootView: View {
     }
 
     private var header: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 12) {
             Button {
                 sidebarCollapsed.toggle()
                 sidebarHint = nil
             } label: {
                 Image(systemName: "sidebar.left")
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(Theme.textSecondary)
+                    .font(.system(size: 14, weight: .semibold))
                     .frame(width: 22, height: 22)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.glassPill)
             .keyboardShortcut("s", modifiers: [.command, .control])
-            .help("Toggle Sidebar (⌃⌘S)")
+            .help("Show or hide the sidebar (⌃⌘S)")
 
-            HStack(spacing: 8) {
+            HStack(spacing: 10) {
                 Image(systemName: section.icon)
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(section.glow)
+                    .font(.system(size: 19, weight: .semibold))
+                    .foregroundStyle(section.gradient)
+                    .shadow(color: section.glow.opacity(0.55), radius: 5)
                 Text(section.rawValue)
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(Theme.textPrimary)
+                    .font(.system(size: 24, weight: .bold))
+                    .foregroundStyle(Theme.textGradient)
                     .lineLimit(1)
+                    .minimumScaleFactor(0.8)
             }
+            .layoutPriority(1)
 
             Spacer(minLength: 16)
 
+            SoundToggle()
+
             SystemStatusBar(compact: true)
-                .padding(.vertical, 5)
-                .padding(.horizontal, 10)
-                .background(
-                    RoundedRectangle(cornerRadius: 7, style: .continuous)
-                        .fill(Color.white.opacity(0.035))
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 7, style: .continuous)
-                        .strokeBorder(Theme.hairline, lineWidth: 1)
-                )
+                .foregroundStyle(.white)
+                .padding(.vertical, 9)
+                .padding(.horizontal, 8)
+                .liquidGlass(Capsule())
+                .overlay(Capsule().strokeBorder(Theme.glassStroke, lineWidth: 0.8).allowsHitTesting(false))
+                .shadow(color: .black.opacity(0.18), radius: 7, y: 3)
         }
-        .padding(.horizontal, 18)
-        .padding(.top, 32)
-        .padding(.bottom, 10)
+        .padding(.leading, 18)
+        .padding(.trailing, 18)
+        .padding(.top, 34)
+        .padding(.bottom, 8)
     }
 
     @ViewBuilder
     private var hintBubble: some View {
         if sidebarCollapsed, let hint = sidebarHint {
             Text(hint.section.rawValue)
-                .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(Theme.textPrimary)
-                .padding(.horizontal, 10)
-                .frame(height: 26)
+                .font(.system(size: 12.5, weight: .semibold))
+                .foregroundStyle(.white)
+                .padding(.horizontal, 12)
+                .frame(height: 28)
                 .background(
-                    RoundedRectangle(cornerRadius: 6, style: .continuous)
-                        .fill(Color(red: 0.12, green: 0.13, blue: 0.17))
+                    Capsule().fill(LinearGradient(
+                        colors: [hint.section.glow.opacity(0.92), hint.section.glow.opacity(0.65)],
+                        startPoint: .leading,
+                        endPoint: .trailing
+                    ))
                 )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 6, style: .continuous)
-                        .strokeBorder(Color.white.opacity(0.14), lineWidth: 1)
-                )
+                .overlay(Capsule().strokeBorder(.white.opacity(0.32), lineWidth: 0.8))
+                .shadow(color: hint.section.glow.opacity(0.50), radius: 8)
+                .shadow(color: .black.opacity(0.28), radius: 5, y: 2)
                 .fixedSize()
-                .offset(x: hint.frame.maxX + 14, y: hint.frame.midY - 13)
+                .offset(x: hint.frame.maxX + 18, y: hint.frame.midY - 14)
                 .allowsHitTesting(false)
+                .transition(.opacity)
                 .id(hint.section)
         }
     }

@@ -40,7 +40,7 @@ Every scan runs **100% locally** with zero telemetry or network calls, shows exa
 - **Space Lens** — Interactive visual map of folders and files filling your disk.
 - **Performance & Protection** — Audit login items, launch agents, heavy processes, local privacy traces, and browser extensions.
 - **My Clutter & Cloud Cleanup** — Find large or forgotten downloads and local copies of synced cloud files.
-- **Exclusions, Menu Bar & Overview** — Persistent path & app exclusions (`⌘,`), instant search & right-click context actions across every scanner, and live CPU, memory, disk, battery, and Wi-Fi status in the menu bar.
+- **Exclusions, Menu Bar & Assistant** — Persistent path & app exclusions (`⌘,`), instant search & right-click context actions across every scanner, and live CPU, memory, disk, battery, and Wi-Fi status in the menu bar.
 
 <table>
   <tr>
