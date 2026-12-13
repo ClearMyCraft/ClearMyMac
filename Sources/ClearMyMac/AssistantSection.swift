@@ -12,6 +12,7 @@ struct AssistantView: View {
     @EnvironmentObject private var cloud: CloudCleanupEngine
     @EnvironmentObject private var aiTools: AIToolsEngine
     @EnvironmentObject private var monitor: SystemStatusMonitor
+    @ObservedObject private var localizer = AppLocalizer.shared
 
     private let columns = [
         GridItem(.flexible(), spacing: 14),
@@ -62,12 +63,12 @@ struct AssistantView: View {
 
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 8) {
-                    Text("\(DemoMode.computerName) · \(monitor.health.rawValue)")
+                    Text("\(DemoMode.computerName) · \(localizer.tr(monitor.health.rawValue))")
                         .font(.system(size: 19, weight: .bold))
                         .foregroundStyle(Theme.textGradient)
                     PulsingDot(color: monitor.health.color)
                 }
-                Text("\(Theme.byteString(monitor.reading.diskFree)) free on disk · Memory \(Int(monitor.reading.memoryPercent))% · CPU \(Int(monitor.reading.cpuPercent))%")
+                Text(localizer.tr("\(Theme.byteString(monitor.reading.diskFree)) free on disk · Memory \(Int(monitor.reading.memoryPercent))% · CPU \(Int(monitor.reading.cpuPercent))%"))
                     .font(.system(size: 13))
                     .foregroundStyle(Theme.textSecondary)
                     .monospacedDigit()
@@ -83,7 +84,7 @@ struct AssistantView: View {
                     engine.startScan()
                 }
             } label: {
-                Label("Run Smart Care", systemImage: "sparkles")
+                Label(localizer.tr("Run Smart Care"), systemImage: "sparkles")
                     .padding(.horizontal, 4)
             }
             .controlSize(.large)
@@ -246,6 +247,7 @@ struct AssistantCardView: View {
     let card: AssistantCard
     let onOpen: () -> Void
     @State private var hover = false
+    @ObservedObject private var localizer = AppLocalizer.shared
 
     var body: some View {
         Button(action: onOpen) {
@@ -254,10 +256,10 @@ struct AssistantCardView: View {
                     .scaleEffect(hover ? 1.05 : 1.0)
 
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(card.title)
+                    Text(localizer.tr(card.title))
                         .font(.system(size: 15, weight: .semibold))
                         .foregroundStyle(Theme.textPrimary)
-                    Text(card.detail)
+                    Text(localizer.tr(card.detail))
                         .font(.system(size: 12))
                         .foregroundStyle(Theme.textSecondary)
                         .lineLimit(2)

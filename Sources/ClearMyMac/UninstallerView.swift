@@ -62,6 +62,7 @@ struct UninstallIntroView: View {
 
 struct UninstallBrowserView: View {
     @EnvironmentObject private var engine: UninstallerEngine
+    @ObservedObject private var localizer = AppLocalizer.shared
     @State private var pendingApp: InstalledApplication?
     @State private var confirmBatch = false
     @State private var confirmFiles = false
@@ -189,7 +190,7 @@ struct UninstallBrowserView: View {
                 Image(systemName: "shippingbox")
                     .font(.system(size: 40))
                     .foregroundStyle(Theme.textTertiary)
-                Text("No removable applications found")
+                Text(localizer.tr("No removable applications found"))
                     .foregroundStyle(Theme.textSecondary)
             }
         }
@@ -213,7 +214,7 @@ struct UninstallBrowserView: View {
                 Image(systemName: "sparkles")
                     .font(.system(size: 40))
                     .foregroundStyle(Theme.accent)
-                Text("No leftovers — every app's files are accounted for")
+                Text(localizer.tr("No leftovers — every app's files are accounted for"))
                     .foregroundStyle(Theme.textSecondary)
             }
         }
@@ -231,10 +232,10 @@ struct UninstallBrowserView: View {
                             .font(.system(size: 26, weight: .bold))
                             .monospacedDigit()
                             .foregroundStyle(Theme.textPrimary)
-                        Text("updates found · check-only by default")
+                        Text(localizer.tr("updates found · check-only by default"))
                             .font(.system(size: 12.5))
                             .foregroundStyle(Theme.textSecondary)
-                        Text("OFFLINE BY DEFAULT · OPT-IN NETWORK")
+                        Text(localizer.tr("OFFLINE BY DEFAULT · OPT-IN NETWORK"))
                             .font(.system(size: 9.5, weight: .bold))
                             .foregroundStyle(Theme.glowCyan)
                             .padding(.horizontal, 7)
@@ -248,7 +249,7 @@ struct UninstallBrowserView: View {
                             .font(.system(size: 26, weight: .bold))
                             .monospacedDigit()
                             .foregroundStyle(Theme.textPrimary)
-                        Text("in installer files (Downloads and Desktop)")
+                        Text(localizer.tr("in installer files (Downloads and Desktop)"))
                             .font(.system(size: 12.5))
                             .foregroundStyle(Theme.textSecondary)
                     }
@@ -259,12 +260,12 @@ struct UninstallBrowserView: View {
                                 .font(.system(size: 26, weight: .bold))
                                 .monospacedDigit()
                                 .foregroundStyle(Theme.textPrimary)
-                            Text(appsCaption)
+                            Text(localizer.tr(appsCaption))
                                 .font(.system(size: 12.5))
                                 .foregroundStyle(Theme.textSecondary)
                         }
                         if engine.protectedAppCount > 0 {
-                            Text("\(engine.protectedAppCount) system apps hidden")
+                            Text(localizer.tr("\(engine.protectedAppCount) system apps hidden"))
                                 .font(.system(size: 11))
                                 .foregroundStyle(Theme.textTertiary)
                         }
@@ -275,7 +276,7 @@ struct UninstallBrowserView: View {
                             .font(.system(size: 26, weight: .bold))
                             .monospacedDigit()
                             .foregroundStyle(Theme.textPrimary)
-                        Text("in leftovers from uninstalled apps")
+                        Text(localizer.tr("in leftovers from uninstalled apps"))
                             .font(.system(size: 12.5))
                             .foregroundStyle(Theme.textSecondary)
                     }
@@ -287,7 +288,7 @@ struct UninstallBrowserView: View {
                     Image(systemName: "magnifyingglass")
                         .font(.system(size: 12))
                         .foregroundStyle(Theme.textTertiary)
-                    TextField(engine.browserTab == .applications ? "Filter apps…" : "Filter leftovers…", text: $engine.searchText)
+                    TextField(localizer.tr(engine.browserTab == .applications ? "Filter apps…" : "Filter leftovers…"), text: $engine.searchText)
                         .textFieldStyle(.plain)
                         .font(.system(size: 12.5))
                         .frame(width: 150)
@@ -313,14 +314,14 @@ struct UninstallBrowserView: View {
                         Button {
                             Task { await engine.checkAppUpdatesOptIn() }
                         } label: {
-                            Label(engine.isCheckingUpdates ? "Checking…" : "Check Without Installing", systemImage: "arrow.triangle.2.circlepath")
+                            Label(localizer.tr(engine.isCheckingUpdates ? "Checking…" : "Check Without Installing"), systemImage: "arrow.triangle.2.circlepath")
                                 .padding(.horizontal, 6)
                         }
                         .controlSize(.large)
                         .buttonStyle(.glow)
                         .disabled(engine.isCheckingUpdates)
                     } else if engine.browserTab == .installers {
-                        Button(engine.installerSelection.count == engine.installers.count ? "Deselect All" : "Select All") {
+                        Button(localizer.tr(engine.installerSelection.count == engine.installers.count ? "Deselect All" : "Select All")) {
                             engine.selectAllInstallers(engine.installerSelection.count != engine.installers.count)
                         }
                         .buttonStyle(.link)
@@ -328,19 +329,19 @@ struct UninstallBrowserView: View {
                         Button {
                             confirmFiles = true
                         } label: {
-                            Text(engine.installerSelection.isEmpty
+                            Text(localizer.tr(engine.installerSelection.isEmpty
                                 ? "Remove Selected"
-                                : "Remove \(engine.installerSelection.count) (\(Theme.byteString(engine.selectedInstallerBytes)))")
+                                : "Remove \(engine.installerSelection.count) (\(Theme.byteString(engine.selectedInstallerBytes)))"))
                                 .padding(.horizontal, 6)
                         }
                         .controlSize(.large)
                         .buttonStyle(.glow)
                         .disabled(engine.installerSelection.isEmpty)
                     } else if engine.browserTab == .leftovers {
-                        Button("Select All") { engine.selectAllLeftovers(true) }
+                        Button(localizer.tr("Select All")) { engine.selectAllLeftovers(true) }
                             .buttonStyle(.link)
                             .font(.caption)
-                        Button("Deselect All") { engine.selectAllLeftovers(false) }
+                        Button(localizer.tr("Deselect All")) { engine.selectAllLeftovers(false) }
                             .buttonStyle(.link)
                             .font(.caption)
                         Button {
@@ -350,16 +351,16 @@ struct UninstallBrowserView: View {
                                 confirmFiles = true
                             }
                         } label: {
-                            Text(engine.leftoverSelection.isEmpty
+                            Text(localizer.tr(engine.leftoverSelection.isEmpty
                                 ? "Select Leftovers"
-                                : "Remove \(engine.leftoverSelection.count) Selected (\(Theme.byteString(engine.leftoverBytes)))")
+                                : "Remove \(engine.leftoverSelection.count) Selected (\(Theme.byteString(engine.leftoverBytes)))"))
                                 .padding(.horizontal, 6)
                         }
                         .controlSize(.large)
                         .buttonStyle(.glow)
                         .disabled(engine.leftoverSelection.isEmpty)
                     } else {
-                        Button(allAppsSelected ? "Deselect All" : "Select All") {
+                        Button(localizer.tr(allAppsSelected ? "Deselect All" : "Select All")) {
                             engine.selectAllApps(!allAppsSelected)
                         }
                         .buttonStyle(.link)
@@ -368,9 +369,9 @@ struct UninstallBrowserView: View {
                             confirmBatch = true
                         } label: {
                             Label(
-                                engine.appSelection.isEmpty
+                                localizer.tr(engine.appSelection.isEmpty
                                     ? "Uninstall Selected"
-                                    : "Uninstall \(engine.appSelection.count) App\(engine.appSelection.count == 1 ? "" : "s")",
+                                    : "Uninstall \(engine.appSelection.count) Apps"),
                                 systemImage: "trash"
                             )
                             .padding(.horizontal, 4)
@@ -407,17 +408,17 @@ struct UninstallBrowserView: View {
     private var updateRows: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Toggle("Allow Opt-In Network Update Checks (Appcast XML Feeds & Homebrew Casks)", isOn: $optInUpdaterEnabled)
+                Toggle(localizer.tr("Allow Opt-In Network Update Checks (Appcast XML Feeds & Homebrew Casks)"), isOn: $optInUpdaterEnabled)
                     .toggleStyle(.glassCheck)
                     .font(.system(size: 12.5, weight: .semibold))
                 Spacer()
-                Button("Refresh Local App List (Offline)") {
+                Button(localizer.tr("Refresh Local App List (Offline)")) {
                     engine.refreshLocalUpdaterInventory()
                 }
                 .buttonStyle(.glassPill)
                 .controlSize(.small)
             }
-            Text(engine.updaterStatusMessage ?? "All other ClearMyMac scanners remain 100% offline. Nothing is ever downloaded or installed automatically.")
+            Text(localizer.tr(engine.updaterStatusMessage ?? "All other ClearMyMac scanners remain 100% offline. Nothing is ever downloaded or installed automatically."))
                 .font(.system(size: 11.5))
                 .foregroundStyle(Theme.textSecondary)
         }
@@ -430,7 +431,7 @@ struct UninstallBrowserView: View {
                 Image(systemName: "arrow.down.app")
                     .font(.system(size: 38))
                     .foregroundStyle(Theme.textTertiary)
-                Text("Click Refresh Local App List (Offline) or Check Without Installing")
+                Text(localizer.tr("Click Refresh Local App List (Offline) or Check Without Installing"))
                     .foregroundStyle(Theme.textSecondary)
             }
         }
@@ -444,7 +445,7 @@ struct UninstallBrowserView: View {
                     HStack(spacing: 6) {
                         Text(item.appName)
                             .font(.system(size: 13.5, weight: .semibold))
-                        Text(item.channel.rawValue)
+                        Text(localizer.tr(item.channel.rawValue))
                             .font(.system(size: 9.5, weight: .semibold))
                             .padding(.horizontal, 6)
                             .padding(.vertical, 2)
@@ -464,12 +465,12 @@ struct UninstallBrowserView: View {
                         }
                     }
                     if let notes = item.releaseNotesSummary, !notes.isEmpty {
-                        Text(notes)
+                        Text(localizer.tr(notes))
                             .font(.system(size: 11))
                             .foregroundStyle(Theme.textSecondary)
                             .lineLimit(2)
                     } else {
-                        Text("Why safe: \(item.safetyReason)")
+                        Text(localizer.tr("Why safe: \(item.safetyReason)"))
                             .font(.system(size: 10.5))
                             .foregroundStyle(Theme.textTertiary)
                             .lineLimit(1)
@@ -478,14 +479,14 @@ struct UninstallBrowserView: View {
                 Spacer()
                 if item.isUpdateAvailable {
                     if item.caskToken != nil {
-                        Button("Upgrade Cask") {
+                        Button(localizer.tr("Upgrade Cask")) {
                             Task { await engine.upgradeBrewCask(item) }
                         }
                         .buttonStyle(.glow)
                         .controlSize(.small)
                         .disabled(engine.isCheckingUpdates)
                     } else if let url = item.downloadOrReleaseURL {
-                        Button("Release Page ↗") {
+                        Button(localizer.tr("Release Page ↗")) {
                             NSWorkspace.shared.open(url)
                         }
                         .buttonStyle(.glassPill)
@@ -514,7 +515,7 @@ struct UninstallBrowserView: View {
                 Image(systemName: "shippingbox")
                     .font(.system(size: 40))
                     .foregroundStyle(Theme.textTertiary)
-                Text("No installer files in Downloads or on the Desktop")
+                Text(localizer.tr("No installer files in Downloads or on the Desktop"))
                     .foregroundStyle(Theme.textSecondary)
             }
         }
@@ -526,11 +527,11 @@ struct UninstallBrowserView: View {
 
     private var footer: some View {
         HStack {
-            Toggle("Move to Trash (safe removal)", isOn: $engine.moveToTrash)
+            Toggle(localizer.tr("Move to Trash (safe removal)"), isOn: $engine.moveToTrash)
                 .font(.caption)
                 .toggleStyle(.glassCheck)
             Spacer()
-            Text(engine.browserTab == .updates
+            Text(localizer.tr(engine.browserTab == .updates
                 ? "Opt-in check-only mode · zero background network activity when closed"
                 : engine.browserTab == .installers
                 ? "\(engine.installerSelection.count) selected · \(Theme.byteString(engine.selectedInstallerBytes))"
@@ -538,7 +539,7 @@ struct UninstallBrowserView: View {
                 ? (engine.appSelection.isEmpty
                     ? "Tick apps to uninstall several at once · expand one to review its related files"
                     : "\(engine.appSelection.count) selected · \(Theme.byteString(engine.selectedAppsBytes)) including related files")
-                : "\(engine.leftoverSelection.count) selected · \(Theme.byteString(engine.leftoverBytes))")
+                : "\(engine.leftoverSelection.count) selected · \(Theme.byteString(engine.leftoverBytes))"))
                 .font(.caption)
                 .foregroundStyle(Theme.textSecondary)
                 .monospacedDigit()
@@ -560,6 +561,7 @@ struct AppRow: View {
     var onExclude: (() -> Void)? = nil
 
     @State private var hover = false
+    @ObservedObject private var localizer = AppLocalizer.shared
 
     var body: some View {
         VStack(spacing: 0) {
@@ -587,7 +589,7 @@ struct AppRow: View {
                                 .background(Capsule().fill(Color.primary.opacity(0.06)))
                         }
                         if app.isSystem {
-                            Text("System")
+                            Text(localizer.tr("System"))
                                 .font(.system(size: 9, weight: .semibold))
                                 .padding(.horizontal, 6)
                                 .padding(.vertical, 2)
@@ -605,7 +607,7 @@ struct AppRow: View {
                 Text(Theme.byteString(app.bytes))
                     .font(.system(size: 13, weight: .medium))
                     .monospacedDigit()
-                Button("Uninstall") { onUninstall() }
+                Button(localizer.tr("Uninstall")) { onUninstall() }
                     .controlSize(.small)
                     .buttonStyle(.glow)
                     .disabled(app.isSystem)
@@ -638,16 +640,17 @@ private struct GroupDetailArea: View {
     let app: InstalledApplication
     let plan: UninstallerEngine.AppPlan?
     @EnvironmentObject private var engine: UninstallerEngine
+    @ObservedObject private var localizer = AppLocalizer.shared
 
     var body: some View {
         if let plan, plan.isReady {
             if plan.plan.groups.isEmpty {
-                Text("No related files outside the bundle — removing the app covers everything.")
+                Text(localizer.tr("No related files outside the bundle — removing the app covers everything."))
                     .font(.caption)
                     .foregroundStyle(Theme.textSecondary)
             } else {
                 LazyVStack(spacing: 4) {
-                    Text("Files outside the app bundle (matched by bundle id + name)")
+                    Text(localizer.tr("Files outside the app bundle (matched by bundle id + name)"))
                         .font(.caption2)
                         .foregroundStyle(Theme.textTertiary)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -666,7 +669,7 @@ private struct GroupDetailArea: View {
             HStack(spacing: 10) {
                 ProgressView()
                     .controlSize(.small)
-                Text("Searching related files…")
+                Text(localizer.tr("Searching related files…"))
                     .font(.caption)
                     .foregroundStyle(Theme.textSecondary)
             }
@@ -679,6 +682,7 @@ struct RelatedGroupRow: View {
     let group: AppFileGroup
     let isSelected: Bool
     let onToggle: (Bool) -> Void
+    @ObservedObject private var localizer = AppLocalizer.shared
 
     var body: some View {
         Toggle(isOn: Binding(get: { isSelected }, set: { onToggle($0) })) {
@@ -686,9 +690,9 @@ struct RelatedGroupRow: View {
                 Image(systemName: folderGlyph)
                     .font(.system(size: 13))
                     .foregroundStyle(Theme.textSecondary)
-                Text(group.kind.rawValue)
+                Text(localizer.tr(group.kind.rawValue))
                     .font(.system(size: 12, weight: .medium))
-                Text("· \(group.items.count) item\(group.items.count == 1 ? "" : "s")")
+                Text("· \(localizer.tr("\(group.items.count) items"))")
                     .font(.system(size: 11))
                     .foregroundStyle(Theme.textSecondary)
                 Spacer()
@@ -727,6 +731,7 @@ struct LeftoverRow: View {
     var onExclude: (() -> Void)? = nil
 
     @State private var hover = false
+    @ObservedObject private var localizer = AppLocalizer.shared
 
     var body: some View {
         HStack(spacing: 12) {
@@ -766,26 +771,27 @@ struct UninstallCleanedView: View {
     let freed: Int64
     let failed: Int
     @EnvironmentObject private var engine: UninstallerEngine
+    @ObservedObject private var localizer = AppLocalizer.shared
 
     var body: some View {
         VStack(spacing: 24) {
             Spacer()
             SuccessBadge()
             VStack(spacing: 8) {
-                Text("\(Theme.byteString(freed)) removed")
+                Text(localizer.tr("\(Theme.byteString(freed)) removed"))
                     .font(.system(size: 34, weight: .bold))
                     .foregroundStyle(Theme.textGradient)
                 if failed > 0 {
-                    Text("\(failed) item\(failed == 1 ? "" : "s") couldn't be removed (permission denied).")
+                    Text(localizer.tr("\(failed) items"))
                         .font(.system(size: 14))
                         .foregroundStyle(.orange)
                 } else {
-                    Text("The app and its traces are gone.")
+                    Text(localizer.tr("The app and its traces are gone."))
                         .font(.system(size: 15))
                         .foregroundStyle(Theme.textSecondary)
                 }
             }
-            Button("Done") { engine.dismissSummary() }
+            Button(localizer.tr("Done")) { engine.dismissSummary() }
                 .controlSize(.large)
                 .buttonStyle(.glow)
             Spacer()
@@ -823,6 +829,7 @@ private struct InstallerRow: View {
     let isSelected: Bool
     let onToggle: () -> Void
     @State private var hover = false
+    @ObservedObject private var localizer = AppLocalizer.shared
 
     var body: some View {
         HStack(spacing: 12) {

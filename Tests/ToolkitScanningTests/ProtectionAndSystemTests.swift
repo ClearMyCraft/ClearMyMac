@@ -482,4 +482,35 @@ final class ProtectionAndSystemTests: XCTestCase {
         XCTAssertTrue(FileManager.default.fileExists(atPath: outcome.url.path))
         XCTAssertNotNil(outcome.trashedOriginalURL)
     }
+
+    func testSixLanguageLocalizationBundlesParseWithFullKeyParity() throws {
+        let repoRoot = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let l10nRoot = repoRoot.appendingPathComponent("Resources/Localizations", isDirectory: true)
+        let locales = ["en", "es", "de", "fr", "ja", "zh-Hans"]
+
+        var englishTable: [String: String] = [:]
+        for locale in locales {
+            let stringsURL = l10nRoot
+                .appendingPathComponent("\(locale).lproj", isDirectory: true)
+                .appendingPathComponent("Localizable.strings")
+            XCTAssertTrue(FileManager.default.fileExists(atPath: stringsURL.path), "Missing \(stringsURL.path)")
+            let data = try Data(contentsOf: stringsURL)
+            let raw = try XCTUnwrap(
+                try PropertyListSerialization.propertyList(from: data, options: [], format: nil) as? [String: String],
+                "Failed to parse \(locale).lproj/Localizable.strings as Apple strings plist"
+            )
+            XCTAssertGreaterThanOrEqual(raw.count, 500, "\(locale) has too few localized keys (\(raw.count))")
+            if locale == "en" {
+                englishTable = raw
+            } else {
+                XCTAssertEqual(Set(raw.keys), Set(englishTable.keys), "Key mismatch in \(locale).lproj")
+                XCTAssertNotEqual(raw["Smart Care"], englishTable["Smart Care"])
+                XCTAssertNotEqual(raw["Cleanup History & Storage Trends"], englishTable["Cleanup History & Storage Trends"])
+                XCTAssertNotEqual(raw["Plain-Language \"System Data\" Explainer"], englishTable["Plain-Language \"System Data\" Explainer"])
+            }
+        }
+    }
 }

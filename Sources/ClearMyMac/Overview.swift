@@ -18,20 +18,21 @@ struct OverviewHeadline<Actions: View>: View {
     let label: String
     let subtitle: String
     @ViewBuilder let actions: Actions
+    @ObservedObject private var localizer = AppLocalizer.shared
 
     var body: some View {
         VStack(spacing: 12) {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
-                Text(value)
+                Text(localizer.tr(value))
                     .font(.system(size: 50, weight: .bold))
                     .monospacedDigit()
                     .foregroundStyle(Theme.accent)
                     .contentTransition(.numericText())
-                Text(label)
+                Text(localizer.tr(label))
                     .font(.system(size: 25, weight: .semibold))
                     .foregroundStyle(Theme.textGradient)
             }
-            Text(subtitle)
+            Text(localizer.tr(subtitle))
                 .font(.system(size: 13.5))
                 .foregroundStyle(Theme.textSecondary)
                 .multilineTextAlignment(.center)
@@ -79,18 +80,19 @@ struct OverviewCard<Visual: View, Actions: View>: View {
     var minHeight: CGFloat = 0
     @ViewBuilder let visual: Visual
     @ViewBuilder let actions: Actions
+    @ObservedObject private var localizer = AppLocalizer.shared
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .top, spacing: 12) {
                 VStack(alignment: .leading, spacing: 5) {
-                    Text(title)
+                    Text(localizer.tr(title))
                         .font(.system(size: 18, weight: .semibold))
                         .monospacedDigit()
                         .foregroundStyle(.white)
                         .fixedSize(horizontal: false, vertical: true)
                         .contentTransition(.numericText())
-                    Text(detail)
+                    Text(localizer.tr(detail))
                         .font(.system(size: 12.5))
                         .foregroundStyle(Theme.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -149,6 +151,7 @@ struct OverviewEntries: View {
     let entries: [OverviewEntry]
     let tint: [Color]
     var barWidth: CGFloat = 64
+    @ObservedObject private var localizer = AppLocalizer.shared
 
     var body: some View {
         VStack(spacing: 8) {
@@ -165,7 +168,7 @@ struct OverviewEntries: View {
                             .foregroundStyle(tint[0])
                             .frame(width: 22, height: 22)
                     }
-                    Text(entry.name)
+                    Text(localizer.tr(entry.name))
                         .font(.system(size: 12, weight: .medium))
                         .lineLimit(1)
                         .truncationMode(.middle)
@@ -181,7 +184,7 @@ struct OverviewEntries: View {
                                     .frame(width: max(6, barWidth * clamped), height: 6)
                             }
                     }
-                    Text(entry.value)
+                    Text(localizer.tr(entry.value))
                         .font(.system(size: 11, weight: .medium))
                         .foregroundStyle(Theme.textSecondary)
                         .monospacedDigit()
@@ -196,6 +199,7 @@ struct OverviewEntries: View {
 
 struct OverviewBackButton: View {
     let action: () -> Void
+    @ObservedObject private var localizer = AppLocalizer.shared
 
     var body: some View {
         Button(action: action) {
@@ -203,7 +207,7 @@ struct OverviewBackButton: View {
                 .font(.system(size: 13, weight: .bold))
                 .frame(width: 14, height: 18)
         }
-        .help("Back to overview")
+        .help(localizer.tr("Back to overview"))
         .padding(.trailing, 6)
     }
 }
@@ -211,15 +215,16 @@ struct OverviewBackButton: View {
 struct OverviewBreadcrumb: View {
     let parent: String
     let current: String
+    @ObservedObject private var localizer = AppLocalizer.shared
 
     var body: some View {
         HStack(spacing: 5) {
-            Text(parent)
+            Text(localizer.tr(parent))
                 .foregroundStyle(Theme.textTertiary)
             Image(systemName: "chevron.right")
                 .font(.system(size: 9, weight: .bold))
                 .foregroundStyle(Theme.textTertiary)
-            Text(current)
+            Text(localizer.tr(current))
                 .foregroundStyle(.white)
         }
         .font(.system(size: 12, weight: .semibold))

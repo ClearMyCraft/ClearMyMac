@@ -20,6 +20,7 @@ struct SectionHero<Accessory: View>: View {
     let action: () -> Void
     let accessory: Accessory
     @Environment(\.motionActive) private var motionActive
+    @ObservedObject private var localizer = AppLocalizer.shared
 
     init(
         section: Section,
@@ -53,7 +54,7 @@ struct SectionHero<Accessory: View>: View {
                 .entrance()
 
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(title)
+                    Text(localizer.tr(title))
                         .font(.system(size: 42, weight: .semibold))
                         .foregroundStyle(Theme.textGradient)
                         .shadow(color: section.glow.opacity(0.35), radius: 16)
@@ -61,7 +62,7 @@ struct SectionHero<Accessory: View>: View {
                         .minimumScaleFactor(0.75)
                         .entrance(delay: 0.06)
 
-                    Text(subtitle)
+                    Text(localizer.tr(subtitle))
                         .font(.system(size: 15.5))
                         .foregroundStyle(Theme.textSecondary)
                         .lineSpacing(2)
@@ -125,6 +126,7 @@ private struct FeatureRow: View {
     let feature: HeroFeature
     let section: Section
     @State private var hover = false
+    @ObservedObject private var localizer = AppLocalizer.shared
 
     var body: some View {
         HStack(spacing: 13) {
@@ -143,7 +145,7 @@ private struct FeatureRow: View {
             .shadow(color: section.glow.opacity(hover ? 0.75 : 0.40), radius: hover ? 11 : 6)
             .scaleEffect(hover ? 1.07 : 1)
 
-            Text(feature.title)
+            Text(localizer.tr(feature.title))
                 .font(.system(size: 14.5, weight: .medium))
                 .foregroundStyle(Theme.textPrimary)
         }
@@ -512,6 +514,7 @@ struct HeroScanButton: View {
     let action: () -> Void
     @State private var hover = false
     @Environment(\.motionActive) private var motionActive
+    @ObservedObject private var localizer = AppLocalizer.shared
 
     var body: some View {
         Button {
@@ -530,7 +533,7 @@ struct HeroScanButton: View {
                 Circle()
                     .strokeBorder(.white.opacity(0.48), lineWidth: 1.2)
                     .frame(width: 104, height: 104)
-                Text(title)
+                Text(localizer.tr(title))
                     .font(.system(size: 16.5, weight: .semibold))
                     .foregroundStyle(.white)
                     .multilineTextAlignment(.center)

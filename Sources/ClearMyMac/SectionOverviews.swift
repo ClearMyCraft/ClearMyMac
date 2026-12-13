@@ -19,6 +19,7 @@ private func plural(_ count: Int, _ word: String, _ pluralWord: String? = nil) -
 
 struct SmartCareOverview: View {
     @EnvironmentObject private var engine: ScanEngine
+    @ObservedObject private var localizer = AppLocalizer.shared
     @State private var confirm = false
 
     var body: some View {
@@ -32,18 +33,18 @@ struct SmartCareOverview: View {
                 Button {
                     confirm = true
                 } label: {
-                    Label("Clean \(Theme.byteString(engine.selectedBytes))", systemImage: "sparkles")
+                    Label(localizer.tr("Clean \(Theme.byteString(engine.selectedBytes))"), systemImage: "sparkles")
                         .padding(.horizontal, 6)
                 }
                 .buttonStyle(.glow)
                 .disabled(engine.selectedItems.isEmpty)
-                Button("Review All") { engine.open(nil) }
+                Button(localizer.tr("Review All")) { engine.open(nil) }
                 Button {
                     engine.startOver()
                 } label: {
-                    Label("Start Over", systemImage: "arrow.counterclockwise")
+                    Label(localizer.tr("Start Over"), systemImage: "arrow.counterclockwise")
                 }
-                .help("Back to the start page")
+                .help(localizer.tr("Back to the start page"))
             }
             .entrance()
 
@@ -56,15 +57,15 @@ struct SmartCareOverview: View {
                 }
             }
         }
-        .confirmationDialog("Remove selected items?", isPresented: $confirm, titleVisibility: .visible) {
-            Button("Clean \(engine.selectedItems.count) items (\(Theme.byteString(engine.selectedBytes)))", role: .destructive) {
+        .confirmationDialog(localizer.tr("Remove selected items?"), isPresented: $confirm, titleVisibility: .visible) {
+            Button(localizer.tr("Clean \(engine.selectedItems.count) items (\(Theme.byteString(engine.selectedBytes)))"), role: .destructive) {
                 engine.clean()
             }
-            Button("Cancel", role: .cancel) {}
+            Button(localizer.tr("Cancel"), role: .cancel) {}
         } message: {
-            Text(engine.moveToTrash
+            Text(localizer.tr(engine.moveToTrash
                 ? "Items are moved to the Trash — you can still restore them."
-                : "Items are deleted permanently. This cannot be undone.")
+                : "Items are deleted permanently. This cannot be undone."))
         }
     }
 
@@ -91,7 +92,7 @@ struct SmartCareOverview: View {
             } label: {
                 HStack(spacing: 6) {
                     GlassCheck(isOn: included, size: 17)
-                    Text("Include")
+                    Text(localizer.tr("Include"))
                         .font(.system(size: 12, weight: .semibold))
                         .foregroundStyle(Theme.textSecondary)
                 }
@@ -99,7 +100,7 @@ struct SmartCareOverview: View {
             }
             .buttonStyle(.plain)
             Spacer()
-            Button("Review") { engine.open(category) }
+            Button(localizer.tr("Review")) { engine.open(category) }
                 .buttonStyle(.glow)
         }
     }
@@ -133,6 +134,7 @@ struct SmartCareOverview: View {
 
 struct ClutterOverview: View {
     @EnvironmentObject private var engine: ClutterEngine
+    @ObservedObject private var localizer = AppLocalizer.shared
 
     var body: some View {
         let results = engine.results
@@ -148,14 +150,14 @@ struct ClutterOverview: View {
                 Button {
                     engine.open(.mediaSqueezer)
                 } label: {
-                    Label("Media Squeezer", systemImage: "film.stack")
+                    Label(localizer.tr("Media Squeezer"), systemImage: "film.stack")
                 }
                 Button {
                     engine.startOver()
                 } label: {
-                    Label("Start Over", systemImage: "arrow.counterclockwise")
+                    Label(localizer.tr("Start Over"), systemImage: "arrow.counterclockwise")
                 }
-                .help("Back to the start page")
+                .help(localizer.tr("Back to the start page"))
             }
             .entrance()
 
@@ -214,7 +216,7 @@ struct ClutterOverview: View {
                 tint: OverviewTint.mint
             )
         } actions: {
-            Button("Review") { engine.open(.projectPurge) }
+            Button(localizer.tr("Review")) { engine.open(.projectPurge) }
                 .buttonStyle(.glow)
         }
     }
@@ -243,7 +245,7 @@ struct ClutterOverview: View {
                 tint: OverviewTint.rose
             )
         } actions: {
-            Button("Review") { engine.open(.similarPhotos) }
+            Button(localizer.tr("Review")) { engine.open(.similarPhotos) }
                 .buttonStyle(.glow)
                 .disabled(clusters.isEmpty)
         }
@@ -265,7 +267,7 @@ struct ClutterOverview: View {
                 tint: tint
             )
         } actions: {
-            Button("Review") { engine.open(tab) }
+            Button(localizer.tr("Review")) { engine.open(tab) }
                 .buttonStyle(.glow)
                 .disabled(files.isEmpty)
         }
@@ -292,7 +294,7 @@ struct ClutterOverview: View {
                 tint: OverviewTint.violet
             )
         } actions: {
-            Button("Review") { engine.open(.duplicates) }
+            Button(localizer.tr("Review")) { engine.open(.duplicates) }
                 .buttonStyle(.glow)
                 .disabled(groups.isEmpty)
         }
@@ -309,6 +311,7 @@ struct ClutterOverview: View {
 
 struct PerformanceOverview: View {
     @EnvironmentObject private var engine: PerformanceEngine
+    @ObservedObject private var localizer = AppLocalizer.shared
 
     var body: some View {
         let items = engine.results?.items ?? []
@@ -323,16 +326,16 @@ struct PerformanceOverview: View {
                 Button {
                     engine.open(.startup)
                 } label: {
-                    Label("Review Startup Items", systemImage: "power")
+                    Label(localizer.tr("Review Startup Items"), systemImage: "power")
                         .padding(.horizontal, 6)
                 }
                 .buttonStyle(.glow)
                 Button {
                     engine.startOver()
                 } label: {
-                    Label("Start Over", systemImage: "arrow.counterclockwise")
+                    Label(localizer.tr("Start Over"), systemImage: "arrow.counterclockwise")
                 }
-                .help("Back to the start page")
+                .help(localizer.tr("Back to the start page"))
             }
             .entrance()
 
@@ -374,7 +377,7 @@ struct PerformanceOverview: View {
                 tint: OverviewTint.gold
             )
         } actions: {
-            Button("Review") { engine.open(.startup) }
+            Button(localizer.tr("Review")) { engine.open(.startup) }
                 .buttonStyle(.glow)
                 .disabled(items.isEmpty)
         }
@@ -397,7 +400,7 @@ struct PerformanceOverview: View {
                 tint: OverviewTint.rose
             )
         } actions: {
-            Button("Review") { engine.open(.consumers) }
+            Button(localizer.tr("Review")) { engine.open(.consumers) }
                 .buttonStyle(.glow)
                 .disabled(processes.isEmpty)
         }
@@ -424,7 +427,7 @@ struct PerformanceOverview: View {
         ) {
             OverviewEntries(entries: entries, tint: OverviewTint.ocean)
         } actions: {
-            Button("Review") { engine.open(.snapshots) }
+            Button(localizer.tr("Review")) { engine.open(.snapshots) }
                 .buttonStyle(.glow)
         }
     }
@@ -434,6 +437,7 @@ struct PerformanceOverview: View {
 
 struct ProtectionOverview: View {
     @EnvironmentObject private var engine: ProtectionEngine
+    @ObservedObject private var localizer = AppLocalizer.shared
 
     var body: some View {
         let pushSites = engine.allPushPermissions
@@ -451,26 +455,26 @@ struct ProtectionOverview: View {
                 Button {
                     engine.open(riskyPush > 0 ? .pushAlerts : .privacy)
                 } label: {
-                    Label(riskyPush > 0 ? "Review Web Push Alerts" : "Review Traces", systemImage: riskyPush > 0 ? "bell.slash.fill" : "eye.slash.fill")
+                    Label(localizer.tr(riskyPush > 0 ? "Review Web Push Alerts" : "Review Traces"), systemImage: riskyPush > 0 ? "bell.slash.fill" : "eye.slash.fill")
                         .padding(.horizontal, 6)
                 }
                 .buttonStyle(.glow)
                 Button {
                     engine.open(.persistence)
                 } label: {
-                    Label("Persistence Audit", systemImage: "shield.lefthalf.filled")
+                    Label(localizer.tr("Persistence Audit"), systemImage: "shield.lefthalf.filled")
                 }
                 Button {
                     engine.open(.scrubber)
                 } label: {
-                    Label("Metadata & Links", systemImage: "location.slash.fill")
+                    Label(localizer.tr("Metadata & Links"), systemImage: "location.slash.fill")
                 }
                 Button {
                     engine.startOver()
                 } label: {
-                    Label("Start Over", systemImage: "arrow.counterclockwise")
+                    Label(localizer.tr("Start Over"), systemImage: "arrow.counterclockwise")
                 }
-                .help("Back to the start page")
+                .help(localizer.tr("Back to the start page"))
             }
             .entrance()
 
@@ -496,7 +500,7 @@ struct ProtectionOverview: View {
                         tint: OverviewTint.rose
                     )
                 } actions: {
-                    Button("Review") { engine.open(.pushAlerts) }
+                    Button(localizer.tr("Review")) { engine.open(.pushAlerts) }
                         .buttonStyle(.glow)
                 }
                 .entrance(delay: 0.08)
@@ -515,7 +519,7 @@ struct ProtectionOverview: View {
                         tint: OverviewTint.violet
                     )
                 } actions: {
-                    Button("Review") { engine.open(.privacy) }
+                    Button(localizer.tr("Review")) { engine.open(.privacy) }
                         .buttonStyle(.glow)
                         .disabled(groups.isEmpty)
                 }
@@ -539,7 +543,7 @@ struct ProtectionOverview: View {
                         tint: OverviewTint.mint
                     )
                 } actions: {
-                    Button("Review") { engine.open(.extensions) }
+                    Button(localizer.tr("Review")) { engine.open(.extensions) }
                         .buttonStyle(.glow)
                         .disabled(extensions.isEmpty)
                 }
@@ -561,7 +565,7 @@ struct ProtectionOverview: View {
                         tint: OverviewTint.ocean
                     )
                 } actions: {
-                    Button("Open Scrubber") { engine.open(.scrubber) }
+                    Button(localizer.tr("Open Scrubber")) { engine.open(.scrubber) }
                         .buttonStyle(.glow)
                 }
                 .entrance(delay: 0.20)
@@ -574,6 +578,7 @@ struct ProtectionOverview: View {
 
 struct CloudOverview: View {
     @EnvironmentObject private var engine: CloudCleanupEngine
+    @ObservedObject private var localizer = AppLocalizer.shared
 
     var body: some View {
         OverviewPage {
@@ -587,7 +592,7 @@ struct CloudOverview: View {
                 Button {
                     engine.openList()
                 } label: {
-                    Label("Review Caches", systemImage: "arrow.triangle.2.circlepath")
+                    Label(localizer.tr("Review Caches"), systemImage: "arrow.triangle.2.circlepath")
                         .padding(.horizontal, 6)
                 }
                 .buttonStyle(.glow)
@@ -595,9 +600,9 @@ struct CloudOverview: View {
                 Button {
                     engine.startOver()
                 } label: {
-                    Label("Start Over", systemImage: "arrow.counterclockwise")
+                    Label(localizer.tr("Start Over"), systemImage: "arrow.counterclockwise")
                 }
-                .help("Back to the start page")
+                .help(localizer.tr("Back to the start page"))
             }
             .entrance()
 
@@ -640,7 +645,7 @@ struct CloudOverview: View {
                 tint: tint
             )
         } actions: {
-            Button("Review") { engine.openList() }
+            Button(localizer.tr("Review")) { engine.openList() }
                 .buttonStyle(.glow)
         }
     }

@@ -39,6 +39,7 @@ struct MenuBarPanel: View {
     @EnvironmentObject private var engine: ScanEngine
     @EnvironmentObject private var network: NetworkInfo
     @Environment(\.openWindow) private var openWindow
+    @ObservedObject private var localizer = AppLocalizer.shared
     @State private var clipboardToast: String?
 
     private var r: SystemStatusMonitor.Reading { monitor.reading }
@@ -49,7 +50,7 @@ struct MenuBarPanel: View {
             Button {
                 open(.smartCare) { engine.startScan() }
             } label: {
-                Label(engine.isBusy ? "Smart Care is running…" : "Run Smart Care", systemImage: "sparkles")
+                Label(localizer.tr(engine.isBusy ? "Smart Care is running…" : "Run Smart Care"), systemImage: "sparkles")
                     .frame(maxWidth: .infinity)
             }
             .buttonStyle(.glow)
@@ -104,13 +105,15 @@ struct MenuBarPanel: View {
 
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 5) {
-                    Text("Mac Health:")
+                    Text(localizer.tr("Mac Health:"))
                         .font(.system(size: 15, weight: .semibold))
                         .foregroundStyle(Theme.textPrimary)
-                    Text(monitor.health.rawValue)
+                    Text(localizer.tr(monitor.health.rawValue))
                         .font(.system(size: 15, weight: .bold))
                         .foregroundStyle(monitor.health.color)
                 }
+                .lineLimit(1)
+                .minimumScaleFactor(0.80)
                 Text(DemoMode.computerName)
                     .font(.system(size: 11.5))
                     .foregroundStyle(Theme.textSecondary)
@@ -136,7 +139,7 @@ struct MenuBarPanel: View {
 
     private var diskTile: some View {
         MenuTile(icon: "internaldrive.fill", tint: Theme.glowBlue, title: "Macintosh HD") {
-            Text("\(Theme.byteString(r.diskFree)) free")
+            Text(localizer.tr("\(Theme.byteString(r.diskFree)) free"))
                 .foregroundStyle(r.diskPercent > 90 ? Theme.glowPink : .white.opacity(0.7))
             MiniBar(value: r.diskPercent / 100, color: r.diskPercent > 90 ? Theme.glowPink : Theme.glowBlue)
         } action: {
@@ -146,7 +149,7 @@ struct MenuBarPanel: View {
 
     private var memoryTile: some View {
         MenuTile(icon: "memorychip.fill", tint: Theme.glowPurple, title: "Memory", footer: AnyView(memoryFooter)) {
-            Text("Used: \(Int(r.memoryPercent)) %  ·  \(Int((Double(r.memoryUsed) / 1_073_741_824).rounded())) of \(Int((Double(r.memoryTotal) / 1_073_741_824).rounded())) GB")
+            Text(localizer.tr("Used: \(Int(r.memoryPercent)) %  ·  \(Int((Double(r.memoryUsed) / 1_073_741_824).rounded())) of \(Int((Double(r.memoryTotal) / 1_073_741_824).rounded())) GB"))
                 .foregroundStyle(.white.opacity(0.7))
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
@@ -159,7 +162,7 @@ struct MenuBarPanel: View {
     private var memoryFooter: some View {
         switch monitor.memoryAction {
         case .idle:
-            Button("Free Up") { monitor.freeUpMemory() }
+            Button(localizer.tr("Free Up")) { monitor.freeUpMemory() }
                 .buttonStyle(.plain)
                 .font(.system(size: 11.5, weight: .semibold))
                 .foregroundStyle(Theme.glowCyan)
@@ -174,12 +177,12 @@ struct MenuBarPanel: View {
                         .animation(.easeOut(duration: 0.3), value: fraction)
                 }
                 .frame(width: 13, height: 13)
-                Text("Freeing…")
+                Text(localizer.tr("Freeing…"))
                     .font(.system(size: 12, weight: .bold))
                     .foregroundStyle(.white.opacity(0.8))
             }
         case .freed(let bytes):
-            Label(bytes > 50 << 20 ? "\(Theme.byteString(bytes)) freed" : "Already lean", systemImage: "checkmark.circle.fill")
+            Label(localizer.tr(bytes > 50 << 20 ? "\(Theme.byteString(bytes)) freed" : "Already lean"), systemImage: "checkmark.circle.fill")
                 .font(.system(size: 12, weight: .bold))
                 .foregroundStyle(Color(red: 0.35, green: 0.95, blue: 0.6))
                 .transition(.scale.combined(with: .opacity))
@@ -190,13 +193,13 @@ struct MenuBarPanel: View {
     private var batteryTile: some View {
         if let battery = r.battery {
             MenuTile(icon: batteryIcon(battery), tint: batteryColor(battery), title: "Battery", badge: "\(battery.percent) %", badgeColor: batteryColor(battery)) {
-                Text(batteryDetail(battery))
+                Text(localizer.tr(batteryDetail(battery)))
                     .foregroundStyle(.white.opacity(0.7))
                 MiniBar(value: Double(battery.percent) / 100, color: batteryColor(battery))
             }
         } else {
             MenuTile(icon: "powerplug.fill", tint: Color(red: 0.35, green: 0.95, blue: 0.7), title: "Power") {
-                Text("Power adapter")
+                Text(localizer.tr("Power adapter"))
                     .foregroundStyle(.white.opacity(0.7))
             }
         }
@@ -232,11 +235,11 @@ struct MenuBarPanel: View {
                     Text(rate(r.netDown))
                 }
                 if network.canAskForName {
-                    Button("Show Wi-Fi name") { network.askForName() }
+                    Button(localizer.tr("Show Wi-Fi name")) { network.askForName() }
                         .buttonStyle(.plain)
                         .font(.system(size: 10, weight: .semibold))
                         .foregroundStyle(Theme.glowCyan.opacity(0.9))
-                        .help("macOS shares Wi-Fi names only with apps allowed to use Location")
+                        .help(localizer.tr("macOS shares Wi-Fi names only with apps allowed to use Location"))
                 }
             }
         }
@@ -259,7 +262,7 @@ struct MenuBarPanel: View {
                         .animation(.linear(duration: 0.25), value: elapsed)
                 }
                 .frame(width: 13, height: 13)
-                Text("Testing…")
+                Text(localizer.tr("Testing…"))
                     .font(.system(size: 12, weight: .bold))
                     .foregroundStyle(.white.opacity(0.8))
                 linkButton("Stop") { network.stopSpeedTest() }
@@ -268,7 +271,7 @@ struct MenuBarPanel: View {
             linkButton("Test Again") { network.runSpeedTest() }
         case .failed(let message):
             HStack(spacing: 6) {
-                Text(message)
+                Text(localizer.tr(message))
                     .font(.system(size: 10, weight: .semibold))
                     .foregroundStyle(.orange)
                     .lineLimit(1)
@@ -278,7 +281,7 @@ struct MenuBarPanel: View {
     }
 
     private func linkButton(_ title: String, action: @escaping () -> Void) -> some View {
-        Button(title, action: action)
+        Button(localizer.tr(title), action: action)
             .buttonStyle(.plain)
             .font(.system(size: 11.5, weight: .semibold))
             .foregroundStyle(Theme.glowCyan)
@@ -295,7 +298,7 @@ struct MenuBarPanel: View {
             Text(uptime(r.uptime))
                 .foregroundStyle(.white.opacity(0.7))
             if r.uptime > 7 * 86_400 {
-                Text("A restart may help")
+                Text(localizer.tr("A restart may help"))
                     .font(.system(size: 10))
                     .foregroundStyle(.orange)
             }
@@ -310,19 +313,19 @@ struct MenuBarPanel: View {
                 Button {
                     cleanCopiedLink()
                 } label: {
-                    Label(clipboardToast ?? "Clean Copied Link", systemImage: clipboardToast == nil ? "link" : "checkmark.circle.fill")
+                    Label(localizer.tr(clipboardToast ?? "Clean Copied Link"), systemImage: clipboardToast == nil ? "link" : "checkmark.circle.fill")
                         .font(.system(size: 11.5, weight: .semibold))
                         .frame(maxWidth: .infinity)
                 }
-                .help("Strip utm_*, fbclid, gclid & tracking tags from clipboard URL")
+                .help(localizer.tr("Strip utm_*, fbclid, gclid & tracking tags from clipboard URL"))
 
                 Button {
                     open(.protection)
                 } label: {
-                    Label("Scrub EXIF", systemImage: "location.slash.fill")
+                    Label(localizer.tr("Scrub EXIF"), systemImage: "location.slash.fill")
                         .font(.system(size: 11.5, weight: .semibold))
                 }
-                .help("Open Photo & PDF Metadata Scrubber")
+                .help(localizer.tr("Open Photo & PDF Metadata Scrubber"))
             }
             .buttonStyle(.glassPill)
 
@@ -330,7 +333,7 @@ struct MenuBarPanel: View {
                 Button {
                     open(router.section)
                 } label: {
-                    Label("Open ClearMyMac", systemImage: "macwindow")
+                    Label(localizer.tr("Open ClearMyMac"), systemImage: "macwindow")
                         .frame(maxWidth: .infinity)
                 }
                 Button {
@@ -338,7 +341,7 @@ struct MenuBarPanel: View {
                 } label: {
                     Image(systemName: "power")
                 }
-                .help("Quit ClearMyMac")
+                .help(localizer.tr("Quit ClearMyMac"))
             }
             .buttonStyle(.glassPill)
         }
@@ -426,6 +429,7 @@ private struct MenuTile<Content: View>: View {
     var action: (() -> (String, () -> Void))? = nil
     /// Custom bottom-right control, used instead of a plain action link.
     var footer: AnyView? = nil
+    @ObservedObject private var localizer = AppLocalizer.shared
 
     init(
         icon: String, tint: Color, title: String,
@@ -451,7 +455,7 @@ private struct MenuTile<Content: View>: View {
                     .font(.system(size: 12.5, weight: .semibold))
                     .foregroundStyle(tint)
                     .frame(width: 16)
-                Text(title)
+                Text(localizer.tr(title))
                     .font(.system(size: 12.5, weight: .semibold))
                     .foregroundStyle(Theme.textPrimary)
                     .lineLimit(1)
@@ -479,7 +483,7 @@ private struct MenuTile<Content: View>: View {
                 let (label, run) = action()
                 HStack {
                     Spacer()
-                    Button(label, action: run)
+                    Button(localizer.tr(label), action: run)
                         .buttonStyle(.plain)
                         .font(.system(size: 11.5, weight: .semibold))
                         .foregroundStyle(Theme.glowCyan)

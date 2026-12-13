@@ -6,6 +6,7 @@ import UninstallerScanning
 /// with one card per finding that opens the matching list.
 struct AppsOverviewView: View {
     @EnvironmentObject private var engine: UninstallerEngine
+    @ObservedObject private var localizer = AppLocalizer.shared
     @State private var confirm: Confirm?
 
     private enum Confirm: Identifiable {
@@ -48,8 +49,8 @@ struct AppsOverviewView: View {
             .padding(.top, 18)
             .padding(.bottom, 24)
         }
-        .confirmationDialog(confirmTitle, isPresented: Binding(get: { confirm != nil }, set: { if !$0 { confirm = nil } }), titleVisibility: .visible) {
-            Button(confirmButton, role: .destructive) {
+        .confirmationDialog(localizer.tr(confirmTitle), isPresented: Binding(get: { confirm != nil }, set: { if !$0 { confirm = nil } }), titleVisibility: .visible) {
+            Button(localizer.tr(confirmButton), role: .destructive) {
                 switch confirm {
                 case .leftovers:
                     engine.selectAllLeftovers(true)
@@ -61,11 +62,11 @@ struct AppsOverviewView: View {
                 }
                 confirm = nil
             }
-            Button("Cancel", role: .cancel) { confirm = nil }
+            Button(localizer.tr("Cancel"), role: .cancel) { confirm = nil }
         } message: {
-            Text(engine.moveToTrash
+            Text(localizer.tr(engine.moveToTrash
                 ? "Everything goes to the Trash, so you can still restore it."
-                : "Files are deleted permanently. This cannot be undone.")
+                : "Files are deleted permanently. This cannot be undone."))
         }
     }
 
@@ -80,7 +81,7 @@ struct AppsOverviewView: View {
             Button {
                 engine.open(.applications)
             } label: {
-                Label("Manage All Apps", systemImage: "square.grid.2x2.fill")
+                Label(localizer.tr("Manage All Apps"), systemImage: "square.grid.2x2.fill")
                     .padding(.horizontal, 4)
             }
             .buttonStyle(.glow)
@@ -88,15 +89,15 @@ struct AppsOverviewView: View {
                 engine.setBrowserTab(.updates)
                 engine.open(.updates)
             } label: {
-                Label("Updates (Opt-In)", systemImage: "arrow.down.circle")
+                Label(localizer.tr("Updates (Opt-In)"), systemImage: "arrow.down.circle")
             }
-            .help("Opt-in update checker for non-App-Store apps (offline by default)")
+            .help(localizer.tr("Opt-in update checker for non-App-Store apps (offline by default)"))
             Button {
                 engine.startOver()
             } label: {
-                Label("Start Over", systemImage: "arrow.counterclockwise")
+                Label(localizer.tr("Start Over"), systemImage: "arrow.counterclockwise")
             }
-            .help("Back to the start page")
+            .help(localizer.tr("Back to the start page"))
         }
     }
 
@@ -127,7 +128,7 @@ struct AppsOverviewView: View {
                 .frame(height: 150)
                 .opacity(apps.isEmpty ? 0 : 1)
         } actions: {
-            Button("Review") { engine.open(.applications, filter: .unused) }
+            Button(localizer.tr("Review")) { engine.open(.applications, filter: .unused) }
                 .buttonStyle(.glow)
                 .disabled(apps.isEmpty)
         }
@@ -156,7 +157,7 @@ struct AppsOverviewView: View {
                 barWidth: 160
             )
         } actions: {
-            Button("Review") { engine.open(.applications, filter: .largest) }
+            Button(localizer.tr("Review")) { engine.open(.applications, filter: .largest) }
                 .buttonStyle(.glow)
         }
     }
@@ -173,7 +174,7 @@ struct AppsOverviewView: View {
         ) {
             EmptyView()
         } actions: {
-            Button("Review") { engine.open(.leftovers) }
+            Button(localizer.tr("Review")) { engine.open(.leftovers) }
                 .buttonStyle(.glow)
                 .disabled(count == 0)
         }
@@ -192,9 +193,9 @@ struct AppsOverviewView: View {
         ) {
             EmptyView()
         } actions: {
-            Button("Review") { engine.open(.installers) }
+            Button(localizer.tr("Review")) { engine.open(.installers) }
                 .disabled(count == 0)
-            Button("Remove") { confirm = .installers }
+            Button(localizer.tr("Remove")) { confirm = .installers }
                 .buttonStyle(.glow)
                 .disabled(count == 0)
         }

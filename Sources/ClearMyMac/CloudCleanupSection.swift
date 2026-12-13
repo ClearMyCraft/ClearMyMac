@@ -241,6 +241,7 @@ private struct CloudIntroView: View {
 
 private struct CloudBrowserView: View {
     @EnvironmentObject private var engine: CloudCleanupEngine
+    @ObservedObject private var localizer = AppLocalizer.shared
     @State private var pendingRemove = false
 
     var body: some View {
@@ -258,7 +259,7 @@ private struct CloudBrowserView: View {
                             Image(systemName: "cloud")
                                 .font(.system(size: 40))
                                 .foregroundStyle(Theme.textTertiary)
-                            Text("No cloud storage providers found")
+                            Text(localizer.tr("No cloud storage providers found"))
                                 .foregroundStyle(Theme.textSecondary)
                         }
                     }
@@ -269,24 +270,25 @@ private struct CloudBrowserView: View {
             CloudFooter(pendingRemove: $pendingRemove)
         }
         .confirmationDialog(
-            "Clear \(engine.selectedCount) cache\(engine.selectedCount == 1 ? "" : "s")?",
+            localizer.tr("Remove selected items?"),
             isPresented: $pendingRemove,
             titleVisibility: .visible
         ) {
-            Button("Clear caches (\(Theme.byteString(engine.selectedBytes)))", role: .destructive) {
+            Button(localizer.tr("Clear \(engine.selectedCount) Caches (\(Theme.byteString(engine.selectedBytes)))"), role: .destructive) {
                 Task { await engine.removeSelected() }
             }
-            Button("Cancel", role: .cancel) {}
+            Button(localizer.tr("Cancel"), role: .cancel) {}
         } message: {
-            Text(engine.moveToTrash
-                ? "Cache contents are moved to the Trash — sync data is not touched."
-                : "Cache contents are deleted permanently. Signed-in accounts and synced files are not touched.")
+            Text(localizer.tr(engine.moveToTrash
+                ? "Items are moved to the Trash — you can still restore them."
+                : "Items are deleted permanently. This cannot be undone."))
         }
     }
 }
 
 private struct CloudHeader: View {
     @EnvironmentObject private var engine: CloudCleanupEngine
+    @ObservedObject private var localizer = AppLocalizer.shared
 
     var body: some View {
         HStack(alignment: .center) {
@@ -297,7 +299,7 @@ private struct CloudHeader: View {
                     .font(.system(size: 26, weight: .bold))
                     .monospacedDigit()
                     .foregroundStyle(Theme.textPrimary)
-                Text("kept locally by \(engine.cards.count) provider\(engine.cards.count == 1 ? "" : "s")")
+                Text(localizer.tr("kept locally by \(engine.cards.count) providers"))
                     .font(.system(size: 12.5))
                     .foregroundStyle(Theme.textSecondary)
             }
@@ -316,6 +318,7 @@ private struct CloudHeader: View {
 private struct CloudProviderCardView: View {
     let card: CloudCleanupEngine.ProviderCard
     @EnvironmentObject private var engine: CloudCleanupEngine
+    @ObservedObject private var localizer = AppLocalizer.shared
 
     var body: some View {
         VStack(spacing: 0) {
@@ -326,7 +329,7 @@ private struct CloudProviderCardView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(card.summary.name)
                         .font(.system(size: 14, weight: .semibold))
-                    Text(Theme.byteString(card.summary.localBytes) + " local · \(card.summary.itemCount) files" + (card.summary.datalessCount > 0 ? " · \(card.summary.datalessCount) dataless (online-only)" : ""))
+                    Text(localizer.tr(Theme.byteString(card.summary.localBytes) + " local · \(card.summary.itemCount) files" + (card.summary.datalessCount > 0 ? " · \(card.summary.datalessCount) dataless (online-only)" : "")))
                         .font(.system(size: 11))
                         .foregroundStyle(Theme.textSecondary)
                 }
@@ -343,7 +346,7 @@ private struct CloudProviderCardView: View {
                     Image(systemName: "externaldrive.badge.timemachine")
                         .font(.system(size: 13))
                         .foregroundStyle(Theme.textSecondary)
-                    Text("Sync cache")
+                    Text(localizer.tr("Sync cache"))
                         .font(.system(size: 12, weight: .medium))
                     Text(cache.url.path)
                         .font(.system(size: 10))
@@ -363,7 +366,7 @@ private struct CloudProviderCardView: View {
             }
 
             if card.caches.isEmpty {
-                Text("No local sync caches worth clearing")
+                Text(localizer.tr("No local sync caches worth clearing"))
                     .font(.caption)
                     .foregroundStyle(Theme.textSecondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -378,23 +381,24 @@ private struct CloudProviderCardView: View {
 private struct CloudFooter: View {
     @Binding var pendingRemove: Bool
     @EnvironmentObject private var engine: CloudCleanupEngine
+    @ObservedObject private var localizer = AppLocalizer.shared
 
     var body: some View {
         HStack {
-            Toggle("Move to Trash (safe removal)", isOn: $engine.moveToTrash)
+            Toggle(localizer.tr("Move to Trash (safe removal)"), isOn: $engine.moveToTrash)
                 .font(.caption)
                 .toggleStyle(.glassCheck)
             Spacer()
-            Text("\(engine.selectedCount) selected · \(Theme.byteString(engine.selectedBytes))")
+            Text(localizer.tr("\(engine.selectedCount) selected · \(Theme.byteString(engine.selectedBytes))"))
                 .font(.caption)
                 .foregroundStyle(Theme.textSecondary)
                 .monospacedDigit()
             Button {
                 pendingRemove = true
             } label: {
-                Text(engine.selectedCount == 0
+                Text(localizer.tr(engine.selectedCount == 0
                     ? "Select caches first"
-                    : "Clear \(engine.selectedCount) Cache\(engine.selectedCount == 1 ? "" : "s") (\(Theme.byteString(engine.selectedBytes)))")
+                    : "Clear \(engine.selectedCount) Caches (\(Theme.byteString(engine.selectedBytes)))"))
                     .padding(.horizontal, 6)
             }
             .controlSize(.large)

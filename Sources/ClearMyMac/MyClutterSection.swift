@@ -503,6 +503,7 @@ private struct ClutterIntroView: View {
 
 private struct ClutterBrowserView: View {
     @EnvironmentObject private var engine: ClutterEngine
+    @ObservedObject private var localizer = AppLocalizer.shared
     @State private var pendingRemove = false
 
     var body: some View {
@@ -535,16 +536,16 @@ private struct ClutterBrowserView: View {
             }
         }
         .confirmationDialog(
-            "Remove \(engine.selectedCount) item\(engine.selectedCount == 1 ? "" : "s") from \(engine.tab.rawValue)?",
+            localizer.tr("Remove selected items?"),
             isPresented: $pendingRemove,
             titleVisibility: .visible
         ) {
-            Button("Remove (\(Theme.byteString(engine.selectedBytes)))", role: .destructive) {
+            Button(localizer.tr("Remove (\(Theme.byteString(engine.selectedBytes)))"), role: .destructive) {
                 Task { await engine.removeSelected() }
             }
-            Button("Cancel", role: .cancel) {}
+            Button(localizer.tr("Cancel"), role: .cancel) {}
         } message: {
-            Text(overviewNameList(engine.selectedNames) + "\n\nOnly \(engine.tab.rawValue) is affected. " + (engine.moveToTrash
+            Text(overviewNameList(engine.selectedNames) + "\n\n" + localizer.tr(engine.moveToTrash
                 ? "Items are moved to the Trash & logged in History so you can restore them in 1 click."
                 : "Items are deleted permanently. This cannot be undone."))
         }
@@ -583,11 +584,11 @@ private struct ClutterBrowserView: View {
     @ViewBuilder
     private var projectPurgeRows: some View {
         HStack {
-            Text("Only projects untouched for 30+ days and clean in Git are pre-selected by default.")
+            Text(localizer.tr("Only projects untouched for 30+ days and clean in Git are pre-selected by default."))
                 .font(.system(size: 12))
                 .foregroundStyle(Theme.textSecondary)
             Spacer()
-            Button("Add Developer Folder…") {
+            Button(localizer.tr("Add Developer Folder…")) {
                 engine.addProjectSearchFolder()
             }
             .buttonStyle(.glassPill)
@@ -610,11 +611,11 @@ private struct ClutterBrowserView: View {
     @ViewBuilder
     private var similarPhotoRows: some View {
         HStack {
-            Text("Scans ~/Pictures, Desktop & Downloads offline. Optionally include your macOS Apple Photos Library via PhotoKit.")
+            Text(localizer.tr("Scans ~/Pictures, Desktop & Downloads offline. Optionally include your macOS Apple Photos Library via PhotoKit."))
                 .font(.system(size: 12))
                 .foregroundStyle(Theme.textSecondary)
             Spacer()
-            Button(engine.isScanningPhotosLibrary ? "Scanning Photos Library…" : "Include Apple Photos Library") {
+            Button(localizer.tr(engine.isScanningPhotosLibrary ? "Scanning Photos Library…" : "Include Apple Photos Library")) {
                 engine.scanApplePhotosLibraryOptIn()
             }
             .buttonStyle(.glassPill)
@@ -634,11 +635,11 @@ private struct ClutterBrowserView: View {
     @ViewBuilder
     private var mediaSqueezerRows: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("Shrink oversized images (ImageIO) and high-bitrate videos (hardware HEVC) 100% on-device. Every untouched original is moved to macOS Trash first and logged in Cleanup History.")
+            Text(localizer.tr("Shrink oversized images (ImageIO) and high-bitrate videos (hardware HEVC) 100% on-device. Every untouched original is moved to macOS Trash first and logged in Cleanup History."))
                 .font(.system(size: 12))
                 .foregroundStyle(Theme.textSecondary)
             if let status = engine.mediaSqueezeStatus {
-                Text(status)
+                Text(localizer.tr(status))
                     .font(.system(size: 11.5, weight: .semibold))
                     .foregroundStyle(Theme.glowCyan)
             }
@@ -665,7 +666,7 @@ private struct ClutterBrowserView: View {
                             .background(Capsule().fill(Color.white.opacity(0.10)))
                             .foregroundStyle(Theme.textSecondary)
                     }
-                    Text("Why safe: \(item.safetyReason)")
+                    Text(localizer.tr("Why safe: \(item.safetyReason)"))
                         .font(.system(size: 10.5))
                         .foregroundStyle(Theme.textSecondary)
                         .lineLimit(1)
@@ -680,11 +681,11 @@ private struct ClutterBrowserView: View {
                     Text(Theme.byteString(item.originalBytes))
                         .font(.system(size: 12.5, weight: .semibold))
                         .monospacedDigit()
-                    Text("Save ~\(Theme.byteString(item.estimatedSavedBytes))")
+                    Text(localizer.tr("Save ~\(Theme.byteString(item.estimatedSavedBytes))"))
                         .font(.system(size: 10.5, weight: .semibold))
                         .foregroundStyle(Theme.glowCyan)
                 }
-                Button("Squeeze") {
+                Button(localizer.tr("Squeeze")) {
                     engine.squeezeSingleMedia(item)
                 }
                 .buttonStyle(.glow)
@@ -699,6 +700,7 @@ private struct ClutterBrowserView: View {
 
 private struct ClutterTabStrip: View {
     @EnvironmentObject private var engine: ClutterEngine
+    @ObservedObject private var localizer = AppLocalizer.shared
 
     var body: some View {
         HStack(spacing: 8) {
@@ -709,7 +711,7 @@ private struct ClutterTabStrip: View {
                         engine.open(tab)
                     }
                 } label: {
-                    Text(tab.rawValue)
+                    Text(localizer.tr(tab.rawValue))
                         .font(.system(size: 12, weight: active ? .semibold : .medium))
                         .foregroundStyle(active ? .white : Theme.textSecondary)
                         .padding(.horizontal, 12)
@@ -732,6 +734,7 @@ private struct ProjectArtifactRow: View {
     let isSelected: Bool
     let onToggle: () -> Void
     @State private var hover = false
+    @ObservedObject private var localizer = AppLocalizer.shared
 
     private var ageBadgeText: String {
         if item.ageDays >= 365 { return "\(item.ageDays / 365)y untouched" }
@@ -754,14 +757,14 @@ private struct ProjectArtifactRow: View {
                     Text("\(item.projectName) / \(item.artifactDirectory.lastPathComponent)")
                         .font(.system(size: 13, weight: .semibold))
                         .lineLimit(1)
-                    Text(ageBadgeText)
+                    Text(localizer.tr(ageBadgeText))
                         .font(.system(size: 9.5, weight: .semibold))
                         .padding(.horizontal, 6)
                         .padding(.vertical, 2)
                         .background(Capsule().fill((item.ageDays >= 30 ? Color.cyan : Color.gray).opacity(0.16)))
                         .foregroundStyle(item.ageDays >= 30 ? Theme.glowCyan : Theme.textSecondary)
                     if item.hasUncommittedGitChanges {
-                        Text("Uncommitted git edits")
+                        Text(localizer.tr("Uncommitted git edits"))
                             .font(.system(size: 9.5, weight: .bold))
                             .padding(.horizontal, 6)
                             .padding(.vertical, 2)
@@ -774,7 +777,7 @@ private struct ProjectArtifactRow: View {
                     .foregroundStyle(Theme.textTertiary)
                     .lineLimit(1)
                     .truncationMode(.middle)
-                Text("Why safe: \(item.safetyReason)")
+                Text(localizer.tr("Why safe: \(item.safetyReason)"))
                     .font(.system(size: 10.5))
                     .foregroundStyle(Theme.textSecondary)
                     .lineLimit(1)
@@ -798,16 +801,17 @@ private struct ProjectArtifactRow: View {
 private struct SimilarPhotoClusterCard: View {
     let cluster: SimilarPhotoCluster
     @EnvironmentObject private var engine: ClutterEngine
+    @ObservedObject private var localizer = AppLocalizer.shared
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
                 Image(systemName: "photo.on.rectangle.angled")
                     .foregroundStyle(Theme.glowPurple)
-                Text("\(cluster.members.count) similar shots · \(Theme.byteString(cluster.reclaimableBytes)) reclaimable")
+                Text(localizer.tr("\(cluster.members.count) similar shots · \(Theme.byteString(cluster.reclaimableBytes)) reclaimable"))
                     .font(.system(size: 13, weight: .semibold))
                 Spacer()
-                Text("Sharpest Best Shot stays protected")
+                Text(localizer.tr("Sharpest Best Shot stays protected"))
                     .font(.system(size: 11))
                     .foregroundStyle(.green)
             }
@@ -824,7 +828,7 @@ private struct SimilarPhotoClusterCard: View {
                             Text(member.name)
                                 .font(.system(size: 12.5, weight: .medium))
                             if member.isBestShot {
-                                Text("Best Shot · Kept")
+                                Text(localizer.tr("Best Shot · Kept"))
                                     .font(.system(size: 9.5, weight: .bold))
                                     .padding(.horizontal, 6)
                                     .padding(.vertical, 1.5)
@@ -861,6 +865,7 @@ private struct SimilarPhotoClusterCard: View {
 
 private struct ClutterHeader: View {
     @EnvironmentObject private var engine: ClutterEngine
+    @ObservedObject private var localizer = AppLocalizer.shared
 
     var body: some View {
         HStack(alignment: .center) {
@@ -871,7 +876,7 @@ private struct ClutterHeader: View {
                     .font(.system(size: 26, weight: .bold))
                     .monospacedDigit()
                     .foregroundStyle(Theme.textPrimary)
-                Text(headerCaption)
+                Text(localizer.tr(headerCaption))
                     .font(.system(size: 12.5))
                     .foregroundStyle(Theme.textSecondary)
             }
@@ -879,14 +884,14 @@ private struct ClutterHeader: View {
             VStack(alignment: .trailing, spacing: 8) {
                 HStack(spacing: 10) {
                     if engine.tab == .projectPurge {
-                        Button("Select 30d+ Clean Only") { engine.selectStaleProjectsOnly() }
+                        Button(localizer.tr("Select 30d+ Clean Only")) { engine.selectStaleProjectsOnly() }
                             .buttonStyle(.link)
                             .font(.caption)
                     }
-                    Button("Select All") { engine.setAll(true) }
+                    Button(localizer.tr("Select All")) { engine.setAll(true) }
                         .buttonStyle(.link)
                         .font(.caption)
-                    Button("Deselect All") { engine.setAll(false) }
+                    Button(localizer.tr("Deselect All")) { engine.setAll(false) }
                         .buttonStyle(.link)
                         .font(.caption)
                 }
@@ -929,23 +934,24 @@ private struct ClutterHeader: View {
 private struct ClutterFooter: View {
     @Binding var pendingRemove: Bool
     @EnvironmentObject private var engine: ClutterEngine
+    @ObservedObject private var localizer = AppLocalizer.shared
 
     var body: some View {
         HStack {
-            Toggle("Move to Trash (safe removal)", isOn: $engine.moveToTrash)
+            Toggle(localizer.tr("Move to Trash (safe removal)"), isOn: $engine.moveToTrash)
                 .font(.caption)
                 .toggleStyle(.glassCheck)
             Spacer()
-            Text("\(engine.selectedCount) selected · \(Theme.byteString(engine.selectedBytes))")
+            Text(localizer.tr("\(engine.selectedCount) selected · \(Theme.byteString(engine.selectedBytes))"))
                 .font(.caption)
                 .foregroundStyle(Theme.textSecondary)
                 .monospacedDigit()
             Button {
                 pendingRemove = true
             } label: {
-                Text(engine.selectedCount == 0
+                Text(localizer.tr(engine.selectedCount == 0
                     ? "Select items first"
-                    : "Remove \(engine.selectedCount) from \(engine.tab.rawValue) (\(Theme.byteString(engine.selectedBytes)))")
+                    : "Remove \(engine.selectedCount) from \(engine.tab.rawValue) (\(Theme.byteString(engine.selectedBytes)))"))
                     .padding(.horizontal, 6)
             }
             .controlSize(.large)
@@ -960,6 +966,7 @@ private struct ClutterFooter: View {
 
 private struct ClutterEmptyView: View {
     let text: String
+    @ObservedObject private var localizer = AppLocalizer.shared
 
     var body: some View {
         VStack(spacing: 10) {
@@ -967,7 +974,7 @@ private struct ClutterEmptyView: View {
             Image(systemName: "sparkles")
                 .font(.system(size: 40))
                 .foregroundStyle(Theme.accent)
-            Text(text)
+            Text(localizer.tr(text))
                 .foregroundStyle(Theme.textSecondary)
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: 520)
@@ -982,6 +989,7 @@ private struct ClutterFileRow: View {
     var onExclude: (() -> Void)? = nil
 
     @State private var hover = false
+    @ObservedObject private var localizer = AppLocalizer.shared
 
     var body: some View {
         HStack(spacing: 12) {
@@ -1002,7 +1010,7 @@ private struct ClutterFileRow: View {
                         .lineLimit(1)
                         .truncationMode(.middle)
                     if let days = file.ageDays {
-                        Text("· \(ageString(days)) old")
+                        Text("· \(localizer.tr("\(ageString(days)) old"))")
                             .font(.system(size: 10))
                             .foregroundStyle(Theme.textSecondary)
                     }
@@ -1034,6 +1042,7 @@ private struct DuplicateGroupRow: View {
     let group: DuplicateGroup
     let isSelected: Bool
     let onToggle: () -> Void
+    @ObservedObject private var localizer = AppLocalizer.shared
 
     var body: some View {
         VStack(spacing: 0) {
@@ -1045,15 +1054,15 @@ private struct DuplicateGroupRow: View {
                     .font(.system(size: 16))
                     .foregroundStyle(Theme.accent)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("\(group.files.count) identical copies · \(Theme.byteString(group.fileBytes)) each")
+                    Text(localizer.tr("\(group.files.count) identical copies · \(Theme.byteString(group.fileBytes)) each"))
                         .font(.system(size: 13, weight: .medium))
                         .lineLimit(1)
-                    Text("Why safe: SHA-256 content-verified copies — one original copy is always preserved.")
+                    Text(localizer.tr("Why safe: SHA-256 content-verified copies — one original copy is always preserved."))
                         .font(.system(size: 10.5))
                         .foregroundStyle(Theme.textSecondary)
                 }
                 Spacer()
-                Text("\(Theme.byteString(group.wastedBytes)) wasted")
+                Text(localizer.tr("\(Theme.byteString(group.wastedBytes)) wasted"))
                     .font(.system(size: 13, weight: .semibold))
                     .monospacedDigit()
                     .foregroundStyle(group.files.count > 1 ? AnyShapeStyle(Color.primary) : AnyShapeStyle(Theme.textSecondary))
@@ -1075,7 +1084,7 @@ private struct DuplicateGroupRow: View {
                             .lineLimit(1)
                             .truncationMode(.middle)
                         Spacer()
-                        Text(index == 0 ? "kept" : "removed")
+                        Text(localizer.tr(index == 0 ? "kept" : "removed"))
                             .font(.system(size: 9, weight: .medium))
                             .foregroundStyle(index == 0 ? .green : .secondary)
                     }

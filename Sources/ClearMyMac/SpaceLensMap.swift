@@ -7,6 +7,7 @@ import SpaceLensScanning
 /// view that lists every big file on its own.
 struct LensMapView: View {
     @EnvironmentObject private var lens: SpaceLensEngine
+    @ObservedObject private var localizer = AppLocalizer.shared
     @State private var showConfirm = false
 
     var body: some View {
@@ -20,14 +21,14 @@ struct LensMapView: View {
             footer
         }
         .confirmationDialog(
-            "Remove \(lens.selectedCount) item\(lens.selectedCount == 1 ? "" : "s") (\(Theme.byteString(lens.selectedBytes)))?",
+            localizer.tr("Remove selected items?"),
             isPresented: $showConfirm,
             titleVisibility: .visible
         ) {
-            Button("Remove", role: .destructive) { lens.clean() }
-            Button("Cancel", role: .cancel) {}
+            Button(localizer.tr("Remove"), role: .destructive) { lens.clean() }
+            Button(localizer.tr("Cancel"), role: .cancel) {}
         } message: {
-            Text(overviewNameList(lens.selectedNames) + "\n\n" + (lens.moveToTrash
+            Text(overviewNameList(lens.selectedNames) + "\n\n" + localizer.tr(lens.moveToTrash
                 ? "Items are moved to the Trash — you can still restore them."
                 : "Items are deleted permanently. This cannot be undone."))
         }
@@ -42,23 +43,23 @@ struct LensMapView: View {
                     .font(.system(size: 28, weight: .bold))
                     .monospacedDigit()
                     .foregroundStyle(Theme.textPrimary)
-                Text(lens.mode == .map
+                Text(localizer.tr(lens.mode == .map
                     ? "in \(lens.rootKind == .home ? "your home folder" : "Macintosh HD")"
-                    : "in \(lens.largeFiles.count) files of 100 MB or more")
+                    : "in \(lens.largeFiles.count) files of 100 MB or more"))
                     .font(.system(size: 12.5))
                     .foregroundStyle(Theme.textSecondary)
             }
             Spacer()
             Picker("", selection: $lens.mode) {
-                Label("Map", systemImage: "circle.circle").tag(SpaceLensEngine.Mode.map)
-                Label("Large Files (\(lens.largeFiles.count))", systemImage: "doc.fill").tag(SpaceLensEngine.Mode.largeFiles)
+                Label(localizer.tr("Map"), systemImage: "circle.circle").tag(SpaceLensEngine.Mode.map)
+                Label(localizer.tr("Large Files (\(lens.largeFiles.count))"), systemImage: "doc.fill").tag(SpaceLensEngine.Mode.largeFiles)
             }
             .pickerStyle(.segmented)
             .labelsHidden()
             .frame(width: 250)
             Picker("", selection: Binding(get: { lens.rootKind }, set: { lens.setRoot($0) })) {
-                Text("Home").tag(SpaceLensRootKind.home)
-                Text("Macintosh HD").tag(SpaceLensRootKind.volume)
+                Text(localizer.tr("Home")).tag(SpaceLensRootKind.home)
+                Text(localizer.tr("Macintosh HD")).tag(SpaceLensRootKind.volume)
             }
             .pickerStyle(.segmented)
             .labelsHidden()
@@ -66,14 +67,14 @@ struct LensMapView: View {
             Button {
                 lens.startOver()
             } label: {
-                Label("Start Over", systemImage: "arrow.counterclockwise")
+                Label(localizer.tr("Start Over"), systemImage: "arrow.counterclockwise")
             }
             .controlSize(.large)
-            .help("Start over — back to the Space Lens start page")
+            .help(localizer.tr("Start over — back to the Space Lens start page"))
             Button {
                 showConfirm = true
             } label: {
-                Text(lens.selectedCount == 0 ? "Remove" : "Remove \(lens.selectedCount) (\(Theme.byteString(lens.selectedBytes)))")
+                Text(localizer.tr(lens.selectedCount == 0 ? "Remove" : "Remove \(lens.selectedCount) (\(Theme.byteString(lens.selectedBytes)))"))
                     .padding(.horizontal, 6)
             }
             .controlSize(.large)
@@ -114,7 +115,7 @@ struct LensMapView: View {
                             looseRow(current)
                         }
                         if lens.visibleChildren.isEmpty {
-                            Text("Nothing inside this folder was mapped.")
+                            Text(localizer.tr("Nothing inside this folder was mapped."))
                                 .font(.system(size: 13))
                                 .foregroundStyle(Theme.textSecondary)
                                 .padding(.top, 40)
@@ -134,7 +135,7 @@ struct LensMapView: View {
                 .font(.system(size: 14))
                 .foregroundStyle(Theme.textTertiary)
                 .frame(width: 60)
-            Text("+ \(node.looseFileCount.formatted()) smaller file\(node.looseFileCount == 1 ? "" : "s")")
+            Text(localizer.tr("+ \(node.looseFileCount.formatted()) smaller files"))
                 .font(.system(size: 12, weight: .medium))
                 .foregroundStyle(Theme.textSecondary)
             Spacer()
@@ -178,7 +179,7 @@ struct LensMapView: View {
             }
             Spacer()
             if lens.selectedCount > 0 {
-                Button("Clear Selection") { lens.clearSelection() }
+                Button(localizer.tr("Clear Selection")) { lens.clearSelection() }
                     .buttonStyle(.link)
                     .font(.caption)
             }
@@ -208,7 +209,7 @@ struct LensMapView: View {
                         Image(systemName: "sparkles")
                             .font(.system(size: 38))
                             .foregroundStyle(Theme.accent)
-                        Text("No files of 100 MB or more here")
+                        Text(localizer.tr("No files of 100 MB or more here"))
                             .foregroundStyle(Theme.textSecondary)
                     }
                     .padding(.top, 60)
@@ -221,13 +222,13 @@ struct LensMapView: View {
 
     private var footer: some View {
         HStack {
-            Toggle("Move to Trash (safe removal)", isOn: $lens.moveToTrash)
+            Toggle(localizer.tr("Move to Trash (safe removal)"), isOn: $lens.moveToTrash)
                 .font(.caption)
                 .toggleStyle(.glassCheck)
             Spacer()
-            Text(lens.mode == .map
+            Text(localizer.tr(lens.mode == .map
                 ? "Click a slice or a folder to go inside · click the centre to go back"
-                : "\(lens.selectedCount) selected · \(Theme.byteString(lens.selectedBytes))")
+                : "\(lens.selectedCount) selected · \(Theme.byteString(lens.selectedBytes))"))
                 .font(.caption)
                 .foregroundStyle(Theme.textSecondary)
                 .monospacedDigit()
@@ -252,6 +253,7 @@ private struct LensSunburst: View {
     @State private var hovered: Int?
     @State private var hoverCenter = false
     @State private var appeared = false
+    @ObservedObject private var localizer = AppLocalizer.shared
 
     init(node: SpaceLensNode, canGoUp: Bool, onOpen: @escaping (SpaceLensNode) -> Void, onUp: @escaping () -> Void) {
         self.node = node
@@ -393,7 +395,7 @@ private struct LensSunburst: View {
             VStack(spacing: 3) {
                 if let focus {
                     Circle().fill(focus.color).frame(width: 8, height: 8)
-                    Text(focus.label)
+                    Text(localizer.tr(focus.label))
                         .font(.system(size: 13, weight: .semibold))
                         .lineLimit(2)
                         .multilineTextAlignment(.center)
@@ -402,7 +404,7 @@ private struct LensSunburst: View {
                         .foregroundStyle(Theme.accent)
                         .lineLimit(1)
                         .minimumScaleFactor(0.6)
-                    Text("\(Int((Double(focus.bytes) / Double(max(node.size, 1)) * 100).rounded())) % of \(node.name)")
+                    Text(localizer.tr("\(Int((Double(focus.bytes) / Double(max(node.size, 1)) * 100).rounded())) % of \(node.name)"))
                         .font(.system(size: 10))
                         .foregroundStyle(Theme.textSecondary)
                 } else {
@@ -420,7 +422,7 @@ private struct LensSunburst: View {
                         .foregroundStyle(Theme.accent)
                         .lineLimit(1)
                         .minimumScaleFactor(0.6)
-                    Text(canGoUp ? "click to go back" : "hover a slice")
+                    Text(localizer.tr(canGoUp ? "click to go back" : "hover a slice"))
                         .font(.system(size: 10))
                         .foregroundStyle(Theme.textTertiary)
                 }

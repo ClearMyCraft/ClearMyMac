@@ -34,6 +34,7 @@ struct SpaceLensView: View {
 
 struct LensIntroView: View {
     @EnvironmentObject private var lens: SpaceLensEngine
+    @ObservedObject private var localizer = AppLocalizer.shared
 
     var body: some View {
         SectionHero(
@@ -50,8 +51,8 @@ struct LensIntroView: View {
             action: { lens.scan() }
         ) {
             Picker("", selection: $lens.rootKind) {
-                Text("Home Folder").tag(SpaceLensRootKind.home)
-                Text("Macintosh HD").tag(SpaceLensRootKind.volume)
+                Text(localizer.tr("Home Folder")).tag(SpaceLensRootKind.home)
+                Text(localizer.tr("Macintosh HD")).tag(SpaceLensRootKind.volume)
             }
             .pickerStyle(.segmented)
             .labelsHidden()
@@ -126,6 +127,7 @@ struct LensRow: View {
 
 struct LensTagBadges: View {
     let tags: Set<SpaceLensTag>
+    @ObservedObject private var localizer = AppLocalizer.shared
 
     private static let labels: [SpaceLensTag: (String, Color)] = [
         .hot: ("Active", .orange),
@@ -139,7 +141,7 @@ struct LensTagBadges: View {
     var body: some View {
         ForEach(SpaceLensTag.allCases, id: \.self) { tag in
             if tags.contains(tag), let info = Self.labels[tag] {
-                Text(info.0)
+                Text(localizer.tr(info.0))
                     .font(.system(size: 9, weight: .semibold))
                     .padding(.horizontal, 6)
                     .padding(.vertical, 2)
@@ -154,26 +156,27 @@ struct LensCleanedView: View {
     let freed: Int64
     let failed: Int
     @EnvironmentObject private var lens: SpaceLensEngine
+    @ObservedObject private var localizer = AppLocalizer.shared
 
     var body: some View {
         VStack(spacing: 24) {
             Spacer()
             SuccessBadge()
             VStack(spacing: 8) {
-                Text("\(Theme.byteString(freed)) removed")
+                Text(localizer.tr("\(Theme.byteString(freed)) removed"))
                     .font(.system(size: 34, weight: .bold))
                     .foregroundStyle(Theme.textGradient)
                 if failed > 0 {
-                    Text("\(failed) item\(failed == 1 ? "" : "s") couldn't be removed (permission denied).")
+                    Text(localizer.tr("\(failed) items"))
                         .font(.system(size: 14))
                         .foregroundStyle(.orange)
                 } else {
-                    Text("Your space map has been updated.")
+                    Text(localizer.tr("Your space map has been updated."))
                         .font(.system(size: 15))
                         .foregroundStyle(Theme.textSecondary)
                 }
             }
-            Button("Back to Map") { lens.dismissSummary() }
+            Button(localizer.tr("Back to Map")) { lens.dismissSummary() }
                 .controlSize(.large)
                 .buttonStyle(.glow)
             Spacer()
@@ -185,6 +188,7 @@ struct LensCleanedView: View {
 struct LensFailureView: View {
     let message: String
     @EnvironmentObject private var lens: SpaceLensEngine
+    @ObservedObject private var localizer = AppLocalizer.shared
 
     var body: some View {
         VStack(spacing: 20) {
@@ -192,12 +196,12 @@ struct LensFailureView: View {
             Image(systemName: "exclamationmark.triangle")
                 .font(.system(size: 52))
                 .foregroundStyle(.orange)
-            Text(message)
+            Text(localizer.tr(message))
                 .font(.system(size: 16))
                 .foregroundStyle(Theme.textSecondary)
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 60)
-            Button("Try Again") { lens.scan() }
+            Button(localizer.tr("Try Again")) { lens.scan() }
                 .controlSize(.large)
                 .buttonStyle(.glow)
             Spacer()

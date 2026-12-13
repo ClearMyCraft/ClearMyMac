@@ -69,6 +69,7 @@ struct RingView: View {
     let onCancel: (() -> Void)?
     @Environment(\.activeSection) private var section
     @Environment(\.motionActive) private var motionActive
+    @ObservedObject private var localizer = AppLocalizer.shared
 
     var body: some View {
         VStack(spacing: 0) {
@@ -80,11 +81,11 @@ struct RingView: View {
             .frame(width: 300, height: 300)
 
             VStack(spacing: 10) {
-                Text(title)
+                Text(localizer.tr(title))
                     .font(.system(size: 32, weight: .semibold))
                     .foregroundStyle(Theme.textGradient)
                     .shadow(color: section.glow.opacity(0.38), radius: 14)
-                Text(subtitle.isEmpty ? " " : subtitle)
+                Text(subtitle.isEmpty ? " " : localizer.tr(subtitle))
                     .font(.system(size: 13.5))
                     .foregroundStyle(Theme.textSecondary)
                     .lineLimit(1)
@@ -127,6 +128,7 @@ private struct StopOrb: View {
     let section: Section
     let onStop: (() -> Void)?
     @State private var hover = false
+    @ObservedObject private var localizer = AppLocalizer.shared
 
     var body: some View {
         let fill = max(0.02, min(progress, 1))
@@ -166,7 +168,7 @@ private struct StopOrb: View {
                             .strokeBorder(Theme.glassStroke, lineWidth: 0.9)
                             .frame(width: 98, height: 98)
                         VStack(spacing: 3) {
-                            Text("Stop")
+                            Text(localizer.tr("Stop"))
                                 .font(.system(size: 15, weight: .semibold))
                                 .foregroundStyle(.white)
                             Text("\(Int((fill * 100).rounded()))%")
@@ -197,6 +199,7 @@ private struct StopOrb: View {
 
 struct ReviewView: View {
     @EnvironmentObject private var engine: ScanEngine
+    @ObservedObject private var localizer = AppLocalizer.shared
     @State private var expanded: Set<JunkCategory> = []
     @State private var showConfirm = false
 
@@ -236,16 +239,16 @@ struct ReviewView: View {
             footer
         }
         .confirmationDialog(
-            "Remove \(engine.scopedSelectedItems.count) item\(engine.scopedSelectedItems.count == 1 ? "" : "s") from \(scopeName)?",
+            localizer.tr("Remove selected items?"),
             isPresented: $showConfirm,
             titleVisibility: .visible
         ) {
-            Button("Remove \(Theme.byteString(engine.scopedSelectedBytes))", role: .destructive) {
+            Button(localizer.tr("Remove \(Theme.byteString(engine.scopedSelectedBytes))"), role: .destructive) {
                 engine.clean(scoped: true)
             }
-            Button("Cancel", role: .cancel) {}
+            Button(localizer.tr("Cancel"), role: .cancel) {}
         } message: {
-            Text(confirmMessage)
+            Text(localizer.tr(confirmMessage))
         }
     }
 
@@ -287,8 +290,8 @@ struct ReviewView: View {
 
     private var cleanLabel: String {
         let count = engine.scopedSelectedItems.count
-        guard count > 0 else { return "Select Items" }
-        return "Clean \(Theme.byteString(engine.scopedSelectedBytes))"
+        guard count > 0 else { return localizer.tr("Select Items") }
+        return localizer.tr("Clean \(Theme.byteString(engine.scopedSelectedBytes))")
     }
 
     private var header: some View {
@@ -301,7 +304,7 @@ struct ReviewView: View {
                         .font(.system(size: 28, weight: .bold))
                         .monospacedDigit()
                         .foregroundStyle(Theme.accent)
-                    Text(engine.focusCategory.map { "in \($0.rawValue.lowercased())" } ?? "found")
+                    Text(localizer.tr(engine.focusCategory.map { "in \($0.rawValue)" } ?? "found"))
                         .font(.system(size: 13.5))
                         .foregroundStyle(Theme.textSecondary)
                 }
@@ -312,7 +315,7 @@ struct ReviewView: View {
                 Image(systemName: "magnifyingglass")
                     .font(.system(size: 12))
                     .foregroundStyle(Theme.textTertiary)
-                TextField("Filter items…", text: $engine.searchText)
+                TextField(localizer.tr("Filter items…"), text: $engine.searchText)
                     .textFieldStyle(.plain)
                     .font(.system(size: 12.5))
                     .frame(width: 150)
@@ -333,8 +336,8 @@ struct ReviewView: View {
             .overlay(Capsule().strokeBorder(Theme.glassStroke, lineWidth: 0.8))
 
             HStack(spacing: 10) {
-                Button("Select All") { engine.setScopeSelected(true) }
-                Button("None") { engine.setScopeSelected(false) }
+                Button(localizer.tr("Select All")) { engine.setScopeSelected(true) }
+                Button(localizer.tr("None")) { engine.setScopeSelected(false) }
                 Button {
                     showConfirm = true
                 } label: {
@@ -351,11 +354,11 @@ struct ReviewView: View {
 
     private var footer: some View {
         HStack {
-            Toggle("Move to Trash (safer)", isOn: $engine.moveToTrash)
+            Toggle(localizer.tr("Move to Trash (safer)"), isOn: $engine.moveToTrash)
                 .font(.system(size: 12))
                 .toggleStyle(.glassCheck)
             Spacer()
-            Text("\(engine.scopedSelectedItems.count) of \(engine.scopedItems.count) selected · \(Theme.byteString(engine.scopedSelectedBytes))")
+            Text(localizer.tr("\(engine.scopedSelectedItems.count) of \(engine.scopedItems.count) selected · \(Theme.byteString(engine.scopedSelectedBytes))"))
                 .font(.system(size: 12))
                 .foregroundStyle(Theme.textSecondary)
                 .monospacedDigit()
@@ -377,6 +380,7 @@ struct CategoryCard: View {
     let onDeselectAll: () -> Void
 
     @State private var showAll = false
+    @ObservedObject private var localizer = AppLocalizer.shared
 
     private var totalBytes: Int64 { items.map(\.bytes).reduce(0, +) }
     private var selectedCount: Int { items.filter(\.isSelected).count }
@@ -396,10 +400,10 @@ struct CategoryCard: View {
                     .shadow(color: Section.smartCare.glow.opacity(0.40), radius: 6, y: 2)
 
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(category.rawValue)
+                        Text(localizer.tr(category.rawValue))
                             .font(.system(size: 15, weight: .semibold))
                             .foregroundStyle(Theme.textPrimary)
-                        Text("\(selectedCount) of \(items.count) selected")
+                        Text(localizer.tr("\(selectedCount) of \(items.count) selected"))
                             .font(.system(size: 12))
                             .foregroundStyle(Theme.textSecondary)
                     }
@@ -422,10 +426,10 @@ struct CategoryCard: View {
             if isExpanded {
                 GlowDivider()
                 HStack(spacing: 12) {
-                    Button("Select all") { onSelectAll() }
-                    Button("Deselect all") { onDeselectAll() }
+                    Button(localizer.tr("Select all")) { onSelectAll() }
+                    Button(localizer.tr("Deselect all")) { onDeselectAll() }
                     Spacer()
-                    Text("\(items.count) items · Right-click to reveal or exclude")
+                    Text(localizer.tr("\(items.count) items · Right-click to reveal or exclude"))
                         .foregroundStyle(Theme.textTertiary)
                 }
                 .font(.system(size: 11.5))
@@ -442,7 +446,7 @@ struct CategoryCard: View {
                         )
                     }
                     if !showAll && items.count > 80 {
-                        Button("Show all \(items.count) items…") {
+                        Button(localizer.tr("Show all \(items.count) items…")) {
                             showAll = true
                         }
                         .font(.system(size: 12))
@@ -462,6 +466,7 @@ struct ItemRow: View {
     let onToggle: () -> Void
     var onExclude: (() -> Void)? = nil
     @State private var hover = false
+    @ObservedObject private var localizer = AppLocalizer.shared
 
     var body: some View {
         HStack(spacing: 12) {
@@ -479,7 +484,7 @@ struct ItemRow: View {
                     .foregroundStyle(Theme.textTertiary)
                     .lineLimit(1)
                     .truncationMode(.middle)
-                Text("Why safe: \(item.safetyReason)")
+                Text(localizer.tr("Why safe: \(item.safetyReason)"))
                     .font(.system(size: 10.5))
                     .foregroundStyle(Theme.textSecondary)
                     .lineLimit(1)
@@ -504,22 +509,23 @@ struct CleanedView: View {
     let freed: Int64
     let failed: Int
     @EnvironmentObject private var engine: ScanEngine
+    @ObservedObject private var localizer = AppLocalizer.shared
 
     var body: some View {
         VStack(spacing: 20) {
             Spacer()
             SuccessBadge()
             VStack(spacing: 8) {
-                Text("\(Theme.byteString(freed)) freed")
+                Text(localizer.tr("\(Theme.byteString(freed)) freed"))
                     .font(.system(size: 34, weight: .bold))
                     .monospacedDigit()
                     .foregroundStyle(Theme.accent)
                 if failed > 0 {
-                    Text("\(failed) item\(failed == 1 ? "" : "s") couldn't be removed (permission denied).")
+                    Text(localizer.tr("\(failed) items"))
                         .font(.system(size: 13.5))
                         .foregroundStyle(.orange)
                 } else {
-                    Text("Your Mac has breathing room again.")
+                    Text(localizer.tr("Your Mac has breathing room again."))
                         .font(.system(size: 14))
                         .foregroundStyle(Theme.textSecondary)
                 }
@@ -527,7 +533,7 @@ struct CleanedView: View {
             Button {
                 engine.done()
             } label: {
-                Text("Done")
+                Text(localizer.tr("Done"))
                     .padding(.horizontal, 12)
             }
             .controlSize(.large)
@@ -542,6 +548,7 @@ struct CleanedView: View {
 struct FailureView: View {
     let message: String
     @EnvironmentObject private var engine: ScanEngine
+    @ObservedObject private var localizer = AppLocalizer.shared
 
     var body: some View {
         VStack(spacing: 16) {
@@ -549,12 +556,12 @@ struct FailureView: View {
             Image(systemName: "sparkles")
                 .font(.system(size: 46))
                 .foregroundStyle(Theme.accent)
-            Text(message)
+            Text(localizer.tr(message))
                 .font(.system(size: 14.5))
                 .foregroundStyle(Theme.textSecondary)
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 60)
-            Button("Scan Again") { engine.startScan() }
+            Button(localizer.tr("Scan Again")) { engine.startScan() }
                 .controlSize(.large)
                 .buttonStyle(.glow)
             Spacer()

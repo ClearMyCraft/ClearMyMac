@@ -88,10 +88,12 @@ struct ClearMyMacApp: App {
     @StateObject private var router = AppRouter()
     @StateObject private var network = NetworkInfo()
     @ObservedObject private var ignoreStore = IgnoreStore.shared
+    @ObservedObject private var localizer = AppLocalizer.shared
 
     var body: some Scene {
         Window("ClearMyMac", id: "main") {
             RootView(section: $router.section)
+                .environment(\.locale, localizer.locale)
                 .environmentObject(engine)
                 .environmentObject(lens)
                 .environmentObject(uninstaller)
@@ -137,6 +139,7 @@ struct ClearMyMacApp: App {
                         Task { @MainActor in
                             try? await Task.sleep(for: .milliseconds(300))
                             DemoMode.arrangeWindows(menuBarPanel: MenuBarPanel()
+                                .environment(\.locale, localizer.locale)
                                 .environmentObject(statusMonitor)
                                 .environmentObject(network)
                                 .environmentObject(router)
@@ -148,8 +151,8 @@ struct ClearMyMacApp: App {
         .windowStyle(.hiddenTitleBar)
         .defaultSize(DemoMode.isEnabled ? DemoMode.windowSize : CGSize(width: 1200, height: 780))
         .commands {
-            CommandMenu("Tools") {
-                Button("Scan Current Tool") {
+            CommandMenu(localizer.tr("Tools")) {
+                Button(localizer.tr("Scan Current Tool")) {
                     triggerScan(for: router.section)
                 }
                 .keyboardShortcut("r", modifiers: [.command])
@@ -157,7 +160,7 @@ struct ClearMyMacApp: App {
                 Divider()
 
                 ForEach(Section.allCases) { sec in
-                    Button(sec.rawValue) {
+                    Button(sec.localizedTitle) {
                         withAnimation(.spring(response: 0.26, dampingFraction: 0.86)) {
                             router.section = sec
                         }
@@ -169,10 +172,12 @@ struct ClearMyMacApp: App {
 
         Settings {
             SettingsView()
+                .environment(\.locale, localizer.locale)
         }
 
         MenuBarExtra {
             MenuBarPanel()
+                .environment(\.locale, localizer.locale)
                 .environmentObject(statusMonitor)
                 .environmentObject(network)
                 .environmentObject(router)
@@ -270,10 +275,10 @@ struct RootView: View {
                         .padding(16)
                     VStack(spacing: 12) {
                         OverviewIconTile(icon: "shippingbox.and.arrow.backward.fill", tint: OverviewTint.ocean)
-                        Text("Drop Application to Inspect & Uninstall")
+                        Text(localizer.tr("Drop Application to Inspect & Uninstall"))
                             .font(.system(size: 18, weight: .semibold))
                             .foregroundStyle(Theme.textPrimary)
-                        Text("Reveals the .app bundle alongside all ~/Library caches, preferences, and containers")
+                        Text(localizer.tr("Reveals the .app bundle alongside all ~/Library caches, preferences, and containers"))
                             .font(.system(size: 13))
                             .foregroundStyle(Theme.textSecondary)
                     }
@@ -291,6 +296,7 @@ struct RootView: View {
         .animation(.easeOut(duration: 0.16), value: isDropTargeted)
         .environment(\.activeSection, section)
         .environment(\.motionActive, motionActive)
+        .environment(\.locale, localizer.locale)
         .onDrop(of: [.fileURL], isTargeted: $isDropTargeted) { providers in
             handleDroppedProviders(providers)
         }
@@ -299,8 +305,14 @@ struct RootView: View {
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didChangeOcclusionStateNotification)) { _ in updateMotion() }
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didMiniaturizeNotification)) { _ in updateMotion() }
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didDeminiaturizeNotification)) { _ in updateMotion() }
-        .sheet(isPresented: $showHistorySheet) { CleanupHistorySheetView() }
-        .sheet(isPresented: $showSystemDataSheet) { SystemDataExplainerSheetView() }
+        .sheet(isPresented: $showHistorySheet) {
+            CleanupHistorySheetView()
+                .environment(\.locale, localizer.locale)
+        }
+        .sheet(isPresented: $showSystemDataSheet) {
+            SystemDataExplainerSheetView()
+                .environment(\.locale, localizer.locale)
+        }
         .draggableWindowBackground()
     }
 
@@ -313,7 +325,7 @@ struct RootView: View {
                 Text("\(detected.appName).app moved to Trash — \(detected.leftovers.count) ~/Library leftover\(detected.leftovers.count == 1 ? "" : "s") (\(Theme.byteString(detected.totalLeftoverBytes))) found.")
                     .font(.system(size: 12, weight: .medium))
                 Spacer()
-                Button("Inspect Leftovers") {
+                Button(localizer.tr("Inspect Leftovers")) {
                     trashSentinel.dismissAlert()
                     uninstaller.startScan()
                     section = .applications
@@ -343,7 +355,7 @@ struct RootView: View {
                 Text("Low free disk space (\(Theme.byteString(statusMonitor.reading.diskFree)) < \(scheduleManager.lowStorageThresholdGB) GB threshold).")
                     .font(.system(size: 12, weight: .medium))
                 Spacer()
-                Button("Explain System Data") { showSystemDataSheet = true }
+                Button(localizer.tr("Explain System Data")) { showSystemDataSheet = true }
                     .buttonStyle(.glassPill)
                     .controlSize(.small)
             }
@@ -408,7 +420,7 @@ struct RootView: View {
             }
             .buttonStyle(.glassPill)
             .keyboardShortcut("s", modifiers: [.command, .control])
-            .help("Show or hide the sidebar (⌃⌘S)")
+            .help(localizer.tr("Show or hide the sidebar (⌃⌘S)"))
 
             HStack(spacing: 10) {
                 Image(systemName: section.icon)
@@ -416,14 +428,14 @@ struct RootView: View {
                     .foregroundStyle(section.gradient)
                     .shadow(color: section.glow.opacity(0.55), radius: 5)
                 Text(section.localizedTitle)
-                    .font(.system(size: 24, weight: .bold))
+                    .font(.system(size: 23, weight: .bold))
                     .foregroundStyle(Theme.textGradient)
                     .lineLimit(1)
-                    .minimumScaleFactor(0.8)
+                    .fixedSize(horizontal: true, vertical: false)
             }
-            .layoutPriority(1)
+            .layoutPriority(2)
 
-            Spacer(minLength: 16)
+            Spacer(minLength: 8)
 
             Button {
                 showSystemDataSheet = true
@@ -432,7 +444,8 @@ struct RootView: View {
                     .font(.system(size: 11.5, weight: .semibold))
             }
             .buttonStyle(.glassPill)
-            .help("Plain-language breakdown of macOS System Data & known storage bugs")
+            .fixedSize()
+            .help(localizer.tr("Plain-language breakdown of macOS System Data & known storage bugs"))
 
             Button {
                 showHistorySheet = true
@@ -441,7 +454,8 @@ struct RootView: View {
                     .font(.system(size: 11.5, weight: .semibold))
             }
             .buttonStyle(.glassPill)
-            .help("Cleanup history, 1-click Trash restore & storage growth trends")
+            .fixedSize()
+            .help(localizer.tr("Cleanup history, 1-click Trash restore & storage growth trends"))
 
             SoundToggle()
 

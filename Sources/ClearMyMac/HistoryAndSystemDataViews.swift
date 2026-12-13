@@ -8,6 +8,7 @@ import UniformTypeIdentifiers
 
 struct CleanupHistorySheetView: View {
     @Environment(\.dismiss) private var dismiss
+    @ObservedObject private var localizer = AppLocalizer.shared
     @State private var batches: [CleanupHistoryBatch] = []
     @State private var trendComparison: StorageTrendComparison?
     @State private var statusBanner: String?
@@ -16,10 +17,10 @@ struct CleanupHistorySheetView: View {
         VStack(spacing: 0) {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Cleanup History & Storage Trends")
+                    Text(localizer.tr("Cleanup History & Storage Trends"))
                         .font(.system(size: 18, weight: .bold))
                         .foregroundStyle(Theme.textGradient)
-                    Text("Restore items still in macOS Trash, review why each item was safe, or export a plain-text log.")
+                    Text(localizer.tr("Restore items still in macOS Trash, review why each item was safe, or export a plain-text log."))
                         .font(.system(size: 12))
                         .foregroundStyle(Theme.textSecondary)
                 }
@@ -27,12 +28,12 @@ struct CleanupHistorySheetView: View {
                 Button {
                     exportAuditLog()
                 } label: {
-                    Label("Export Log (.txt)", systemImage: "square.and.arrow.up")
+                    Label(localizer.tr("Export Log (.txt)"), systemImage: "square.and.arrow.up")
                 }
                 .buttonStyle(.glassPill)
                 .disabled(batches.isEmpty)
 
-                Button("Done") { dismiss() }
+                Button(localizer.tr("Done")) { dismiss() }
                     .buttonStyle(.glow)
             }
             .padding(20)
@@ -45,7 +46,7 @@ struct CleanupHistorySheetView: View {
                         HStack(spacing: 8) {
                             Image(systemName: "checkmark.circle.fill")
                                 .foregroundStyle(.green)
-                            Text(statusBanner)
+                            Text(localizer.tr(statusBanner))
                                 .font(.system(size: 12.5, weight: .medium))
                             Spacer()
                         }
@@ -60,10 +61,10 @@ struct CleanupHistorySheetView: View {
                             Image(systemName: "clock.arrow.circlepath")
                                 .font(.system(size: 32))
                                 .foregroundStyle(Theme.textTertiary)
-                            Text("No cleanup sessions recorded yet")
+                            Text(localizer.tr("No cleanup sessions recorded yet"))
                                 .font(.system(size: 14, weight: .semibold))
                                 .foregroundStyle(Theme.textSecondary)
-                            Text("Every Smart Care, AI Tools, Clutter, or CLI cleanup session appears here with paths, safety reasons, and 1-click Trash restore.")
+                            Text(localizer.tr("Every Smart Care, AI Tools, Clutter, or CLI cleanup session appears here with paths, safety reasons, and 1-click Trash restore."))
                                 .font(.system(size: 12))
                                 .foregroundStyle(Theme.textTertiary)
                                 .multilineTextAlignment(.center)
@@ -106,12 +107,12 @@ struct CleanupHistorySheetView: View {
             HStack {
                 Image(systemName: "chart.line.uptrend.xyaxis")
                     .foregroundStyle(Theme.glowCyan)
-                Text("What Changed Since Last Scan")
+                Text(localizer.tr("What Changed Since Last Scan"))
                     .font(.system(size: 14, weight: .semibold))
                 Spacer()
                 if let cmp = trendComparison {
                     let sign = cmp.usedDeltaBytes >= 0 ? "+" : "-"
-                    Text("Disk used: \(sign)\(Theme.byteString(abs(cmp.usedDeltaBytes)))")
+                    Text(localizer.tr("Disk used: \(sign)\(Theme.byteString(abs(cmp.usedDeltaBytes)))"))
                         .font(.system(size: 12, weight: .semibold))
                         .monospacedDigit()
                         .foregroundStyle(cmp.usedDeltaBytes > 0 ? .orange : .green)
@@ -121,7 +122,7 @@ struct CleanupHistorySheetView: View {
             if let cmp = trendComparison, !cmp.categoryDeltas.isEmpty {
                 ForEach(cmp.categoryDeltas.prefix(5)) { delta in
                     HStack {
-                        Text(delta.category)
+                        Text(localizer.tr(delta.category))
                             .font(.system(size: 12.5, weight: .medium))
                         Spacer()
                         let grew = delta.deltaBytes > 0
@@ -129,7 +130,7 @@ struct CleanupHistorySheetView: View {
                             .font(.system(size: 12, weight: .bold))
                             .monospacedDigit()
                             .foregroundStyle(grew ? .orange : .green)
-                        Text("(now \(Theme.byteString(delta.currentBytes)))")
+                        Text(localizer.tr("(now \(Theme.byteString(delta.currentBytes)))"))
                             .font(.system(size: 11))
                             .foregroundStyle(Theme.textTertiary)
                             .monospacedDigit()
@@ -137,7 +138,7 @@ struct CleanupHistorySheetView: View {
                     .padding(.vertical, 2)
                 }
             } else {
-                Text("Run two or more Smart Care scans over time to see which caches or folders grew since your previous scan.")
+                Text(localizer.tr("Run two or more Smart Care scans over time to see which caches or folders grew since your previous scan."))
                     .font(.system(size: 12))
                     .foregroundStyle(Theme.textSecondary)
             }
@@ -175,13 +176,15 @@ private struct HistoryBatchCard: View {
     let onRestoreItem: (String) -> Void
     let onRestoreBatch: () -> Void
     @State private var expanded = false
+    @ObservedObject private var localizer = AppLocalizer.shared
 
-    private static let dateFmt: DateFormatter = {
+    private var formattedDate: String {
         let f = DateFormatter()
+        f.locale = localizer.locale
         f.dateStyle = .medium
         f.timeStyle = .short
-        return f
-    }()
+        return f.string(from: batch.timestamp)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -197,9 +200,9 @@ private struct HistoryBatchCard: View {
                             .rotationEffect(.degrees(expanded ? 90 : 0))
                             .foregroundStyle(Theme.textTertiary)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("\(batch.section) · \(Theme.byteString(batch.totalBytes))")
+                            Text(localizer.tr("\(batch.section) · \(Theme.byteString(batch.totalBytes))"))
                                 .font(.system(size: 13.5, weight: .semibold))
-                            Text("\(Self.dateFmt.string(from: batch.timestamp)) · \(batch.items.count) item\(batch.items.count == 1 ? "" : "s")")
+                            Text("\(formattedDate) · \(localizer.tr("\(batch.items.count) items"))")
                                 .font(.system(size: 11.5))
                                 .foregroundStyle(Theme.textSecondary)
                         }
@@ -211,7 +214,7 @@ private struct HistoryBatchCard: View {
                 Spacer()
 
                 if batch.restorableCount > 0 {
-                    Button("Restore All (\(batch.restorableCount))") {
+                    Button(localizer.tr("Restore All (\(batch.restorableCount))")) {
                         onRestoreBatch()
                     }
                     .buttonStyle(.glassPill)
@@ -228,7 +231,7 @@ private struct HistoryBatchCard: View {
                                 .font(.system(size: 11.5, weight: .medium, design: .monospaced))
                                 .lineLimit(1)
                                 .truncationMode(.middle)
-                            Text("Why safe: \(item.safetyReason)")
+                            Text(localizer.tr("Why safe: \(item.safetyReason)"))
                                 .font(.system(size: 11))
                                 .foregroundStyle(Theme.textSecondary)
                         }
@@ -237,11 +240,11 @@ private struct HistoryBatchCard: View {
                             .font(.system(size: 11.5, weight: .semibold))
                             .monospacedDigit()
                         if item.restoredAt != nil {
-                            Text("Restored")
+                            Text(localizer.tr("Restored"))
                                 .font(.system(size: 10.5, weight: .semibold))
                                 .foregroundStyle(.green)
                         } else if item.canRestoreFromTrash {
-                            Button("Restore") {
+                            Button(localizer.tr("Restore")) {
                                 onRestoreItem(item.id)
                             }
                             .buttonStyle(.glassPill)
@@ -261,6 +264,7 @@ private struct HistoryBatchCard: View {
 
 struct SystemDataExplainerSheetView: View {
     @Environment(\.dismiss) private var dismiss
+    @ObservedObject private var localizer = AppLocalizer.shared
     @State private var report: SystemDataExplainerReport?
     @State private var loading = true
 
@@ -268,15 +272,15 @@ struct SystemDataExplainerSheetView: View {
         VStack(spacing: 0) {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Plain-Language \"System Data\" Explainer")
+                    Text(localizer.tr("Plain-Language \"System Data\" Explainer"))
                         .font(.system(size: 18, weight: .bold))
                         .foregroundStyle(Theme.textGradient)
-                    Text("macOS groups caches, developer runtimes, VM disks, iOS backups, and APFS snapshots into one grey bar. Here is what is inside yours.")
+                    Text(localizer.tr("macOS groups caches, developer runtimes, VM disks, iOS backups, and APFS snapshots into one grey bar. Here is what is inside yours."))
                         .font(.system(size: 12))
                         .foregroundStyle(Theme.textSecondary)
                 }
                 Spacer()
-                Button("Done") { dismiss() }
+                Button(localizer.tr("Done")) { dismiss() }
                     .buttonStyle(.glow)
             }
             .padding(20)
@@ -287,7 +291,7 @@ struct SystemDataExplainerSheetView: View {
                 VStack(spacing: 12) {
                     Spacer()
                     ProgressView()
-                    Text("Measuring ~/Library & known macOS storage bug paths…")
+                    Text(localizer.tr("Measuring ~/Library & known macOS storage bug paths…"))
                         .font(.system(size: 12.5))
                         .foregroundStyle(Theme.textSecondary)
                     Spacer()
@@ -301,14 +305,14 @@ struct SystemDataExplainerSheetView: View {
                                 HStack(spacing: 8) {
                                     Image(systemName: "ladybug.fill")
                                         .foregroundStyle(.orange)
-                                    Text("Known macOS Storage-Bloat Patterns Detected (\(report.knownBugs.count))")
+                                    Text(localizer.tr("Known macOS Storage-Bloat Patterns Detected (\(report.knownBugs.count))"))
                                         .font(.system(size: 13.5, weight: .semibold))
                                     Spacer()
                                 }
                                 ForEach(report.knownBugs) { bug in
                                     VStack(alignment: .leading, spacing: 4) {
                                         HStack {
-                                            Text(bug.title)
+                                            Text(localizer.tr(bug.title))
                                                 .font(.system(size: 12.5, weight: .bold))
                                             Spacer()
                                             Text(Theme.byteString(bug.bytes))
@@ -316,10 +320,10 @@ struct SystemDataExplainerSheetView: View {
                                                 .foregroundStyle(.orange)
                                                 .monospacedDigit()
                                         }
-                                        Text(bug.plainExplanation)
+                                        Text(localizer.tr(bug.plainExplanation))
                                             .font(.system(size: 11.5))
                                             .foregroundStyle(Theme.textSecondary)
-                                        Text("What to do: \(bug.recommendedFix)")
+                                        Text(localizer.tr("What to do: \(bug.recommendedFix)"))
                                             .font(.system(size: 11.5, weight: .medium))
                                             .foregroundStyle(Theme.glowCyan)
                                     }
@@ -340,9 +344,9 @@ struct SystemDataExplainerSheetView: View {
 
                                 VStack(alignment: .leading, spacing: 3) {
                                     HStack(spacing: 8) {
-                                        Text(bucket.title)
+                                        Text(localizer.tr(bucket.title))
                                             .font(.system(size: 13.5, weight: .semibold))
-                                        Text(bucket.safetyAction.rawValue)
+                                        Text(localizer.tr(bucket.safetyAction.rawValue))
                                             .font(.system(size: 9.5, weight: .bold))
                                             .padding(.horizontal, 6)
                                             .padding(.vertical, 2)
@@ -355,16 +359,16 @@ struct SystemDataExplainerSheetView: View {
                                                 .monospacedDigit()
                                         }
                                     }
-                                    Text(bucket.plainExplanation)
+                                    Text(localizer.tr(bucket.plainExplanation))
                                         .font(.system(size: 11.5))
                                         .foregroundStyle(Theme.textSecondary)
                                     HStack {
-                                        Text(bucket.recommendation)
+                                        Text(localizer.tr(bucket.recommendation))
                                             .font(.system(size: 11.5, weight: .medium))
                                             .foregroundStyle(Theme.textPrimary.opacity(0.88))
                                         Spacer()
                                         if let url = bucket.revealURL, !DemoMode.isEnabled, FileManager.default.fileExists(atPath: url.path) {
-                                            Button("Reveal") {
+                                            Button(localizer.tr("Reveal")) {
                                                 NSWorkspace.shared.activateFileViewerSelecting([url])
                                             }
                                             .buttonStyle(.glassPill)

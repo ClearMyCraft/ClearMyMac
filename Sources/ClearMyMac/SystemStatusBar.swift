@@ -2,18 +2,19 @@ import SwiftUI
 
 struct SystemStatusBar: View {
     @EnvironmentObject private var monitor: SystemStatusMonitor
+    @ObservedObject private var localizer = AppLocalizer.shared
     var compact = false
     var minimal = false
 
     var body: some View {
         HStack(spacing: compact ? 16 : 20) {
-            gauge(systemImage: "cpu", value: monitor.reading.cpuPercent, label: "CPU")
-            gauge(systemImage: "memorychip", value: monitor.reading.memoryPercent, label: "Memory")
+            gauge(systemImage: "cpu", value: monitor.reading.cpuPercent, label: localizer.tr("CPU"))
+            gauge(systemImage: "memorychip", value: monitor.reading.memoryPercent, label: localizer.tr("Memory"))
             gauge(
                 systemImage: "internaldrive",
                 value: monitor.reading.diskPercent,
-                label: "Disk",
-                detail: "\(Theme.byteString(monitor.reading.diskFree)) free"
+                label: localizer.tr("Disk"),
+                detail: localizer.tr("\(Theme.byteString(monitor.reading.diskFree)) free")
             )
         }
         .padding(.horizontal, 10)

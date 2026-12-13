@@ -1,22 +1,24 @@
 import AppKit
 import SwiftUI
 
-extension View {
-    /// Attaches standard native macOS file operations (Show in Finder, Copy Path,
-    /// Open, and optional Add to Exclusions) to any scanned item row.
-    func fileContextMenu(url: URL, onExclude: (() -> Void)? = nil) -> some View {
-        contextMenu {
+private struct FileContextMenuModifier: ViewModifier {
+    let url: URL
+    let onExclude: (() -> Void)?
+    @ObservedObject private var localizer = AppLocalizer.shared
+
+    func body(content: Content) -> some View {
+        content.contextMenu {
             Button {
                 NSWorkspace.shared.activateFileViewerSelecting([url])
             } label: {
-                Label("Show in Finder", systemImage: "folder")
+                Label(localizer.tr("Show in Finder"), systemImage: "folder")
             }
 
             Button {
                 NSPasteboard.general.clearContents()
                 NSPasteboard.general.setString(url.path, forType: .string)
             } label: {
-                Label("Copy Path", systemImage: "doc.on.doc")
+                Label(localizer.tr("Copy Path"), systemImage: "doc.on.doc")
             }
 
             if let onExclude {
@@ -24,9 +26,17 @@ extension View {
                 Button {
                     onExclude()
                 } label: {
-                    Label("Add to Exclusions", systemImage: "eye.slash")
+                    Label(localizer.tr("Add to Exclusions"), systemImage: "eye.slash")
                 }
             }
         }
+    }
+}
+
+extension View {
+    /// Attaches standard native macOS file operations (Show in Finder, Copy Path,
+    /// Open, and optional Add to Exclusions) to any scanned item row.
+    func fileContextMenu(url: URL, onExclude: (() -> Void)? = nil) -> some View {
+        modifier(FileContextMenuModifier(url: url, onExclude: onExclude))
     }
 }

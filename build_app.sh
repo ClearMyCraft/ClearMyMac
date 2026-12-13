@@ -42,6 +42,9 @@ cp build/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 cp build/Logo.png "$APP/Contents/Resources/Logo.png"
 cp Resources/MenuBarIcon.svg "$APP/Contents/Resources/MenuBarIcon.svg"
 cp Resources/LogoMark.png "$APP/Contents/Resources/LogoMark.png"
+if [ -d Resources/Localizations ]; then
+    cp -R Resources/Localizations/*.lproj "$APP/Contents/Resources/"
+fi
 
 if [ -n "${VERSION:-}" ]; then
     /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString ${VERSION}" "$APP/Contents/Info.plist"

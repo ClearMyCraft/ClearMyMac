@@ -4,9 +4,18 @@ All notable changes to ClearMyMac are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.2.1] - 2026-12-13
 
 ### Added
+- **Complete 6-Language Whole-App Localization (`en`, `es`, `de`, `fr`, `ja`, `zh-Hans`)**: Bundled `Resources/Localizations/*.lproj/Localizable.strings` (575 keys per locale with 100% key parity) and expanded `AppLocalizer` so switching languages in Settings (`⌘,`) immediately translates every visible screen, hero intro, scan/stop orb, post-scan overview card, tab strip, detail list, context menu, confirmation dialog, `"Why safe"` note, `"System Data"` explainer bucket & storage-bug card, Cleanup History & Storage Trends sheet, Menu Bar popover, and Settings pane without restarting.
+
+## [0.2.0] - 2026-12-12
+
+### Added
+- **Scheduled Preview Scans, Low-Storage Alerts & Headless CLI (`--cli --dry-run --json`)**: User LaunchAgent scheduler that previews reclaimable junk without ever deleting automatically, plus low-SSD notifications and machine-readable CLI mode.
+- **Plain-Language `"System Data"` Explainer & Cleanup History**: Top-bar breakdown of macOS `System Data` buckets with known OS storage-bloat detectors, plus persistent Cleanup History with 1-click Trash restore, per-item `"Why safe"` explanations, `.txt` audit log export, and storage growth trends.
+- **Developer Project Purge, Similar Photos & Media Squeezer**: Finds rebuildable `node_modules`, `target`, `.venv`, `.next`, `Pods`, and `DerivedData` build folders (pre-selecting only 30+ day untouched, clean-git projects), 64-bit `dHash` + `PhotoKit` visually similar photo bursts, and on-device `ImageIO` / hardware `HEVC` media compression with Trash backup.
+- **Scam Web Push Revoker, Offline Persistence Audit, Opt-In App Updater & Finder Integration**: Audits and backs up browser push permissions across Safari, Chrome, Brave, Edge, Arc, and Firefox; runs a 100% offline rule-based audit of LaunchAgents, LaunchDaemons, browser policies, and PAC proxies; offers an opt-in-only non-App-Store update checker (Appcast XML & Homebrew Cask, offline by default); and integrates `NSServices` + Finder Quick Actions + Trash leftover sentinel.
 - **AI Tools**: Dedicated cleanup section for AI desktop apps & CLI coding agents (**Claude Desktop & Claude Code**, **OpenAI ChatGPT & Codex**, **Google Gemini & Antigravity**, **xAI Grok**, **Cursor, Windsurf & Copilot**, and **Ollama, LM Studio & HuggingFace**).
   - Separates safe-by-default reconstructible caches, logs, and VM sandboxes from strictly opt-in agent git worktrees, local memories/session transcripts/generated media, and downloaded LLM weights.
   - Discovers central agent worktree pools (`~/.codex/worktrees`, `~/.cursor/worktrees`, `~/.claude/worktrees`), in-repo `.claude/worktrees`, external linked `<repo>/.git/worktrees/*/gitdir` checkouts, and stale deleted worktree metadata, flagging branches with uncommitted local edits.
@@ -39,5 +48,6 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Demo mode (`--demo`) with made-up data for screenshots and presentations.
 - Liquid-glass SwiftUI interface with a custom app icon.
 
-[Unreleased]: https://github.com/ClearMyCraft/clearmymac/compare/v0.1.0...HEAD
+[0.2.1]: https://github.com/ClearMyCraft/clearmymac/compare/v0.2.0...v0.2.1
+[0.2.0]: https://github.com/ClearMyCraft/clearmymac/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/ClearMyCraft/clearmymac/releases/tag/v0.1.0

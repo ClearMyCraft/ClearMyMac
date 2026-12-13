@@ -332,6 +332,7 @@ private struct AIToolsIntroView: View {
 
 struct AIToolsOverview: View {
     @EnvironmentObject private var engine: AIToolsEngine
+    @ObservedObject private var localizer = AppLocalizer.shared
     @State private var confirm = false
 
     private let categoryRows: [[AICleanupCategory]] = [
@@ -352,9 +353,9 @@ struct AIToolsOverview: View {
                     confirm = true
                 } label: {
                     Label(
-                        engine.selectedCount == 0
+                        localizer.tr(engine.selectedCount == 0
                             ? "Select Items to Clean"
-                            : "Clean \(Theme.byteString(engine.selectedBytes))",
+                            : "Clean \(Theme.byteString(engine.selectedBytes))"),
                         systemImage: "sparkles"
                     )
                     .padding(.horizontal, 6)
@@ -362,14 +363,14 @@ struct AIToolsOverview: View {
                 .buttonStyle(.glow)
                 .disabled(engine.selectedCount == 0)
 
-                Button("Review All") { engine.open(nil) }
+                Button(localizer.tr("Review All")) { engine.open(nil) }
 
                 Button {
                     engine.startOver()
                 } label: {
-                    Label("Start Over", systemImage: "arrow.counterclockwise")
+                    Label(localizer.tr("Start Over"), systemImage: "arrow.counterclockwise")
                 }
-                .help("Back to the start page")
+                .help(localizer.tr("Back to the start page"))
             }
             .entrance()
 
@@ -382,13 +383,13 @@ struct AIToolsOverview: View {
                 }
             }
         }
-        .confirmationDialog("Clean selected AI tool items?", isPresented: $confirm, titleVisibility: .visible) {
-            Button("Clean \(engine.selectedCount) item\(engine.selectedCount == 1 ? "" : "s") (\(Theme.byteString(engine.selectedBytes)))", role: .destructive) {
+        .confirmationDialog(localizer.tr("Clean selected AI tool items?"), isPresented: $confirm, titleVisibility: .visible) {
+            Button(localizer.tr("Clean \(engine.selectedCount) items (\(Theme.byteString(engine.selectedBytes)))"), role: .destructive) {
                 Task { await engine.removeSelected() }
             }
-            Button("Cancel", role: .cancel) {}
+            Button(localizer.tr("Cancel"), role: .cancel) {}
         } message: {
-            Text(confirmationMessage)
+            Text(localizer.tr(confirmationMessage))
         }
     }
 
@@ -453,7 +454,7 @@ struct AIToolsOverview: View {
                 } label: {
                     HStack(spacing: 6) {
                         GlassCheck(isOn: included, size: 17)
-                        Text("Include")
+                        Text(localizer.tr("Include"))
                             .font(.system(size: 12, weight: .semibold))
                             .foregroundStyle(Theme.textSecondary)
                     }
@@ -462,7 +463,7 @@ struct AIToolsOverview: View {
                 .buttonStyle(.plain)
             }
             Spacer()
-            Button("Review") { engine.open(category) }
+            Button(localizer.tr("Review")) { engine.open(category) }
                 .buttonStyle(.glow)
                 .disabled(items.isEmpty)
         }
@@ -482,6 +483,7 @@ struct AIToolsOverview: View {
 
 private struct AIToolsBrowserView: View {
     @EnvironmentObject private var engine: AIToolsEngine
+    @ObservedObject private var localizer = AppLocalizer.shared
     @State private var pendingRemove = false
 
     var body: some View {
@@ -502,7 +504,7 @@ private struct AIToolsBrowserView: View {
                             .font(.system(size: 26, weight: .bold))
                             .monospacedDigit()
                             .foregroundStyle(Theme.textPrimary)
-                        Text("\(items.count) item\(items.count == 1 ? "" : "s") shown")
+                        Text(localizer.tr("\(items.count) items shown"))
                             .font(.system(size: 12.5))
                             .foregroundStyle(Theme.textSecondary)
                     }
@@ -512,7 +514,7 @@ private struct AIToolsBrowserView: View {
                     Image(systemName: "magnifyingglass")
                         .font(.system(size: 12))
                         .foregroundStyle(Theme.textTertiary)
-                    TextField("Filter AI artifacts…", text: $engine.searchText)
+                    TextField(localizer.tr("Filter AI artifacts…"), text: $engine.searchText)
                         .textFieldStyle(.plain)
                         .font(.system(size: 12.5))
                         .frame(width: 150)
@@ -532,7 +534,7 @@ private struct AIToolsBrowserView: View {
                 .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(Color.white.opacity(0.05)))
                 .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(Theme.hairline, lineWidth: 1))
                 HStack(spacing: 8) {
-                    Button("Select Safe") {
+                    Button(localizer.tr("Select Safe")) {
                         for item in items where item.isDefaultSelected {
                             if !engine.selectedIDs.contains(item.id) {
                                 engine.toggle(item)
@@ -541,7 +543,7 @@ private struct AIToolsBrowserView: View {
                     }
                     .disabled(items.allSatisfy { !$0.isDefaultSelected })
 
-                    Button("Deselect Shown") {
+                    Button(localizer.tr("Deselect Shown")) {
                         engine.setFilteredSelected(false)
                     }
                     .disabled(items.allSatisfy { !engine.selectedIDs.contains($0.id) })
@@ -601,7 +603,7 @@ private struct AIToolsBrowserView: View {
                             Image(systemName: "sparkles")
                                 .font(.system(size: 38))
                                 .foregroundStyle(Theme.textTertiary)
-                            Text("No AI artifacts match this filter")
+                            Text(localizer.tr("No AI artifacts match this filter"))
                                 .foregroundStyle(Theme.textSecondary)
                         }
                     }
@@ -612,20 +614,20 @@ private struct AIToolsBrowserView: View {
 
             // Footer
             HStack {
-                Toggle("Move to Trash (safe removal)", isOn: $engine.moveToTrash)
+                Toggle(localizer.tr("Move to Trash (safe removal)"), isOn: $engine.moveToTrash)
                     .font(.caption)
                     .toggleStyle(.glassCheck)
                 Spacer()
-                Text("\(engine.selectedCount) selected · \(Theme.byteString(engine.selectedBytes))")
+                Text(localizer.tr("\(engine.selectedCount) selected · \(Theme.byteString(engine.selectedBytes))"))
                     .font(.caption)
                     .foregroundStyle(Theme.textSecondary)
                     .monospacedDigit()
                 Button {
                     pendingRemove = true
                 } label: {
-                    Text(engine.selectedCount == 0
+                    Text(localizer.tr(engine.selectedCount == 0
                         ? "Select items first"
-                        : "Clean \(engine.selectedCount) Item\(engine.selectedCount == 1 ? "" : "s") (\(Theme.byteString(engine.selectedBytes)))")
+                        : "Clean \(engine.selectedCount) items (\(Theme.byteString(engine.selectedBytes)))"))
                         .padding(.horizontal, 6)
                 }
                 .controlSize(.large)
@@ -637,24 +639,24 @@ private struct AIToolsBrowserView: View {
             .glassBar()
         }
         .confirmationDialog(
-            "Clean \(engine.selectedCount) selected AI item\(engine.selectedCount == 1 ? "" : "s")?",
+            localizer.tr("Clean selected AI tool items?"),
             isPresented: $pendingRemove,
             titleVisibility: .visible
         ) {
-            Button("Clean (\(Theme.byteString(engine.selectedBytes)))", role: .destructive) {
+            Button(localizer.tr("Clean \(Theme.byteString(engine.selectedBytes))"), role: .destructive) {
                 Task { await engine.removeSelected() }
             }
-            Button("Cancel", role: .cancel) {}
+            Button(localizer.tr("Cancel"), role: .cancel) {}
         } message: {
-            Text(engine.moveToTrash
-                ? "Selected items move to the macOS Trash. Auth tokens, API keys, settings and CLAUDE.md/AGENTS.md rules stay untouched."
-                : "Selected items are deleted permanently. Auth tokens, API keys, settings and rules stay untouched.")
+            Text(localizer.tr(engine.moveToTrash
+                ? "Items are moved to the Trash — you can still restore them."
+                : "Items are deleted permanently. This cannot be undone."))
         }
     }
 
     private func filterPill(title: String, isActive: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Text(title)
+            Text(localizer.tr(title))
                 .font(.system(size: 11.5, weight: .semibold))
                 .foregroundStyle(isActive ? Color.black : Color.white.opacity(0.86))
                 .padding(.horizontal, 11)
@@ -673,6 +675,7 @@ private struct AIToolsBrowserView: View {
 private struct AIArtifactRow: View {
     let item: AIToolArtifact
     @EnvironmentObject private var engine: AIToolsEngine
+    @ObservedObject private var localizer = AppLocalizer.shared
 
     private var shortPath: String {
         let home = DemoMode.homePath
@@ -715,7 +718,7 @@ private struct AIArtifactRow: View {
                     }
                 }
 
-                Text(item.subtitle)
+                Text(localizer.tr(item.subtitle))
                     .font(.system(size: 11.5))
                     .foregroundStyle(Theme.textSecondary)
                     .lineLimit(1)
@@ -756,7 +759,7 @@ private struct AIArtifactRow: View {
     }
 
     private func badge(text: String, color: Color) -> some View {
-        Text(text)
+        Text(localizer.tr(text))
             .font(.system(size: 10, weight: .bold))
             .foregroundStyle(.white.opacity(0.92))
             .padding(.horizontal, 7)

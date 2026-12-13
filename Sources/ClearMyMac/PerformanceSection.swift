@@ -431,6 +431,7 @@ struct PerformanceIntroView: View {
 
 struct PerformanceBrowserView: View {
     @EnvironmentObject private var engine: PerformanceEngine
+    @ObservedObject private var localizer = AppLocalizer.shared
 
     var body: some View {
         VStack(spacing: 0) {
@@ -479,7 +480,7 @@ struct PerformanceBrowserView: View {
             Image(systemName: icon)
                 .font(.system(size: 40))
                 .foregroundStyle(Theme.textTertiary)
-            Text(text)
+            Text(localizer.tr(text))
                 .foregroundStyle(Theme.textSecondary)
         }
     }
@@ -487,6 +488,7 @@ struct PerformanceBrowserView: View {
 
 private struct PerformanceTabStrip: View {
     @EnvironmentObject private var engine: PerformanceEngine
+    @ObservedObject private var localizer = AppLocalizer.shared
 
     var body: some View {
         HStack(spacing: 8) {
@@ -497,7 +499,7 @@ private struct PerformanceTabStrip: View {
                         engine.open(tab)
                     }
                 } label: {
-                    Text(tab.rawValue)
+                    Text(localizer.tr(tab.rawValue))
                         .font(.system(size: 12, weight: active ? .semibold : .medium))
                         .foregroundStyle(active ? .white : Theme.textSecondary)
                         .padding(.horizontal, 12)
@@ -517,6 +519,7 @@ private struct PerformanceTabStrip: View {
 
 private struct SnapshotsAndVirtualDisksView: View {
     @EnvironmentObject private var engine: PerformanceEngine
+    @ObservedObject private var localizer = AppLocalizer.shared
 
     var body: some View {
         let snaps = engine.snapshots?.snapshots ?? []
@@ -528,16 +531,16 @@ private struct SnapshotsAndVirtualDisksView: View {
                 HStack {
                     Image(systemName: "clock.arrow.2.circlepath")
                         .foregroundStyle(Theme.glowCyan)
-                    Text("Local Time Machine APFS Snapshots (\(snaps.count))")
+                    Text(localizer.tr("Local Time Machine APFS Snapshots (\(snaps.count))"))
                         .font(.system(size: 14, weight: .semibold))
                     Spacer()
                 }
-                Text("macOS retains hourly APFS snapshots inside \"System Data\" even before connecting an external backup drive. Thinning older local snapshots frees purgeable disk blocks without touching external backups.")
+                Text(localizer.tr("macOS retains hourly APFS snapshots inside \"System Data\" even before connecting an external backup drive. Thinning older local snapshots frees purgeable disk blocks without touching external backups."))
                     .font(.system(size: 11.5))
                     .foregroundStyle(Theme.textSecondary)
 
                 if snaps.isEmpty {
-                    Text("No local Time Machine snapshots currently mounted on /.")
+                    Text(localizer.tr("No local Time Machine snapshots currently mounted on /."))
                         .font(.system(size: 12))
                         .foregroundStyle(Theme.textTertiary)
                         .padding(.vertical, 6)
@@ -550,7 +553,7 @@ private struct SnapshotsAndVirtualDisksView: View {
                                 .font(.system(size: 16))
                                 .foregroundStyle(Theme.glowCyan)
                             VStack(alignment: .leading, spacing: 2) {
-                                Text("Snapshot · \(snap.displayDate)")
+                                Text("APFS · \(snap.displayDate)")
                                     .font(.system(size: 12.5, weight: .semibold))
                                 Text(snap.fullName)
                                     .font(.system(size: 10.5, design: .monospaced))
@@ -574,7 +577,7 @@ private struct SnapshotsAndVirtualDisksView: View {
                 HStack {
                     Image(systemName: "cube.transparent.fill")
                         .foregroundStyle(Theme.glowPurple)
-                    Text("Container & Virtual Machine Disk Images")
+                    Text(localizer.tr("Container & Virtual Machine Disk Images"))
                         .font(.system(size: 14, weight: .semibold))
                     Spacer()
                     if (engine.snapshots?.totalVirtualDiskBytes ?? 0) > 0 {
@@ -584,12 +587,12 @@ private struct SnapshotsAndVirtualDisksView: View {
                             .foregroundStyle(Theme.glowPurple)
                     }
                 }
-                Text("Read-only footprint of virtual Linux & macOS disks hidden inside ~/Library/Containers. Kept protected from automated deletion so container volumes are never wiped by accident.")
+                Text(localizer.tr("Read-only footprint of virtual Linux & macOS disks hidden inside ~/Library/Containers. Kept protected from automated deletion so container volumes are never wiped by accident."))
                     .font(.system(size: 11.5))
                     .foregroundStyle(Theme.textSecondary)
 
                 if vms.isEmpty {
-                    Text("No Docker, OrbStack, UTM, or Parallels virtual disk images detected.")
+                    Text(localizer.tr("No Docker, OrbStack, UTM, or Parallels virtual disk images detected."))
                         .font(.system(size: 12))
                         .foregroundStyle(Theme.textTertiary)
                         .padding(.vertical, 6)
@@ -602,7 +605,7 @@ private struct SnapshotsAndVirtualDisksView: View {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(vm.title)
                                     .font(.system(size: 12.5, weight: .semibold))
-                                Text(vm.subtitle)
+                                Text(localizer.tr(vm.subtitle))
                                     .font(.system(size: 11))
                                     .foregroundStyle(Theme.textSecondary)
                             }
@@ -610,7 +613,7 @@ private struct SnapshotsAndVirtualDisksView: View {
                             Text(Theme.byteString(vm.bytes))
                                 .font(.system(size: 12.5, weight: .bold))
                                 .monospacedDigit()
-                            Button("Reveal") {
+                            Button(localizer.tr("Reveal")) {
                                 NSWorkspace.shared.activateFileViewerSelecting([vm.url])
                             }
                             .buttonStyle(.glassPill)
@@ -630,17 +633,18 @@ private struct SnapshotsAndVirtualDisksView: View {
 
 private struct PerformanceHeader: View {
     @EnvironmentObject private var engine: PerformanceEngine
+    @ObservedObject private var localizer = AppLocalizer.shared
 
     var body: some View {
         HStack(alignment: .center) {
             OverviewBackButton { engine.backToOverview() }
             VStack(alignment: .leading, spacing: 2) {
                 OverviewBreadcrumb(parent: "Performance", current: engine.tab.rawValue)
-                Text(headerValue)
+                Text(localizer.tr(headerValue))
                     .font(.system(size: 26, weight: .bold))
                     .monospacedDigit()
                     .foregroundStyle(Theme.textPrimary)
-                Text(headerCaption)
+                Text(localizer.tr(headerCaption))
                     .font(.system(size: 12.5))
                     .foregroundStyle(Theme.textSecondary)
             }
@@ -650,32 +654,32 @@ private struct PerformanceHeader: View {
                     switch engine.tab {
                     case .startup:
                         if engine.orphanedOrFlaggedCount > 0 {
-                            Button("Select Orphaned/Flagged") { engine.selectOrphanedStartup() }
+                            Button(localizer.tr("Select Orphaned/Flagged")) { engine.selectOrphanedStartup() }
                                 .buttonStyle(.link)
                                 .font(.caption)
                         }
-                        Button("Select All") { engine.setAll(true) }
+                        Button(localizer.tr("Select All")) { engine.setAll(true) }
                             .buttonStyle(.link)
                             .font(.caption)
-                        Button("Deselect All") { engine.setAll(false) }
+                        Button(localizer.tr("Deselect All")) { engine.setAll(false) }
                             .buttonStyle(.link)
                             .font(.caption)
                     case .consumers:
-                        Button(engine.refreshing ? "Measuring…" : "Refresh") { engine.refreshConsumers() }
+                        Button(localizer.tr(engine.refreshing ? "Measuring…" : "Refresh")) { engine.refreshConsumers() }
                             .buttonStyle(.link)
                             .font(.caption)
                             .disabled(engine.refreshing)
-                        Button("Select All") { engine.setAllConsumers(true) }
+                        Button(localizer.tr("Select All")) { engine.setAllConsumers(true) }
                             .buttonStyle(.link)
                             .font(.caption)
-                        Button("Deselect All") { engine.setAllConsumers(false) }
+                        Button(localizer.tr("Deselect All")) { engine.setAllConsumers(false) }
                             .buttonStyle(.link)
                             .font(.caption)
                     case .snapshots:
-                        Button("Select All") { engine.setAllSnapshots(true) }
+                        Button(localizer.tr("Select All")) { engine.setAllSnapshots(true) }
                             .buttonStyle(.link)
                             .font(.caption)
-                        Button("Deselect All") { engine.setAllSnapshots(false) }
+                        Button(localizer.tr("Deselect All")) { engine.setAllSnapshots(false) }
                             .buttonStyle(.link)
                             .font(.caption)
                     }
@@ -714,6 +718,7 @@ private struct PerformanceHeader: View {
 
 private struct PerformanceFooter: View {
     @EnvironmentObject private var engine: PerformanceEngine
+    @ObservedObject private var localizer = AppLocalizer.shared
     @State private var confirmQuit = false
     @State private var confirmStartupRemove = false
     @State private var confirmSnapshotThin = false
@@ -728,22 +733,22 @@ private struct PerformanceFooter: View {
 
     var body: some View {
         HStack {
-            Text(footerNote)
+            Text(localizer.tr(footerNote))
                 .font(.caption)
                 .foregroundStyle(Theme.textSecondary)
             Spacer()
             switch engine.tab {
             case .startup:
-                Text("\(engine.selectedStartup.count) selected")
+                Text(localizer.tr("\(engine.selectedStartup.count) selected"))
                     .font(.caption)
                     .foregroundStyle(Theme.textSecondary)
                     .monospacedDigit()
                 Button {
                     confirmStartupRemove = true
                 } label: {
-                    Text(engine.selectedStartup.isEmpty
+                    Text(localizer.tr(engine.selectedStartup.isEmpty
                         ? "Select items to remove"
-                        : "Remove \(engine.selectedStartup.count) Startup Item\(engine.selectedStartup.count == 1 ? "" : "s")")
+                        : "Remove \(engine.selectedStartup.count) Startup Items"))
                         .padding(.horizontal, 6)
                 }
                 .controlSize(.large)
@@ -753,9 +758,9 @@ private struct PerformanceFooter: View {
                 Button {
                     confirmQuit = true
                 } label: {
-                    Text(engine.selectedPids.isEmpty
+                    Text(localizer.tr(engine.selectedPids.isEmpty
                         ? "Select apps to quit"
-                        : "Quit \(engine.selectedPids.count) (frees \(Theme.byteString(engine.selectedConsumerBytes)))")
+                        : "Quit \(engine.selectedPids.count) (frees \(Theme.byteString(engine.selectedConsumerBytes)))"))
                         .padding(.horizontal, 6)
                 }
                 .controlSize(.large)
@@ -765,9 +770,9 @@ private struct PerformanceFooter: View {
                 Button {
                     confirmSnapshotThin = true
                 } label: {
-                    Text(engine.selectedSnapshotIDs.isEmpty
+                    Text(localizer.tr(engine.selectedSnapshotIDs.isEmpty
                         ? "Select snapshots to thin"
-                        : "Thin \(engine.selectedSnapshotIDs.count) Local Snapshot\(engine.selectedSnapshotIDs.count == 1 ? "" : "s")")
+                        : "Thin \(engine.selectedSnapshotIDs.count) Local Snapshots"))
                         .padding(.horizontal, 6)
                 }
                 .controlSize(.large)
@@ -779,40 +784,38 @@ private struct PerformanceFooter: View {
         .padding(.vertical, 10)
         .glassBar()
         .confirmationDialog(
-            "Remove \(selectedStartupItems.count) startup item\(selectedStartupItems.count == 1 ? "" : "s")?",
+            localizer.tr("Remove selected items?"),
             isPresented: $confirmStartupRemove,
             titleVisibility: .visible
         ) {
-            Button("Remove Startup Items", role: .destructive) {
+            Button(localizer.tr("Remove Startup Items"), role: .destructive) {
                 Task { await engine.removeSelected() }
             }
-            Button("Cancel", role: .cancel) {}
+            Button(localizer.tr("Cancel"), role: .cancel) {}
         } message: {
-            Text(overviewNameList(selectedStartupItems.map(\.name)) + "\n\nSelected LaunchAgents or Login Items will no longer run automatically at login.")
+            Text(overviewNameList(selectedStartupItems.map(\.name)))
         }
         .confirmationDialog(
-            "Quit \(selectedProcesses.count) app\(selectedProcesses.count == 1 ? "" : "s")?",
+            localizer.tr("Quit \(selectedProcesses.count) (frees \(Theme.byteString(engine.selectedConsumerBytes)))"),
             isPresented: $confirmQuit,
             titleVisibility: .visible
         ) {
-            Button("Quit", role: .destructive) {
+            Button(localizer.tr("Quit"), role: .destructive) {
                 Task { await engine.quitSelected() }
             }
-            Button("Cancel", role: .cancel) {}
+            Button(localizer.tr("Cancel"), role: .cancel) {}
         } message: {
-            Text(overviewNameList(selectedProcesses.map(\.name)) + "\n\nApps that don't quit on their own are force-quit, so unsaved work in them may be lost.")
+            Text(overviewNameList(selectedProcesses.map(\.name)))
         }
         .confirmationDialog(
-            "Delete \(engine.selectedSnapshotIDs.count) local Time Machine snapshot\(engine.selectedSnapshotIDs.count == 1 ? "" : "s")?",
+            localizer.tr("Delete Local Snapshots"),
             isPresented: $confirmSnapshotThin,
             titleVisibility: .visible
         ) {
-            Button("Delete Local Snapshots", role: .destructive) {
+            Button(localizer.tr("Delete Local Snapshots"), role: .destructive) {
                 Task { await engine.thinSelectedSnapshots() }
             }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("Removes selected local APFS snapshots via tmutil. External Time Machine backup drives are not affected.")
+            Button(localizer.tr("Cancel"), role: .cancel) {}
         }
     }
 
@@ -834,6 +837,7 @@ struct StartupItemRow: View {
     let onToggle: () -> Void
 
     @State private var hover = false
+    @ObservedObject private var localizer = AppLocalizer.shared
 
     var body: some View {
         HStack(spacing: 12) {
@@ -849,7 +853,7 @@ struct StartupItemRow: View {
                     Text(item.name)
                         .font(.system(size: 13, weight: .medium))
                         .lineLimit(1)
-                    Text(item.type.rawValue)
+                    Text(localizer.tr(item.type.rawValue))
                         .font(.system(size: 9, weight: .semibold))
                         .padding(.horizontal, 6)
                         .padding(.vertical, 2)
@@ -891,7 +895,7 @@ struct StartupItemRow: View {
     }
 
     private func pill(_ text: String, color: Color) -> some View {
-        Text(text)
+        Text(localizer.tr(text))
             .font(.system(size: 9, weight: .semibold))
             .padding(.horizontal, 6)
             .padding(.vertical, 2)
@@ -965,26 +969,21 @@ private struct QuitDoneView: View {
     let quit: Int
     let failed: Int
     let onDone: () -> Void
+    @ObservedObject private var localizer = AppLocalizer.shared
 
     var body: some View {
         VStack(spacing: 24) {
             Spacer()
             SuccessBadge(systemImage: "bolt.badge.checkmark")
             VStack(spacing: 8) {
-                Text("\(quit) app\(quit == 1 ? "" : "s") quit")
+                Text(localizer.tr("\(quit) apps quit"))
                     .font(.system(size: 34, weight: .bold))
                     .foregroundStyle(Theme.textGradient)
-                if failed > 0 {
-                    Text("About \(Theme.byteString(freed)) of memory freed · \(failed) couldn't be quit.")
-                        .font(.system(size: 14))
-                        .foregroundStyle(.orange)
-                } else {
-                    Text("About \(Theme.byteString(freed)) of memory freed.")
-                        .font(.system(size: 15))
-                        .foregroundStyle(Theme.textSecondary)
-                }
+                Text(localizer.tr("About \(Theme.byteString(freed)) of memory freed."))
+                    .font(.system(size: 15))
+                    .foregroundStyle(Theme.textSecondary)
             }
-            Button("Done", action: onDone)
+            Button(localizer.tr("Done"), action: onDone)
                 .controlSize(.large)
                 .buttonStyle(.glow)
             Spacer()

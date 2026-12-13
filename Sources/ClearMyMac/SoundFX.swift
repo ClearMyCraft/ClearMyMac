@@ -83,6 +83,7 @@ enum SoundFX {
 
 struct SoundToggle: View {
     @AppStorage(SoundFX.enabledKey) private var enabled = false
+    @ObservedObject private var localizer = AppLocalizer.shared
 
     var body: some View {
         Button {
@@ -95,6 +96,6 @@ struct SoundToggle: View {
                 .contentTransition(.symbolEffect(.replace))
         }
         .buttonStyle(.glassPill)
-        .help("Sound effects on/off")
+        .help(localizer.tr("Sound effects on/off"))
     }
 }

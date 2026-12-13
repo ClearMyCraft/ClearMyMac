@@ -57,6 +57,7 @@ struct SettingsView: View {
         }
         .frame(width: 580, height: 470)
         .background(Theme.windowBg)
+        .environment(\.locale, localizer.locale)
         .preferredColorScheme(.dark)
     }
 
@@ -64,7 +65,7 @@ struct SettingsView: View {
         VStack(alignment: .leading, spacing: 12) {
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
-                    Text("Safety & Cleanup")
+                    Text(localizer.tr("Safety & Cleanup"))
                         .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(Theme.textPrimary)
                     Spacer()
@@ -82,12 +83,12 @@ struct SettingsView: View {
                     }
                 }
 
-                Toggle("Move items to macOS Trash by default (recommended)", isOn: $defaultMoveToTrash)
+                Toggle(localizer.tr("Move items to macOS Trash by default (recommended)"), isOn: $defaultMoveToTrash)
                     .toggleStyle(.glassCheck)
                     .font(.system(size: 12.5))
                     .foregroundStyle(Theme.textPrimary)
 
-                Text("Cleaned caches, leftovers, and compressed originals move to Trash first and are logged in Cleanup History for 1-click restore.")
+                Text(localizer.tr("Cleaned caches, leftovers, and compressed originals move to Trash first and are logged in Cleanup History for 1-click restore."))
                     .font(.system(size: 11.5))
                     .foregroundStyle(Theme.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -97,7 +98,7 @@ struct SettingsView: View {
             .glassCard(cornerRadius: 10)
 
             VStack(alignment: .leading, spacing: 8) {
-                Text("Finder Integration, Sentinel & Interface")
+                Text(localizer.tr("Finder Integration, Sentinel & Interface"))
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(Theme.textPrimary)
 
@@ -106,18 +107,18 @@ struct SettingsView: View {
                     .font(.system(size: 12.5))
                     .foregroundStyle(Theme.textPrimary)
 
-                Toggle("Detect ~/Library leftovers when an app is moved to Trash", isOn: $trashSentinel.isEnabled)
+                Toggle(localizer.tr("Detect ~/Library leftovers when an app is moved to Trash"), isOn: $trashSentinel.isEnabled)
                     .toggleStyle(.glassCheck)
                     .font(.system(size: 12.5))
                     .foregroundStyle(Theme.textPrimary)
 
-                Toggle("Play macOS sound effects on scan & cleanup completion", isOn: $soundEnabled)
+                Toggle(localizer.tr("Play macOS sound effects on scan & cleanup completion"), isOn: $soundEnabled)
                     .toggleStyle(.glassCheck)
                     .font(.system(size: 12.5))
                     .foregroundStyle(Theme.textPrimary)
 
                 if let finderMsg = finderIntegration.statusMessage {
-                    Text(finderMsg)
+                    Text(localizer.tr(finderMsg))
                         .font(.system(size: 11, weight: .medium))
                         .foregroundStyle(Theme.glowCyan)
                 }
@@ -128,7 +129,7 @@ struct SettingsView: View {
 
             VStack(alignment: .leading, spacing: 6) {
                 HStack {
-                    Text("Opt-In Non-App-Store Update Checker")
+                    Text(localizer.tr("Opt-In Non-App-Store Update Checker"))
                         .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(Theme.textPrimary)
                     Spacer()
@@ -152,7 +153,7 @@ struct SettingsView: View {
             Spacer(minLength: 0)
 
             HStack {
-                Text("All cleanup scanners run 100% offline. Headless CLI: ClearMyMac --cli --dry-run --json")
+                Text(localizer.tr("All cleanup scanners run 100% offline. Headless CLI: ClearMyMac --cli --dry-run --json"))
                     .font(.system(size: 11))
                     .foregroundStyle(Theme.textTertiary)
                 Spacer()
@@ -165,12 +166,12 @@ struct SettingsView: View {
         VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 10) {
                 HStack {
-                    Text("Scheduled Preview Scans")
+                    Text(localizer.tr("Scheduled Preview Scans"))
                         .font(.system(size: 13, weight: .semibold))
                     Spacer()
-                    Picker("Frequency", selection: $scheduleManager.frequency) {
+                    Picker("", selection: $scheduleManager.frequency) {
                         ForEach(ScanScheduleFrequency.allCases) { freq in
-                            Text(freq.rawValue).tag(freq)
+                            Text(localizer.tr(freq.rawValue)).tag(freq)
                         }
                     }
                     .pickerStyle(.segmented)
@@ -178,13 +179,13 @@ struct SettingsView: View {
                     .frame(width: 210)
                 }
 
-                Text("Installs a lightweight user LaunchAgent that runs Smart Care in preview-only mode (--dry-run) and posts a local macOS summary notification. It never deletes files automatically.")
+                Text(localizer.tr("Installs a lightweight user LaunchAgent that runs Smart Care in preview-only mode (--dry-run) and posts a local macOS summary notification. It never deletes files automatically."))
                     .font(.system(size: 11.5))
                     .foregroundStyle(Theme.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
 
                 if let msg = scheduleManager.statusMessage {
-                    Text(msg)
+                    Text(localizer.tr(msg))
                         .font(.system(size: 11.5, weight: .medium))
                         .foregroundStyle(Theme.glowCyan)
                 }
@@ -194,12 +195,12 @@ struct SettingsView: View {
             .glassCard(cornerRadius: 10)
 
             VStack(alignment: .leading, spacing: 10) {
-                Toggle("Alert when free SSD space drops below threshold", isOn: $scheduleManager.lowStorageAlertEnabled)
+                Toggle(localizer.tr("Alert when free SSD space drops below threshold"), isOn: $scheduleManager.lowStorageAlertEnabled)
                     .toggleStyle(.glassCheck)
                     .font(.system(size: 12.5, weight: .semibold))
 
                 HStack {
-                    Text("Low-storage threshold:")
+                    Text(localizer.tr("Low-storage threshold:"))
                         .font(.system(size: 12))
                         .foregroundStyle(Theme.textSecondary)
                     Picker("", selection: $scheduleManager.lowStorageThresholdGB) {
@@ -228,15 +229,15 @@ struct SettingsView: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Excluded Paths & Applications")
+                    Text(localizer.tr("Excluded Paths & Applications"))
                         .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(Theme.textPrimary)
-                    Text("Items inside these folders or app bundles are hidden from cleanup scans.")
+                    Text(localizer.tr("Items inside these folders or app bundles are hidden from cleanup scans."))
                         .font(.system(size: 11.5))
                         .foregroundStyle(Theme.textSecondary)
                 }
                 Spacer()
-                Button("Add…") {
+                Button(localizer.tr("Add…")) {
                     ignoreStore.presentAddPanel()
                 }
                 .buttonStyle(.glow)
@@ -248,10 +249,10 @@ struct SettingsView: View {
                     Image(systemName: "eye.slash")
                         .font(.system(size: 26))
                         .foregroundStyle(Theme.textTertiary)
-                    Text("No exclusions configured")
+                    Text(localizer.tr("No exclusions configured"))
                         .font(.system(size: 13, weight: .medium))
                         .foregroundStyle(Theme.textSecondary)
-                    Text("Click Add… or right-click any item in a scan list to exclude it.")
+                    Text(localizer.tr("Click Add… or right-click any item in a scan list to exclude it."))
                         .font(.system(size: 11.5))
                         .foregroundStyle(Theme.textTertiary)
                     Spacer()
@@ -280,7 +281,7 @@ struct SettingsView: View {
                                 }
                                 .buttonStyle(.plain)
                                 .foregroundStyle(Theme.textSecondary)
-                                .help("Show in Finder")
+                                .help(localizer.tr("Show in Finder"))
 
                                 Button {
                                     ignoreStore.remove(path: path)
@@ -290,7 +291,7 @@ struct SettingsView: View {
                                 }
                                 .buttonStyle(.plain)
                                 .foregroundStyle(Theme.textSecondary)
-                                .help("Remove exclusion")
+                                .help(localizer.tr("Remove exclusion"))
                             }
                             .padding(.horizontal, 10)
                             .padding(.vertical, 6)
@@ -302,11 +303,11 @@ struct SettingsView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
 
                 HStack {
-                    Text("\(ignoreStore.excludedPaths.count) excluded path\(ignoreStore.excludedPaths.count == 1 ? "" : "s")")
+                    Text(localizer.tr("\(ignoreStore.excludedPaths.count) excluded paths"))
                         .font(.system(size: 11))
                         .foregroundStyle(Theme.textTertiary)
                     Spacer()
-                    Button("Clear All") {
+                    Button(localizer.tr("Clear All")) {
                         ignoreStore.clearAll()
                     }
                     .buttonStyle(.link)

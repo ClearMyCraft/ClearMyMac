@@ -561,6 +561,7 @@ struct ProtectionIntroView: View {
 
 struct ProtectionBrowserView: View {
     @EnvironmentObject private var engine: ProtectionEngine
+    @ObservedObject private var localizer = AppLocalizer.shared
     @State private var pendingRemove = false
 
     var body: some View {
@@ -591,41 +592,29 @@ struct ProtectionBrowserView: View {
             }
         }
         .confirmationDialog(
-            engine.tab == .pushAlerts
-                ? "Block push notifications from \(engine.selectedCount) website\(engine.selectedCount == 1 ? "" : "s")?"
-                : "Remove \(engine.selectedCount) item\(engine.selectedCount == 1 ? "" : "s") from \(engine.tab.rawValue)?",
+            localizer.tr(engine.tab == .pushAlerts ? "Block \(engine.selectedCount) Websites" : "Remove selected items?"),
             isPresented: $pendingRemove,
             titleVisibility: .visible
         ) {
             if engine.tab == .pushAlerts {
-                if !engine.runningSelectedBrowsers.isEmpty {
-                    Button("Quit Open Browsers & Block (\(engine.selectedCount))", role: .destructive) {
-                        Task { await engine.removeSelected(quitRunningBrowsers: true) }
-                    }
-                }
-                Button("Block Selected Websites (\(engine.selectedCount))", role: .destructive) {
-                    Task { await engine.removeSelected(quitRunningBrowsers: false) }
+                Button(localizer.tr("Block \(engine.selectedCount) Websites"), role: .destructive) {
+                    Task { await engine.removeSelected(quitRunningBrowsers: !engine.runningSelectedBrowsers.isEmpty) }
                 }
             } else {
                 Button(
-                    "Remove (\(Theme.byteString(engine.selectedBytes)))",
+                    localizer.tr("Remove (\(Theme.byteString(engine.selectedBytes)))"),
                     role: .destructive
                 ) {
                     Task { await engine.removeSelected() }
                 }
             }
-            Button("Cancel", role: .cancel) {}
+            Button(localizer.tr("Cancel"), role: .cancel) {}
         } message: {
-            if engine.tab == .pushAlerts {
-                let runningNote = engine.runningSelectedBrowsers.isEmpty
-                    ? "Profile settings are automatically backed up first under Application Support/ClearMyMac/Backups."
-                    : "\(engine.runningSelectedBrowsers.map(\.rawValue).joined(separator: ", ")) currently running — closing first ensures the browser does not overwrite updated push permissions."
-                Text(overviewNameList(engine.selectedNames) + "\n\n" + runningNote)
-            } else {
-                Text(overviewNameList(engine.selectedNames) + "\n\nOnly \(engine.tab.rawValue) is affected. " + (engine.moveToTrash
-                    ? "Items are moved to the Trash — you can restore them."
-                    : "Items are deleted permanently. This cannot be undone."))
-            }
+            Text(overviewNameList(engine.selectedNames) + "\n\n" + localizer.tr(engine.tab == .pushAlerts
+                ? "Automatic backup saved before revoking browser push permissions."
+                : (engine.moveToTrash
+                    ? "Items are moved to the Trash — you can still restore them."
+                    : "Items are deleted permanently. This cannot be undone.")))
         }
     }
 
@@ -636,7 +625,7 @@ struct ProtectionBrowserView: View {
                 HStack(spacing: 8) {
                     Image(systemName: "exclamationmark.shield.fill")
                         .foregroundStyle(.orange)
-                    Text("Browser Policy Overrides Detected (\(engine.allHijackPolicies.count))")
+                    Text(localizer.tr("Browser Policy Overrides Detected (\(engine.allHijackPolicies.count))"))
                         .font(.system(size: 13.5, weight: .semibold))
                     Spacer()
                 }
@@ -651,7 +640,7 @@ struct ProtectionBrowserView: View {
                                 .lineLimit(1)
                         }
                         Spacer()
-                        Button("Reveal") {
+                        Button(localizer.tr("Reveal")) {
                             NSWorkspace.shared.activateFileViewerSelecting([policy.plistURL])
                         }
                         .buttonStyle(.glassPill)
@@ -680,7 +669,7 @@ struct ProtectionBrowserView: View {
             HStack(spacing: 8) {
                 Image(systemName: "lock")
                     .font(.system(size: 12))
-                Text("Grant Full Disk Access to also audit Safari notification permissions.")
+                Text(localizer.tr("Grant Full Disk Access to also audit Safari notification permissions."))
                     .font(.caption)
                     .foregroundStyle(Theme.textSecondary)
             }
@@ -691,7 +680,7 @@ struct ProtectionBrowserView: View {
     @ViewBuilder
     private var persistenceAuditContent: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("Rule-based 100% offline audit of LaunchAgents, LaunchDaemons, Browser Managed Policies, PAC Proxies, and Configuration Profiles. Every flag discloses its exact rule ID and reason.")
+            Text(localizer.tr("Rule-based 100% offline audit of LaunchAgents, LaunchDaemons, Browser Managed Policies, PAC Proxies, and Configuration Profiles. Every flag discloses its exact rule ID and reason."))
                 .font(.system(size: 12))
                 .foregroundStyle(Theme.textSecondary)
         }
@@ -718,23 +707,23 @@ struct ProtectionBrowserView: View {
                         HStack(spacing: 6) {
                             Text(finding.title)
                                 .font(.system(size: 13, weight: .semibold))
-                            Text(finding.surface.rawValue)
+                            Text(localizer.tr(finding.surface.rawValue))
                                 .font(.system(size: 9.5, weight: .semibold))
                                 .padding(.horizontal, 6)
                                 .padding(.vertical, 2)
                                 .background(Capsule().fill(Color.white.opacity(0.10)))
                                 .foregroundStyle(Theme.textSecondary)
-                            Text("\(finding.severity.label) · \(finding.ruleID)")
+                            Text("\(localizer.tr(finding.severity.label)) · \(finding.ruleID)")
                                 .font(.system(size: 9.5, weight: .bold))
                                 .padding(.horizontal, 6)
                                 .padding(.vertical, 2)
                                 .background(Capsule().fill(sevColor.opacity(0.18)))
                                 .foregroundStyle(sevColor)
                         }
-                        Text(finding.flagReason)
+                        Text(localizer.tr(finding.flagReason))
                             .font(.system(size: 11.5))
                             .foregroundStyle(Theme.textPrimary.opacity(0.9))
-                        Text(finding.safetyNote)
+                        Text(localizer.tr(finding.safetyNote))
                             .font(.system(size: 10.5))
                             .foregroundStyle(Theme.textSecondary)
                         if let path = finding.path {
@@ -747,7 +736,7 @@ struct ProtectionBrowserView: View {
                     }
                     Spacer()
                     if let path = finding.path {
-                        Button("Reveal") {
+                        Button(localizer.tr("Reveal")) {
                             NSWorkspace.shared.activateFileViewerSelecting([path])
                         }
                         .buttonStyle(.glassPill)
@@ -793,7 +782,7 @@ struct ProtectionBrowserView: View {
                 HStack(spacing: 8) {
                     Image(systemName: "lock")
                         .font(.system(size: 12))
-                    Text("Safari extensions need Full Disk Access to be listed")
+                    Text(localizer.tr("Safari extensions need Full Disk Access to be listed"))
                         .font(.caption)
                         .foregroundStyle(Theme.textSecondary)
                 }
@@ -809,7 +798,7 @@ struct ProtectionBrowserView: View {
             Image(systemName: icon)
                 .font(.system(size: 40))
                 .foregroundStyle(Theme.accent)
-            Text(text)
+            Text(localizer.tr(text))
                 .foregroundStyle(Theme.textSecondary)
         }
     }
@@ -817,6 +806,7 @@ struct ProtectionBrowserView: View {
 
 private struct ProtectionTabStrip: View {
     @EnvironmentObject private var engine: ProtectionEngine
+    @ObservedObject private var localizer = AppLocalizer.shared
 
     var body: some View {
         HStack(spacing: 8) {
@@ -827,7 +817,7 @@ private struct ProtectionTabStrip: View {
                         engine.open(tab)
                     }
                 } label: {
-                    Text(tab.rawValue)
+                    Text(localizer.tr(tab.rawValue))
                         .font(.system(size: 12, weight: active ? .semibold : .medium))
                         .foregroundStyle(active ? .white : Theme.textSecondary)
                         .padding(.horizontal, 12)
@@ -850,6 +840,7 @@ private struct PushPermissionRow: View {
     let isSelected: Bool
     let onToggle: () -> Void
     @State private var hover = false
+    @ObservedObject private var localizer = AppLocalizer.shared
 
     private var badgeColor: Color {
         switch item.risk {
@@ -886,14 +877,14 @@ private struct PushPermissionRow: View {
                             .font(.system(size: 9.5))
                             .foregroundStyle(Theme.textTertiary)
                     }
-                    Text(item.risk.rawValue)
+                    Text(localizer.tr(item.risk.rawValue))
                         .font(.system(size: 9.5, weight: .bold))
                         .padding(.horizontal, 6)
                         .padding(.vertical, 2)
                         .background(Capsule().fill(badgeColor.opacity(0.18)))
                         .foregroundStyle(badgeColor)
                 }
-                Text(item.riskReason)
+                Text(localizer.tr(item.riskReason))
                     .font(.system(size: 11))
                     .foregroundStyle(Theme.textSecondary)
                     .lineLimit(1)
@@ -913,6 +904,7 @@ private struct PushPermissionRow: View {
 
 private struct MetadataAndLinksScrubberView: View {
     @EnvironmentObject private var engine: ProtectionEngine
+    @ObservedObject private var localizer = AppLocalizer.shared
     @State private var dropTargeted = false
 
     var body: some View {
@@ -923,23 +915,23 @@ private struct MetadataAndLinksScrubberView: View {
                     Image(systemName: "link.badge.plus")
                         .font(.system(size: 15, weight: .semibold))
                         .foregroundStyle(Theme.glowCyan)
-                    Text("Clipboard Tracking-Link Sanitizer")
+                    Text(localizer.tr("Clipboard Tracking-Link Sanitizer"))
                         .font(.system(size: 14.5, weight: .semibold))
                     Spacer()
-                    Button("Read Clipboard") { engine.refreshClipboardPreview() }
+                    Button(localizer.tr("Read Clipboard")) { engine.refreshClipboardPreview() }
                         .buttonStyle(.glassPill)
                         .controlSize(.small)
-                    Button("Wipe Clipboard") { engine.clearSystemClipboard() }
+                    Button(localizer.tr("Wipe Clipboard")) { engine.clearSystemClipboard() }
                         .buttonStyle(.glassPill)
                         .controlSize(.small)
                 }
 
-                Text("Strips hidden tracking parameters (utm_*, fbclid, gclid, igshid, si, mc_eid, mkt_tok, ref_) locally before you share links.")
+                Text(localizer.tr("Strips hidden tracking parameters (utm_*, fbclid, gclid, igshid, si, mc_eid, mkt_tok, ref_) locally before you share links."))
                     .font(.system(size: 12))
                     .foregroundStyle(Theme.textSecondary)
 
                 TextField(
-                    "Paste or inspect a URL with tracking parameters…",
+                    localizer.tr("Paste or inspect a URL with tracking parameters…"),
                     text: Binding(
                         get: { engine.clipboardInput },
                         set: { engine.updateClipboardInput($0) }
@@ -950,15 +942,15 @@ private struct MetadataAndLinksScrubberView: View {
 
                 HStack {
                     if let res = engine.clipboardResult, res.didClean {
-                        Text("Strips \(res.strippedParameters.count): \(res.strippedParameters.joined(separator: ", "))")
+                        Text("\(localizer.tr("Cleaned \(res.strippedParameters.count) trackers")): \(res.strippedParameters.joined(separator: ", "))")
                             .font(.system(size: 11.5, weight: .medium))
                             .foregroundStyle(Theme.glowCyan)
                     } else if let feedback = engine.clipboardFeedback {
-                        Text(feedback)
+                        Text(localizer.tr(feedback))
                             .font(.system(size: 11.5))
                             .foregroundStyle(Theme.textSecondary)
                     } else {
-                        Text("Clipboard runs 100% offline — nothing leaves your Mac.")
+                        Text(localizer.tr("Clipboard runs 100% offline — nothing leaves your Mac."))
                             .font(.system(size: 11.5))
                             .foregroundStyle(Theme.textTertiary)
                     }
@@ -966,7 +958,7 @@ private struct MetadataAndLinksScrubberView: View {
                     Button {
                         engine.sanitizeClipboardNow()
                     } label: {
-                        Label("Sanitize & Copy Clean Link", systemImage: "sparkles")
+                        Label(localizer.tr("Sanitize & Copy Clean Link"), systemImage: "sparkles")
                             .padding(.horizontal, 6)
                     }
                     .buttonStyle(.glow)
@@ -981,20 +973,20 @@ private struct MetadataAndLinksScrubberView: View {
                     Image(systemName: "location.slash.fill")
                         .font(.system(size: 15, weight: .semibold))
                         .foregroundStyle(Theme.glowPurple)
-                    Text("Photo & PDF Metadata Scrubber")
+                    Text(localizer.tr("Photo & PDF Metadata Scrubber"))
                         .font(.system(size: 14.5, weight: .semibold))
                     Spacer()
-                    Button("Choose Files…") { pickFiles() }
+                    Button(localizer.tr("Choose Files…")) { pickFiles() }
                         .buttonStyle(.glassPill)
                         .controlSize(.small)
                     if !engine.scrubItems.isEmpty {
-                        Button("Clear List") { engine.clearScrubQueue() }
+                        Button(localizer.tr("Clear List")) { engine.clearScrubQueue() }
                             .buttonStyle(.glassPill)
                             .controlSize(.small)
                     }
                 }
 
-                Text("Drop JPEG, PNG, HEIC, TIFF, WebP, or PDF files to strip GPS coordinates, camera serials, device maker notes, and PDF author/creator history.")
+                Text(localizer.tr("Drop JPEG, PNG, HEIC, TIFF, WebP, or PDF files to strip GPS coordinates, camera serials, device maker notes, and PDF author/creator history."))
                     .font(.system(size: 12))
                     .foregroundStyle(Theme.textSecondary)
 
@@ -1014,7 +1006,7 @@ private struct MetadataAndLinksScrubberView: View {
                             Image(systemName: "arrow.down.doc.fill")
                                 .font(.system(size: 24))
                                 .foregroundStyle(Theme.textSecondary)
-                            Text("Drop photos or PDFs here, or click Choose Files…")
+                            Text(localizer.tr("Drop photos or PDFs here, or click Choose Files…"))
                                 .font(.system(size: 12.5, weight: .medium))
                                 .foregroundStyle(Theme.textSecondary)
                         }
@@ -1031,8 +1023,8 @@ private struct MetadataAndLinksScrubberView: View {
                                             .font(.system(size: 12.5, weight: .semibold))
                                             .lineLimit(1)
                                         Text(item.detectedTags.isEmpty
-                                            ? "Clean — no embedded GPS/EXIF/author tags detected"
-                                            : "Embedded: \(item.detectedTags.joined(separator: " · "))")
+                                            ? localizer.tr("Clean — no embedded GPS/EXIF/author tags detected")
+                                            : item.detectedTags.joined(separator: " · "))
                                             .font(.system(size: 11))
                                             .foregroundStyle(item.detectedTags.isEmpty ? .green : .orange)
                                             .lineLimit(1)
@@ -1064,16 +1056,16 @@ private struct MetadataAndLinksScrubberView: View {
 
                 HStack {
                     if let status = engine.scrubStatusMessage {
-                        Text(status)
+                        Text(localizer.tr(status))
                             .font(.system(size: 11.5, weight: .medium))
                             .foregroundStyle(.green)
                     } else {
-                        Text("Pixel resolution & color profiles stay intact.")
+                        Text(localizer.tr("Pixel resolution & color profiles stay intact."))
                             .font(.system(size: 11.5))
                             .foregroundStyle(Theme.textTertiary)
                     }
                     Spacer()
-                    Button("Scrub In-Place (Trash Originals)") {
+                    Button(localizer.tr("Scrub In-Place (Trash Originals)")) {
                         Task { await engine.exportScrubbedCopies(replaceOriginalsViaTrash: true) }
                     }
                     .buttonStyle(.glassPill)
@@ -1082,7 +1074,7 @@ private struct MetadataAndLinksScrubberView: View {
                     Button {
                         Task { await engine.exportScrubbedCopies(replaceOriginalsViaTrash: false) }
                     } label: {
-                        Label("Save Clean Copies", systemImage: "checkmark.shield.fill")
+                        Label(localizer.tr("Save Clean Copies"), systemImage: "checkmark.shield.fill")
                             .padding(.horizontal, 6)
                     }
                     .buttonStyle(.glow)
@@ -1124,6 +1116,7 @@ private struct MetadataAndLinksScrubberView: View {
 private struct PrivacyGroupCard: View {
     let group: PrivacyTraceGroup
     @EnvironmentObject private var engine: ProtectionEngine
+    @ObservedObject private var localizer = AppLocalizer.shared
 
     var body: some View {
         VStack(spacing: 0) {
@@ -1131,9 +1124,9 @@ private struct PrivacyGroupCard: View {
                 Image(systemName: group.category.symbol)
                     .font(.system(size: 14))
                     .foregroundStyle(Theme.accent)
-                Text(group.category.rawValue)
+                Text(localizer.tr(group.category.rawValue))
                     .font(.system(size: 14, weight: .semibold))
-                Text("· \(group.traces.count) file\(group.traces.count == 1 ? "" : "s")")
+                Text("· \(localizer.tr("\(group.traces.count) files"))")
                     .font(.system(size: 11))
                     .foregroundStyle(Theme.textSecondary)
                 Spacer()
@@ -1191,6 +1184,7 @@ private struct ExtensionRow: View {
     let onToggle: () -> Void
 
     @State private var hover = false
+    @ObservedObject private var localizer = AppLocalizer.shared
 
     var body: some View {
         HStack(spacing: 12) {
@@ -1253,16 +1247,17 @@ private extension View {
 
 private struct ProtectionHeader: View {
     @EnvironmentObject private var engine: ProtectionEngine
+    @ObservedObject private var localizer = AppLocalizer.shared
 
     var body: some View {
         HStack(alignment: .center) {
             OverviewBackButton { engine.backToOverview() }
             VStack(alignment: .leading, spacing: 2) {
                 OverviewBreadcrumb(parent: "Protection", current: engine.tab.rawValue)
-                Text(headerTitle)
+                Text(localizer.tr(headerTitle))
                     .font(.system(size: 34, weight: .bold))
                     .foregroundStyle(Theme.accent)
-                Text(headerCaption)
+                Text(localizer.tr(headerCaption))
                     .font(.system(size: 13))
                     .foregroundStyle(Theme.textSecondary)
             }
@@ -1271,14 +1266,14 @@ private struct ProtectionHeader: View {
                 VStack(alignment: .trailing, spacing: 8) {
                     HStack(spacing: 10) {
                         if engine.tab == .pushAlerts && (engine.pushResults?.highRiskCount ?? 0) > 0 {
-                            Button("Select Risky Only") { engine.selectOnlyRiskyPush() }
+                            Button(localizer.tr("Select Risky Only")) { engine.selectOnlyRiskyPush() }
                                 .buttonStyle(.link)
                                 .font(.caption)
                         }
-                        Button("Select All") { engine.setAll(true) }
+                        Button(localizer.tr("Select All")) { engine.setAll(true) }
                             .buttonStyle(.link)
                             .font(.caption)
-                        Button("Deselect All") { engine.setAll(false) }
+                        Button(localizer.tr("Deselect All")) { engine.setAll(false) }
                             .buttonStyle(.link)
                             .font(.caption)
                     }
@@ -1329,46 +1324,47 @@ private struct ProtectionHeader: View {
 private struct ProtectionFooter: View {
     @Binding var pendingRemove: Bool
     @EnvironmentObject private var engine: ProtectionEngine
+    @ObservedObject private var localizer = AppLocalizer.shared
 
     var body: some View {
         HStack {
             if engine.tab == .pushAlerts {
-                Text("Automatic backup saved before revoking browser push permissions.")
+                Text(localizer.tr("Automatic backup saved before revoking browser push permissions."))
                     .font(.caption)
                     .foregroundStyle(Theme.textSecondary)
             } else {
-                Toggle("Move to Trash (safe removal)", isOn: $engine.moveToTrash)
+                Toggle(localizer.tr("Move to Trash (safe removal)"), isOn: $engine.moveToTrash)
                     .font(.caption)
                     .toggleStyle(.glassCheck)
             }
             Spacer()
             if engine.tab == .pushAlerts {
-                Text("\(engine.selectedCount) selected")
+                Text(localizer.tr("\(engine.selectedCount) selected"))
                     .font(.caption)
                     .foregroundStyle(Theme.textSecondary)
                     .monospacedDigit()
                 Button {
                     pendingRemove = true
                 } label: {
-                    Text(engine.selectedCount == 0
+                    Text(localizer.tr(engine.selectedCount == 0
                         ? "Select push sites first"
-                        : "Block \(engine.selectedCount) Website\(engine.selectedCount == 1 ? "" : "s")")
+                        : "Block \(engine.selectedCount) Websites"))
                         .padding(.horizontal, 6)
                 }
                 .controlSize(.large)
                 .buttonStyle(.glow)
                 .disabled(engine.selectedCount == 0)
             } else {
-                Text("\(engine.selectedCount) selected · \(Theme.byteString(engine.selectedBytes))")
+                Text(localizer.tr("\(engine.selectedCount) selected · \(Theme.byteString(engine.selectedBytes))"))
                     .font(.caption)
                     .foregroundStyle(Theme.textSecondary)
                     .monospacedDigit()
                 Button {
                     pendingRemove = true
                 } label: {
-                    Text(engine.selectedCount == 0
+                    Text(localizer.tr(engine.selectedCount == 0
                         ? "Select items first"
-                        : "Remove \(engine.selectedCount) from \(engine.tab.rawValue) (\(Theme.byteString(engine.selectedBytes)))")
+                        : "Remove \(engine.selectedCount) from \(engine.tab.rawValue) (\(Theme.byteString(engine.selectedBytes)))"))
                         .padding(.horizontal, 6)
                 }
                 .controlSize(.large)

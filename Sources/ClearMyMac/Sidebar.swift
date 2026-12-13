@@ -126,7 +126,7 @@ struct SidebarView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .help("Settings & Exclusions (⌘,)")
+        .help(localizer.tr("Settings & Exclusions (⌘,)"))
     }
 }
 
