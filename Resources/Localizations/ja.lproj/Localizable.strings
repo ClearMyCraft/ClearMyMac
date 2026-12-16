@@ -5,6 +5,7 @@
 "A downloaded macOS Software Update installer is sitting in /Library/Updates." = "ダウンロード済みのmacOSアップデートが /Library/Updates に保持されています。";
 "A restart may help" = "再起動をおすすめします";
 "AI Editors" = "AIエディタ";
+"Coding Agents" = "コーディングエージェント";
 "AI Tools" = "AIツール";
 "AI Tools & Worktrees" = "AIツールとワークツリー";
 "Active" = "アクティブ";
@@ -203,6 +204,7 @@
 "Large, old, and duplicate files in your home folders" = "大容量・古いファイル・重複・開発ビルドフォルダ・類似写真";
 "Launch Agent" = "Launchエージェント";
 "Launch Agents" = "Launchエージェント";
+"User Data & Settings" = "ユーザーデータと設定";
 "Launch Daemon" = "Launchデーモン";
 "Launch Daemons" = "Launchデーモン";
 "Leftovers" = "残存ファイル";

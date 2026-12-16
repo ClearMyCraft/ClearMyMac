@@ -5,6 +5,7 @@
 "A downloaded macOS Software Update installer is sitting in /Library/Updates." = "Ein heruntergeladenes macOS-Softwareupdate liegt bereit in /Library/Updates.";
 "A restart may help" = "Ein Neustart kann helfen";
 "AI Editors" = "KI-Editoren";
+"Coding Agents" = "Coding-Agenten";
 "AI Tools" = "KI-Werkzeuge";
 "AI Tools & Worktrees" = "KI-Werkzeuge & Worktrees";
 "Active" = "Aktiv";
@@ -203,6 +204,7 @@
 "Large, old, and duplicate files in your home folders" = "Große, alte & doppelte Dateien sowie Build-Ordner in deinen Ordnern";
 "Launch Agent" = "Launch-Agent";
 "Launch Agents" = "Launch-Agenten";
+"User Data & Settings" = "Benutzerdaten & Einstellungen";
 "Launch Daemon" = "Launch-Daemon";
 "Launch Daemons" = "Launch-Daemons";
 "Leftovers" = "Programmreste";

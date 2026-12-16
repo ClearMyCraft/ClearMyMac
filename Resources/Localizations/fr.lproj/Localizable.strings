@@ -5,6 +5,7 @@
 "A downloaded macOS Software Update installer is sitting in /Library/Updates." = "Un programme de mise à jour macOS téléchargé occupe de l’espace dans /Library/Updates.";
 "A restart may help" = "Un redémarrage peut aider";
 "AI Editors" = "Éditeurs IA";
+"Coding Agents" = "Agents de code";
 "AI Tools" = "Outils IA";
 "AI Tools & Worktrees" = "Outils IA et Worktrees";
 "Active" = "Actif";
@@ -203,6 +204,7 @@
 "Large, old, and duplicate files in your home folders" = "Fichiers lourds, anciens, doublons et dossiers build de votre session";
 "Launch Agent" = "Agent Launch";
 "Launch Agents" = "Agents Launch";
+"User Data & Settings" = "Données et réglages utilisateur";
 "Launch Daemon" = "Démon Launch";
 "Launch Daemons" = "Démons Launch";
 "Leftovers" = "Résidus";

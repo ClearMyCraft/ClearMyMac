@@ -719,6 +719,7 @@ struct RelatedGroupRow: View {
         case .logs: return "doc.text"
         case .launchAgents, .launchDaemons: return "play.circle"
         case .privacy: return "hand.raised"
+        case .userData: return "person.crop.square.filled.and.at.rectangle"
         case .other: return "doc"
         }
     }

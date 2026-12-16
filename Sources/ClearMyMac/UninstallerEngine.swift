@@ -91,7 +91,7 @@ final class UninstallerEngine: ObservableObject {
         lastUsed = Dictionary(uniqueKeysWithValues: apps.map { ($0.app.id, $0.lastUsed) })
         appPlans = Dictionary(uniqueKeysWithValues: apps.map { entry in
             let plan = DemoData.plan(for: entry.app)
-            return (entry.app.id, AppPlan(plan: plan, selectedKinds: Set(plan.groups.map(\.kind.rawValue)), isReady: true))
+            return (entry.app.id, AppPlan(plan: plan, selectedKinds: Set(plan.groups.filter(\.kind.isSelectedByDefault).map(\.kind.rawValue)), isReady: true))
         })
         installers = DemoData.installers
         installerSelection = Set(installers.map(\.id))
@@ -546,7 +546,7 @@ final class UninstallerEngine: ObservableObject {
             }.value
             guard !Task.isCancelled else { return }
             var selected = Set<String>()
-            for group in groups {
+            for group in groups where group.kind.isSelectedByDefault {
                 selected.insert(group.kind.rawValue)
             }
             appPlans[app.id] = AppPlan(
@@ -638,7 +638,7 @@ final class UninstallerEngine: ObservableObject {
                     await locator.relatedFiles(for: lightweight)
                 }.value
                 targets.append(RemovalTarget(url: app.url, bytes: app.bytes))
-                for group in groups {
+                for group in groups where group.kind.isSelectedByDefault {
                     targets += group.items.map { RemovalTarget(url: $0.url, bytes: $0.bytes) }
                 }
             }
