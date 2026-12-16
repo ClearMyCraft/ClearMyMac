@@ -41,12 +41,14 @@ final class AIToolsScannerTests: XCTestCase {
         try writeBytes(6_144, to: home.appendingPathComponent("Library/Caches/com.google.GeminiMacOS/asset.bin"))
         try writeBytes(5_120, to: home.appendingPathComponent(".grok/cache/index.bin"))
         try writeBytes(12_288, to: home.appendingPathComponent("Library/Application Support/Cursor/CachedData/v8.bin"))
+        try writeBytes(7_168, to: home.appendingPathComponent(".continue/index/lancedb/chunks.lance"))
 
         // 2. Opt-in memories, transcripts, generated media & model weights
         try writeBytes(10_240, to: home.appendingPathComponent(".claude/projects/-Users-jane-Sites-demo/session-1.jsonl"))
         try writeBytes(2_048, to: home.appendingPathComponent(".claude/projects/-Users-jane-Sites-demo/memory/MEMORY.md"))
         try writeBytes(9_216, to: home.appendingPathComponent(".codex/generated_images/mockup.png"))
         try writeBytes(3_072, to: home.appendingPathComponent(".grok/sessions/chat-01.jsonl"))
+        try writeBytes(4_096, to: home.appendingPathComponent("Library/Application Support/Code/User/globalStorage/saoudrizwan.claude-dev/tasks/1712/ui_messages.json"))
         try writeBytes(32_768, to: home.appendingPathComponent(".cache/huggingface/hub/models--demo/weights.safetensors"))
 
         // 3. Protected credentials, configs & rule files that MUST NEVER be surfaced
@@ -61,6 +63,8 @@ final class AIToolsScannerTests: XCTestCase {
             ".grok/config.toml",
             ".gemini/oauth_creds.json",
             ".gemini/GEMINI.md",
+            ".aider/oauth-keys.env",
+            ".continue/config.yaml",
         ]
         for rel in protectedPaths {
             try writeBytes(512, to: home.appendingPathComponent(rel))
@@ -235,5 +239,49 @@ final class AIToolsScannerTests: XCTestCase {
         }
         XCTAssertEqual(walkedCount, 2)
         XCTAssertEqual(walkedBytes, 16_384)
+    }
+
+    func testCodingAgentsSurfaceCachesByDefaultAndKeepHistoryOptIn() async throws {
+        let home = try makeTempHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        let sites = home.appendingPathComponent("Sites", isDirectory: true)
+        let repo = sites.appendingPathComponent("weather-app", isDirectory: true)
+        try FileManager.default.createDirectory(at: repo.appendingPathComponent(".git"), withIntermediateDirectories: true)
+        try writeBytes(8_192, to: repo.appendingPathComponent(".aider.tags.cache.v4/cache.db"))
+
+        try writeBytes(2_048, to: home.appendingPathComponent(".aider/caches/model_prices_and_context_window.json"))
+        try writeBytes(1_024, to: home.appendingPathComponent(".aider/oauth-keys.env"))
+        try writeBytes(4_096, to: home.appendingPathComponent(".local/state/goose/logs/cli/2026-12-16/run.log"))
+        try writeBytes(6_144, to: home.appendingPathComponent(".local/share/goose/sessions/sessions.db"))
+        try writeBytes(3_072, to: home.appendingPathComponent(".local/share/opencode/log/opencode.log"))
+        try writeBytes(9_216, to: home.appendingPathComponent(".local/share/opencode/snapshot/abc/objects.pack"))
+        try writeBytes(512, to: home.appendingPathComponent(".local/share/opencode/auth.json"))
+        try writeBytes(5_120, to: home.appendingPathComponent("Library/Caches/Zed/blob.bin"))
+        try writeBytes(4_096, to: home.appendingPathComponent("Library/Application Support/Cursor/User/globalStorage/rooveterinaryinc.roo-cline/tasks/42/api_conversation_history.json"))
+        try writeBytes(2_048, to: home.appendingPathComponent("Library/Application Support/Code/User/globalStorage/saoudrizwan.claude-dev/checkpoints/9f/HEAD"))
+
+        let scanner = AIToolsScanner(home: home, workspaceRoots: [sites], inspectGitStatus: false)
+        let agents = await scanner.scan().items(for: .codingAgents)
+
+        func item(_ prefix: String) -> AIToolArtifact? { agents.first { $0.title.hasPrefix(prefix) } }
+
+        let repoCache = try XCTUnwrap(item("Aider Repo Map Cache"))
+        XCTAssertEqual(repoCache.category, .cachesAndLogs)
+        XCTAssertTrue(repoCache.isDefaultSelected)
+        XCTAssertEqual(repoCache.url.lastPathComponent, ".aider.tags.cache.v4")
+
+        XCTAssertEqual(item("Aider Model & Help Cache")?.category, .cachesAndLogs)
+        XCTAssertEqual(item("goose CLI & Server Logs")?.category, .cachesAndLogs)
+        XCTAssertEqual(item("OpenCode Logs")?.category, .cachesAndLogs)
+        XCTAssertEqual(item("Zed Cache")?.category, .cachesAndLogs)
+
+        for opt in ["goose Session History", "OpenCode Undo Snapshots", "Roo Code Task History (Cursor)", "Cline Workspace Checkpoints (Code)"] {
+            let found = try XCTUnwrap(item(opt), "Missing \(opt)")
+            XCTAssertEqual(found.category, .memoriesAndHistory)
+            XCTAssertFalse(found.isDefaultSelected, "\(opt) must be opt-in")
+        }
+
+        XCTAssertFalse(agents.contains { $0.url.lastPathComponent == "oauth-keys.env" || $0.url.lastPathComponent == "auth.json" })
+        XCTAssertTrue(AIToolsScanner.protectedFileNames.contains("oauth-keys.env"))
     }
 }
