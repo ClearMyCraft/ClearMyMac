@@ -4,6 +4,13 @@ All notable changes to ClearMyMac are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- **Coding Agents in AI Tools**: Aider, Cline, Roo Code, Zed, Continue, goose and OpenCode. Rebuildable caches and logs (including Aider's per-repo `.aider.tags.cache.v4`) are selected by default; task history, workspace checkpoints, chat sessions and undo snapshots stay opt-in. `oauth-keys.env`, `config.yaml`, `service.json` and `.env` are never touched.
+- **Curated uninstaller footprints**: VS Code (and Insiders, VSCodium), Cursor, JetBrains IDEs, Android Studio, Xcode, Chrome, Brave and Edge caches, Zoom, Microsoft Teams, OBS, DaVinci Resolve, Steam, UTM, Google Drive and Unity Hub now uninstall with the folders that the name and bundle-ID match missed.
+- **User Data & Settings group**: projects, VMs, game libraries, settings and extensions found during an uninstall are listed but never pre-selected, including in bulk uninstall and Trash Sentinel cleanups.
+
 ## [0.2.1] - 2026-12-13
 
 ### Added
