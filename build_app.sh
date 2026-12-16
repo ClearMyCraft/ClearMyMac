@@ -17,8 +17,28 @@ if [ "${UNIVERSAL:-0}" = "1" ]; then
     ARCH_FLAGS=(--arch arm64 --arch x86_64)
 fi
 
-swift build -c "$CONFIG" --disable-sandbox ${ARCH_FLAGS[@]+"${ARCH_FLAGS[@]}"}
-BIN="$(swift build -c "$CONFIG" --disable-sandbox ${ARCH_FLAGS[@]+"${ARCH_FLAGS[@]}"} --show-bin-path)/ClearMyMac"
+# Emit const values for the App Intents types so scripts/extract_appintents_metadata.sh
+# can produce Metadata.appintents (what Xcode's "Extract App Intents Metadata" phase does).
+# APPINTENTS=0 builds without them.
+INTENT_FLAGS=()
+if [ "${APPINTENTS:-1}" = "1" ]; then
+    INTENT_FLAGS=(
+        -Xswiftc -emit-const-values
+        -Xswiftc -Xfrontend -Xswiftc -const-gather-protocols-file
+        -Xswiftc -Xfrontend -Xswiftc "$PWD/scripts/appintents_const_protocols.json"
+    )
+fi
+BUILD_FLAGS=(-c "$CONFIG" --disable-sandbox ${ARCH_FLAGS[@]+"${ARCH_FLAGS[@]}"} ${INTENT_FLAGS[@]+"${INTENT_FLAGS[@]}"})
+
+if ! swift build "${BUILD_FLAGS[@]}"; then
+    if [ ${#INTENT_FLAGS[@]} -eq 0 ]; then exit 1; fi
+    echo "warning: build with App Intents const values failed; retrying without them" >&2
+    INTENT_FLAGS=()
+    BUILD_FLAGS=(-c "$CONFIG" --disable-sandbox ${ARCH_FLAGS[@]+"${ARCH_FLAGS[@]}"})
+    swift build "${BUILD_FLAGS[@]}"
+fi
+BIN_DIR="$(swift build "${BUILD_FLAGS[@]}" --show-bin-path)"
+BIN="$BIN_DIR/ClearMyMac"
 
 mkdir -p build
 # Icon and in-app logo come from Resources/LogoSource.png; rebuild them when it changes.
@@ -44,6 +64,10 @@ cp Resources/MenuBarIcon.svg "$APP/Contents/Resources/MenuBarIcon.svg"
 cp Resources/LogoMark.png "$APP/Contents/Resources/LogoMark.png"
 if [ -d Resources/Localizations ]; then
     cp -R Resources/Localizations/*.lproj "$APP/Contents/Resources/"
+fi
+
+if [ ${#INTENT_FLAGS[@]} -gt 0 ]; then
+    scripts/extract_appintents_metadata.sh "$APP" "$APP/Contents/MacOS/ClearMyMac" "$BIN_DIR" ".build/apple"
 fi
 
 if [ -n "${VERSION:-}" ]; then

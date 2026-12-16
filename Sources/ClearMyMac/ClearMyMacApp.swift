@@ -85,7 +85,7 @@ struct ClearMyMacApp: App {
     @StateObject private var aiTools = AIToolsEngine()
     @StateObject private var busyObserver = BusyStateObserver()
     @StateObject private var statusMonitor = SystemStatusMonitor()
-    @StateObject private var router = AppRouter()
+    @StateObject private var router = AppRouter.shared
     @StateObject private var network = NetworkInfo()
     @ObservedObject private var ignoreStore = IgnoreStore.shared
     @ObservedObject private var localizer = AppLocalizer.shared

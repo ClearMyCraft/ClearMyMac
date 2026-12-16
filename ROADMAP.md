@@ -22,7 +22,7 @@ ClearMyMac is built in public under the [**Clear My Craft**](https://clearmycraf
 - [x] Zero-polling `O_EVTONLY` Trash Sentinel detecting newly trashed `.app` bundles for leftover `~/Library` cleanup
 - [x] Finder Quick Actions & `NSServices` integration ("Inspect in ClearMyMac Space Lens" & "Uninstall with ClearMyMac")
 - [x] Direct Apple Photos Library (`PhotoKit`) burst similarity scanning & on-device `MediaSqueezer` (`ImageIO` + hardware `HEVC`)
-- [ ] Native macOS **Shortcuts** & App Intents support
+- [x] Native macOS **Shortcuts** & App Intents support
 
 ### 4. Global Localization & Accessibility
 - [x] Live 6-language UI localization (`en`, `es`, `de`, `fr`, `ja`, `zh-Hans`) with automatic macOS locale detection & instant override
