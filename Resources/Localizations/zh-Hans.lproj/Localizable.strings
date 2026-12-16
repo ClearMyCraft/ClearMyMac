@@ -205,6 +205,14 @@
 "Launch Agent" = "启动代理";
 "Launch Agents" = "启动代理";
 "User Data & Settings" = "用户数据与设置";
+"Selected" = "已选择";
+"Not selected" = "未选择";
+"Select" = "选择";
+"Deselect" = "取消选择";
+"Folders" = "文件夹";
+"Enclosing Folder" = "上层文件夹";
+"Space Lens map" = "Space Lens 地图";
+"The list beside the map has one row per item." = "地图旁的列表中每个项目占一行。";
 "Launch Daemon" = "守护进程";
 "Launch Daemons" = "守护进程";
 "Leftovers" = "卸载残留";

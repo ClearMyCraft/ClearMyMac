@@ -565,7 +565,7 @@ private struct SnapshotsAndVirtualDisksView: View {
                         .padding(.vertical, 7)
                         .background(RoundedRectangle(cornerRadius: 8).fill(Color.white.opacity(0.04)))
                         .contentShape(Rectangle())
-                        .onTapGesture { engine.toggleSnapshot(snap) }
+                        .accessibleRow(selected: selected) { engine.toggleSnapshot(snap) }
                     }
                 }
             }
@@ -889,7 +889,7 @@ struct StartupItemRow: View {
         .background(HoverHighlight(active: hover, cornerRadius: 8))
         .contentShape(Rectangle())
         .onHover { hover = $0 }
-        .onTapGesture { onToggle() }
+        .accessibleRow(selected: isSelected) { onToggle() }
         .fileContextMenu(url: item.url)
         .opacity(isSelected ? 1 : 0.85)
     }
@@ -959,7 +959,7 @@ private struct ConsumerRow: View {
         .background(HoverHighlight(active: hover, cornerRadius: 8))
         .contentShape(Rectangle())
         .onHover { hover = $0 }
-        .onTapGesture { onToggle() }
+        .accessibleRow(selected: isSelected) { onToggle() }
         .opacity(isSelected ? 1 : 0.85)
     }
 }

@@ -754,7 +754,7 @@ private struct AIArtifactRow: View {
         .padding(.vertical, 10)
         .glassCard(cornerRadius: 10)
         .contentShape(Rectangle())
-        .onTapGesture { engine.toggle(item) }
+        .accessibleRow(selected: isSelected) { engine.toggle(item) }
         .fileContextMenu(url: item.url) { engine.exclude(item) }
     }
 

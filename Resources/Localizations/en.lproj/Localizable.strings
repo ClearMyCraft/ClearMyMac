@@ -205,6 +205,14 @@
 "Launch Agent" = "Launch Agent";
 "Launch Agents" = "Launch Agents";
 "User Data & Settings" = "User Data & Settings";
+"Selected" = "Selected";
+"Not selected" = "Not selected";
+"Select" = "Select";
+"Deselect" = "Deselect";
+"Folders" = "Folders";
+"Enclosing Folder" = "Enclosing Folder";
+"Space Lens map" = "Space Lens map";
+"The list beside the map has one row per item." = "The list beside the map has one row per item.";
 "Launch Daemon" = "Launch Daemon";
 "Launch Daemons" = "Launch Daemons";
 "Leftovers" = "Leftovers";

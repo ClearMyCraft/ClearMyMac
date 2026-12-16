@@ -622,7 +622,7 @@ struct AppRow: View {
             .background(HoverHighlight(active: hover || isSelected, cornerRadius: 10))
             .contentShape(Rectangle())
             .onHover { hover = $0 }
-            .onTapGesture { onToggleExpand() }
+            .accessibleRow(selected: isSelected, toggle: onToggleSelect) { onToggleExpand() }
             .fileContextMenu(url: app.url, onExclude: onExclude)
 
             if isExpanded {
@@ -762,7 +762,7 @@ struct LeftoverRow: View {
         .background(HoverHighlight(active: hover, cornerRadius: 8))
         .contentShape(Rectangle())
         .onHover { hover = $0 }
-        .onTapGesture { onToggle() }
+        .accessibleRow(selected: isSelected) { onToggle() }
         .fileContextMenu(url: leftover.url, onExclude: onExclude)
         .opacity(isSelected ? 1 : 0.88)
     }
@@ -866,7 +866,7 @@ private struct InstallerRow: View {
         .background(HoverHighlight(active: hover || isSelected, cornerRadius: 10))
         .contentShape(Rectangle())
         .onHover { hover = $0 }
-        .onTapGesture { onToggle() }
+        .accessibleRow(selected: isSelected) { onToggle() }
         .fileContextMenu(url: file.url)
         .glassCard(cornerRadius: 10)
     }

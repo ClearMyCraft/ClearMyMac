@@ -9,6 +9,7 @@ struct LensMapView: View {
     @EnvironmentObject private var lens: SpaceLensEngine
     @ObservedObject private var localizer = AppLocalizer.shared
     @State private var showConfirm = false
+    @Namespace private var rotorSpace
 
     var body: some View {
         VStack(spacing: 0) {
@@ -100,6 +101,7 @@ struct LensMapView: View {
                         .padding(.top, 14)
                         .transition(.scale(scale: 0.92).combined(with: .opacity))
                 }
+                ScrollViewReader { proxy in
                 ScrollView {
                     LazyVStack(spacing: 2) {
                         ForEach(lens.visibleChildren) { node in
@@ -110,6 +112,8 @@ struct LensMapView: View {
                                 onToggle: { lens.toggle(node) },
                                 onOpen: { lens.open(node) }
                             )
+                            .id(node.id)
+                            .accessibilityRotorEntry(id: node.id, in: rotorSpace)
                         }
                         if let current = lens.currentNode, current.looseFileCount > 0 {
                             looseRow(current)
@@ -124,8 +128,33 @@ struct LensMapView: View {
                     .padding(.trailing, 20)
                     .padding(.vertical, 10)
                 }
+                // VoiceOver rotors: jump straight to sub-folders or to what is already
+                // selected, largest first, without swiping through every row.
+                .accessibilityRotor(Text(verbatim: localizer.tr("Folders"))) {
+                    ForEach(lens.visibleChildren.filter(\.isFolder)) { node in
+                        AccessibilityRotorEntry(Text(verbatim: "\(node.name), \(Theme.byteString(node.size))"), id: node.id, in: rotorSpace) {
+                            proxy.scrollTo(node.id)
+                        }
+                    }
+                }
+                .accessibilityRotor(Text(verbatim: localizer.tr("Selected"))) {
+                    ForEach(lens.visibleChildren.filter { lens.selection.contains($0.id) }) { node in
+                        AccessibilityRotorEntry(Text(verbatim: "\(node.name), \(Theme.byteString(node.size))"), id: node.id, in: rotorSpace) {
+                            proxy.scrollTo(node.id)
+                        }
+                    }
+                }
+                }
             }
             .animation(.spring(response: 0.45, dampingFraction: 0.85), value: lens.currentNode?.id)
+            .background {
+                // Keyboard-only traversal: ⌘↑ goes to the enclosing folder, as in Finder.
+                Button(localizer.tr("Enclosing Folder")) { lens.goUp() }
+                    .keyboardShortcut(.upArrow, modifiers: .command)
+                    .disabled(lens.path.count <= 1)
+                    .opacity(0)
+                    .accessibilityHidden(true)
+            }
         }
     }
 
@@ -253,6 +282,7 @@ private struct LensSunburst: View {
     @State private var hovered: Int?
     @State private var hoverCenter = false
     @State private var appeared = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ObservedObject private var localizer = AppLocalizer.shared
 
     init(node: SpaceLensNode, canGoUp: Bool, onOpen: @escaping (SpaceLensNode) -> Void, onUp: @escaping () -> Void) {
@@ -371,7 +401,18 @@ private struct LensSunburst: View {
             }
         }
         .onAppear {
-            withAnimation(.spring(response: 0.7, dampingFraction: 0.85)) { appeared = true }
+            if reduceMotion {
+                appeared = true
+            } else {
+                withAnimation(.spring(response: 0.7, dampingFraction: 0.85)) { appeared = true }
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: localizer.tr("Space Lens map")))
+        .accessibilityValue(Text(verbatim: "\(node.name), \(Theme.byteString(node.size))"))
+        .accessibilityHint(Text(verbatim: localizer.tr("The list beside the map has one row per item.")))
+        .accessibilityAction(named: Text(verbatim: localizer.tr("Enclosing Folder"))) {
+            if canGoUp { onUp() }
         }
     }
 
@@ -516,7 +557,7 @@ private struct LargeFileRow: View {
         .background(HoverHighlight(active: hover, cornerRadius: 10))
         .contentShape(Rectangle())
         .onHover { hover = $0 }
-        .onTapGesture { onToggle() }
+        .accessibleRow(selected: isSelected) { onToggle() }
         .opacity(isSelected ? 1 : 0.92)
     }
 

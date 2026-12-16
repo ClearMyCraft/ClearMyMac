@@ -27,7 +27,7 @@ ClearMyMac is built in public under the [**Clear My Craft**](https://clearmycraf
 ### 4. Global Localization & Accessibility
 - [x] Live 6-language UI localization (`en`, `es`, `de`, `fr`, `ja`, `zh-Hans`) with automatic macOS locale detection & instant override
 - [ ] Expand community translations to additional RTL and European/Indic locales
-- [ ] Comprehensive VoiceOver rotor labels, keyboard-only traversal across Space Lens trees, and Reduced Motion / Increase Contrast audits
+- [x] Comprehensive VoiceOver rotor labels, keyboard-only traversal across Space Lens trees, and Reduced Motion / Increase Contrast audits
 
 ---
 

@@ -119,7 +119,7 @@ struct LensRow: View {
         .background(HoverHighlight(active: hover, cornerRadius: 8))
         .contentShape(Rectangle())
         .onHover { hover = $0 }
-        .onTapGesture { onOpen() }
+        .accessibleRow(selected: isSelected, toggle: onToggle) { onOpen() }
         .fileContextMenu(url: node.url)
         .opacity(isSelected ? 1 : 0.94)
     }

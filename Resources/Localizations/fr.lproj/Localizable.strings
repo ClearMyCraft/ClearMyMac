@@ -205,6 +205,14 @@
 "Launch Agent" = "Agent Launch";
 "Launch Agents" = "Agents Launch";
 "User Data & Settings" = "Données et réglages utilisateur";
+"Selected" = "Sélectionné";
+"Not selected" = "Non sélectionné";
+"Select" = "Sélectionner";
+"Deselect" = "Désélectionner";
+"Folders" = "Dossiers";
+"Enclosing Folder" = "Dossier parent";
+"Space Lens map" = "Carte Space Lens";
+"The list beside the map has one row per item." = "La liste à côté de la carte contient une ligne par élément.";
 "Launch Daemon" = "Démon Launch";
 "Launch Daemons" = "Démons Launch";
 "Leftovers" = "Résidus";

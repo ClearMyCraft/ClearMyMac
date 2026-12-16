@@ -205,6 +205,14 @@
 "Launch Agent" = "Launchエージェント";
 "Launch Agents" = "Launchエージェント";
 "User Data & Settings" = "ユーザーデータと設定";
+"Selected" = "選択済み";
+"Not selected" = "未選択";
+"Select" = "選択";
+"Deselect" = "選択解除";
+"Folders" = "フォルダ";
+"Enclosing Folder" = "親フォルダ";
+"Space Lens map" = "Space Lens マップ";
+"The list beside the map has one row per item." = "マップの横のリストには項目ごとに1行あります。";
 "Launch Daemon" = "Launchデーモン";
 "Launch Daemons" = "Launchデーモン";
 "Leftovers" = "残存ファイル";

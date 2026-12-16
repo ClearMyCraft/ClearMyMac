@@ -205,6 +205,14 @@
 "Launch Agent" = "Launch-Agent";
 "Launch Agents" = "Launch-Agenten";
 "User Data & Settings" = "Benutzerdaten & Einstellungen";
+"Selected" = "Ausgewählt";
+"Not selected" = "Nicht ausgewählt";
+"Select" = "Auswählen";
+"Deselect" = "Auswahl aufheben";
+"Folders" = "Ordner";
+"Enclosing Folder" = "Übergeordneter Ordner";
+"Space Lens map" = "Space-Lens-Karte";
+"The list beside the map has one row per item." = "Die Liste neben der Karte hat eine Zeile pro Objekt.";
 "Launch Daemon" = "Launch-Daemon";
 "Launch Daemons" = "Launch-Daemons";
 "Leftovers" = "Programmreste";

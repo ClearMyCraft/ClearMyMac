@@ -747,7 +747,7 @@ struct ProtectionBrowserView: View {
                 .padding(.vertical, 10)
                 .glassCard(cornerRadius: 10)
                 .contentShape(Rectangle())
-                .onTapGesture {
+                .accessibleRow(selected: finding.canMoveToTrash ? isSelected : nil) {
                     if finding.canMoveToTrash { engine.togglePersistence(finding) }
                 }
             }
@@ -897,7 +897,7 @@ private struct PushPermissionRow: View {
         .background(HoverHighlight(active: hover, cornerRadius: 10))
         .contentShape(Rectangle())
         .onHover { hover = $0 }
-        .onTapGesture { onToggle() }
+        .accessibleRow(selected: isSelected) { onToggle() }
         .fileContextMenu(url: item.storeURL)
     }
 }
@@ -1173,7 +1173,7 @@ private struct TraceRow: View {
         .padding(.horizontal, 14)
         .padding(.vertical, 5)
         .contentShape(Rectangle())
-        .onTapGesture { onToggle() }
+        .accessibleRow(selected: isSelected) { onToggle() }
         .fileContextMenu(url: trace.url)
     }
 }
@@ -1227,7 +1227,7 @@ private struct ExtensionRow: View {
         .background(HoverHighlight(active: hover, cornerRadius: 8))
         .contentShape(Rectangle())
         .onHover { hover = $0 }
-        .onTapGesture { onToggle() }
+        .accessibleRow(selected: isSelected) { onToggle() }
         .fileContextMenu(url: item.directory)
         .opacity(isSelected ? 1 : 0.88)
         .disabledIf(item.browser == .safari)

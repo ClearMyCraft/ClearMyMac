@@ -133,6 +133,7 @@ struct GlassCard: ViewModifier {
     @Environment(\.activeSection) private var activeSection
     private var glow: Color { glowOverride ?? activeSection.glow }
     @State private var hover = false
+    @Environment(\.colorSchemeContrast) private var contrast
 
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
@@ -141,7 +142,9 @@ struct GlassCard: ViewModifier {
             .background {
                 ZStack {
                     shape.fill(LinearGradient(
-                        colors: [Color.white.opacity(0.115), Color.white.opacity(0.048)],
+                        colors: contrast == .increased
+                            ? [Color.black.opacity(0.42), Color.black.opacity(0.36)]
+                            : [Color.white.opacity(0.115), Color.white.opacity(0.048)],
                         startPoint: .top,
                         endPoint: .bottom
                     ))
@@ -157,8 +160,10 @@ struct GlassCard: ViewModifier {
             .overlay {
                 shape
                     .strokeBorder(
-                        hover ? AnyShapeStyle(glow.opacity(0.55)) : AnyShapeStyle(Theme.glassStroke),
-                        lineWidth: 1
+                        contrast == .increased
+                            ? AnyShapeStyle(hover ? glow : Color.white.opacity(0.7))
+                            : (hover ? AnyShapeStyle(glow.opacity(0.55)) : AnyShapeStyle(Theme.glassStroke)),
+                        lineWidth: contrast == .increased ? 1.5 : 1
                     )
                     .allowsHitTesting(false)
             }
@@ -170,13 +175,14 @@ struct GlassCard: ViewModifier {
 struct EntranceModifier: ViewModifier {
     let delay: Double
     @State private var shown = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
         content
             .opacity(shown ? 1 : 0)
-            .offset(y: shown ? 0 : 9)
+            .offset(y: shown || reduceMotion ? 0 : 9)
             .onAppear {
-                if DemoMode.snapshotPath != nil {
+                if DemoMode.snapshotPath != nil || reduceMotion {
                     shown = true
                     return
                 }
@@ -761,11 +767,14 @@ struct SuccessBadge: View {
     @Environment(\.activeSection) private var section
     @State private var pop = false
     @State private var burstStart = Date()
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         ZStack {
-            SparkleHaloBurst(start: burstStart, palette: section.palette.colors)
-                .frame(width: size * 2.6, height: size * 2.6)
+            if !reduceMotion {
+                SparkleHaloBurst(start: burstStart, palette: section.palette.colors)
+                    .frame(width: size * 2.6, height: size * 2.6)
+            }
             Circle()
                 .fill(section.gradient)
                 .frame(width: size, height: size)
@@ -790,7 +799,11 @@ struct SuccessBadge: View {
         .opacity(pop ? 1 : 0)
         .onAppear {
             burstStart = Date()
-            withAnimation(.spring(response: 0.50, dampingFraction: 0.62)) { pop = true }
+            if reduceMotion {
+                pop = true
+            } else {
+                withAnimation(.spring(response: 0.50, dampingFraction: 0.62)) { pop = true }
+            }
         }
     }
 }
@@ -885,6 +898,9 @@ struct GlassCheck: View {
     var size: CGFloat = 20
     var rounded = true
     @Environment(\.activeSection) private var section
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorSchemeContrast) private var contrast
+    private var highContrast: Bool { contrast == .increased }
 
     private var shape: RoundedRectangle {
         RoundedRectangle(cornerRadius: rounded ? size / 2 : size * 0.28, style: .continuous)
@@ -895,7 +911,10 @@ struct GlassCheck: View {
             shape
                 .fill(isOn ? AnyShapeStyle(section.buttonGradient) : AnyShapeStyle(Color.white.opacity(0.09)))
             shape
-                .strokeBorder(isOn ? Color.white.opacity(0.75) : Color.white.opacity(0.55), lineWidth: isOn ? 1 : 1.4)
+                .strokeBorder(
+                    isOn ? Color.white.opacity(highContrast ? 1 : 0.75) : Color.white.opacity(highContrast ? 0.95 : 0.55),
+                    lineWidth: isOn ? (highContrast ? 1.6 : 1) : (highContrast ? 2 : 1.4)
+                )
             if isOn {
                 Image(systemName: "checkmark")
                     .font(.system(size: size * 0.52, weight: .bold))
@@ -905,7 +924,9 @@ struct GlassCheck: View {
         }
         .frame(width: size, height: size)
         .shadow(color: isOn ? section.glow.opacity(0.50) : .clear, radius: isOn ? 5 : 0)
-        .animation(.spring(response: 0.24, dampingFraction: 0.65), value: isOn)
+        .animation(reduceMotion ? nil : .spring(response: 0.24, dampingFraction: 0.65), value: isOn)
+        // The owning row / toggle announces the checked state; the glyph itself is decorative.
+        .accessibilityHidden(true)
     }
 }
 
@@ -921,6 +942,8 @@ struct GlassCheckboxToggleStyle: ToggleStyle {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityAddTraits(.isToggle)
+        .accessibilityValue(Text(verbatim: AppLocalizer.shared.tr(configuration.isOn ? "Selected" : "Not selected")))
     }
 }
 
