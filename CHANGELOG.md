@@ -6,6 +6,12 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+- **Coding Agents in AI Tools**: Added Aider, Cline, Roo Code, Zed, Continue, goose, and OpenCode. Rebuildable caches and logs are selected by default while task history, workspace checkpoints, chat sessions, and undo snapshots remain opt-in (credentials and config files are never touched).
+- **Curated app uninstaller footprints**: Added footprints for VS Code (and Insiders, VSCodium), Cursor, JetBrains IDEs, Android Studio, Xcode, Chrome/Brave/Edge caches, Zoom, Teams, OBS, DaVinci Resolve, Steam, UTM, Google Drive, and Unity Hub, with a separate opt-in **User Data & Settings** group that is never pre-selected.
+- **Shortcuts & App Intents**: Added three read-only actions (*Preview Reclaimable Space*, *Get Free Disk Space*, and *Open ClearMyMac Tool*) for Shortcuts, Spotlight, and Siri, with App Intents metadata extraction wired into `build_app.sh`.
+- **Accessibility pass**: Improved VoiceOver labels and traits across all result rows, full keyboard navigation (Space/Return/focus ring), Space Lens rotors and `⌘↑`, Reduce Motion support, and Increase Contrast styling.
+
 ## [0.2.2] - 2026-12-18
 
 ### Changed

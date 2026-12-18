@@ -5,6 +5,7 @@
 "A downloaded macOS Software Update installer is sitting in /Library/Updates." = "A downloaded macOS Software Update installer is sitting in /Library/Updates.";
 "A restart may help" = "A restart may help";
 "AI Editors" = "AI Editors";
+"Coding Agents" = "Coding Agents";
 "AI Tools" = "AI Tools";
 "AI Tools & Worktrees" = "AI Tools & Worktrees";
 "Active" = "Active";
@@ -203,6 +204,15 @@
 "Large, old, and duplicate files in your home folders" = "Large, old, and duplicate files in your home folders";
 "Launch Agent" = "Launch Agent";
 "Launch Agents" = "Launch Agents";
+"User Data & Settings" = "User Data & Settings";
+"Selected" = "Selected";
+"Not selected" = "Not selected";
+"Select" = "Select";
+"Deselect" = "Deselect";
+"Folders" = "Folders";
+"Enclosing Folder" = "Enclosing Folder";
+"Space Lens map" = "Space Lens map";
+"The list beside the map has one row per item." = "The list beside the map has one row per item.";
 "Launch Daemon" = "Launch Daemon";
 "Launch Daemons" = "Launch Daemons";
 "Leftovers" = "Leftovers";

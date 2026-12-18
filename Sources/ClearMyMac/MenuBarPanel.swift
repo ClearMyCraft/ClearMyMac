@@ -5,6 +5,8 @@ import ToolkitScanning
 /// Shared navigation so the menu bar panel can open the main window on a section.
 @MainActor
 final class AppRouter: ObservableObject {
+    /// One router for the window, the menu bar panel and Shortcuts (App Intents).
+    static let shared = AppRouter()
     @Published var section: Section = DemoMode.initialSection ?? .smartCare
 }
 

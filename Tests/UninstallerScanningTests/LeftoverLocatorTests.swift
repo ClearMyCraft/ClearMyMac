@@ -145,4 +145,58 @@ final class LeftoverLocatorTests: XCTestCase {
         XCTAssertEqual(allTargets.count, 4)
         XCTAssertEqual(allTargets.map(\.bytes).reduce(0, +), 115)
     }
+
+    func testKnownFootprintsAddVersionedFoldersAndKeepUserDataUnselected() async throws {
+        let fm = FileManager.default
+        let home = fm.temporaryDirectory.appendingPathComponent("footprint-\(UUID().uuidString)")
+        defer { try? fm.removeItem(at: home) }
+        let library = home.appendingPathComponent("Library")
+        func write(_ rel: String, _ bytes: Int = 2_048) throws {
+            let url = home.appendingPathComponent(rel)
+            try fm.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data(repeating: 7, count: bytes).write(to: url)
+        }
+
+        // PyCharm Professional must not claim the Community Edition's folders
+        try write("Library/Caches/JetBrains/PyCharm2025.1/index.bin", 8_192)
+        try write("Library/Caches/JetBrains/PyCharmCE2025.1/index.bin", 8_192)
+        try write("Library/Logs/JetBrains/PyCharm2025.1/idea.log")
+        try write("Library/Application Support/JetBrains/PyCharm2025.1/options/ide.xml")
+        try write("Library/Application Support/JetBrains/WebStorm2025.1/options/ide.xml")
+
+        let pycharm = InstalledApplication(
+            url: URL(fileURLWithPath: "/Applications/PyCharm.app"), name: "PyCharm",
+            bundleID: "com.jetbrains.pycharm", version: "2025.1", bytes: 1, isSystem: false, lastOpened: nil
+        )
+        let groups = await LeftoverLocator().relatedFiles(for: pycharm, libraryRoot: library, homeRoot: home)
+        let paths = groups.flatMap { $0.items.map(\.url.path) }
+        XCTAssertTrue(paths.contains { $0.hasSuffix("Caches/JetBrains/PyCharm2025.1") })
+        XCTAssertTrue(paths.contains { $0.hasSuffix("Logs/JetBrains/PyCharm2025.1") })
+        XCTAssertFalse(paths.contains { $0.contains("PyCharmCE") || $0.contains("WebStorm") })
+
+        let userData = try XCTUnwrap(groups.first { $0.kind == .userData })
+        XCTAssertEqual(userData.items.map(\.url.lastPathComponent), ["PyCharm2025.1"])
+        XCTAssertFalse(AppFileKind.userData.isSelectedByDefault)
+        XCTAssertTrue(AppFileKind.caches.isSelectedByDefault)
+    }
+
+    func testFootprintReclassifiesNameMatchedVMLibraryAsUserData() async throws {
+        let fm = FileManager.default
+        let home = fm.temporaryDirectory.appendingPathComponent("footprint-\(UUID().uuidString)")
+        defer { try? fm.removeItem(at: home) }
+        let container = home.appendingPathComponent("Library/Containers/com.utmapp.UTM/Data/Documents/Linux.utm")
+        try fm.createDirectory(at: container, withIntermediateDirectories: true)
+        try Data(repeating: 1, count: 16_384).write(to: container.appendingPathComponent("disk.qcow2"))
+
+        let utm = InstalledApplication(
+            url: URL(fileURLWithPath: "/Applications/UTM.app"), name: "UTM",
+            bundleID: "com.utmapp.UTM", version: "4.6", bytes: 1, isSystem: false, lastOpened: nil
+        )
+        let groups = await LeftoverLocator().relatedFiles(
+            for: utm, libraryRoot: home.appendingPathComponent("Library"), homeRoot: home
+        )
+        XCTAssertNil(groups.first { $0.kind == .containers }, "VM library must not stay in a default-selected group")
+        let userData = try XCTUnwrap(groups.first { $0.kind == .userData })
+        XCTAssertEqual(userData.items.first?.url.lastPathComponent, "com.utmapp.UTM")
+    }
 }

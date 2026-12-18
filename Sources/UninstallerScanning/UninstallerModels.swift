@@ -62,7 +62,13 @@ public enum AppFileKind: String, CaseIterable, Sendable {
     case launchAgents = "Launch Agents"
     case launchDaemons = "Launch Daemons"
     case privacy = "Privacy Files"
+    /// Projects, libraries, VMs, settings and extensions the user may want to keep.
+    /// Surfaced for a complete uninstall but never selected by default.
+    case userData = "User Data & Settings"
     case other = "Other Files"
+
+    /// Every kind except `.userData` is pre-selected when an uninstall plan is built.
+    public var isSelectedByDefault: Bool { self != .userData }
 
     public var searchDirectories: [String] {
         switch self {
@@ -76,7 +82,7 @@ public enum AppFileKind: String, CaseIterable, Sendable {
         case .launchAgents: return ["LaunchAgents"]
         case .launchDaemons: return ["LaunchDaemons"]
         case .privacy: return ["WebKit", "Cookies", "HTTPStorages", "Suggestions"]
-        case .other: return []
+        case .userData, .other: return []
         }
     }
 }

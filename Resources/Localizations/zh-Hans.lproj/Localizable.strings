@@ -5,6 +5,7 @@
 "A downloaded macOS Software Update installer is sitting in /Library/Updates." = "/Library/Updates 中存放着已下载但尚未安装的 macOS 系统更新包。";
 "A restart may help" = "建议重启以释放系统资源";
 "AI Editors" = "AI 编辑器";
+"Coding Agents" = "编程智能体";
 "AI Tools" = "AI 工具";
 "AI Tools & Worktrees" = "AI 工具与工作树";
 "Active" = "活跃";
@@ -203,6 +204,15 @@
 "Large, old, and duplicate files in your home folders" = "主目录中的大文件、旧文件、重复项与开发构建目录";
 "Launch Agent" = "启动代理";
 "Launch Agents" = "启动代理";
+"User Data & Settings" = "用户数据与设置";
+"Selected" = "已选择";
+"Not selected" = "未选择";
+"Select" = "选择";
+"Deselect" = "取消选择";
+"Folders" = "文件夹";
+"Enclosing Folder" = "上层文件夹";
+"Space Lens map" = "Space Lens 地图";
+"The list beside the map has one row per item." = "地图旁的列表中每个项目占一行。";
 "Launch Daemon" = "守护进程";
 "Launch Daemons" = "守护进程";
 "Leftovers" = "卸载残留";

@@ -500,7 +500,7 @@ struct ItemRow: View {
         .background(HoverHighlight(active: hover, cornerRadius: 8))
         .contentShape(Rectangle())
         .onHover { hover = $0 }
-        .onTapGesture { onToggle() }
+        .accessibleRow(selected: item.isSelected) { onToggle() }
         .fileContextMenu(url: item.path, onExclude: onExclude)
     }
 }

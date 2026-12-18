@@ -258,7 +258,7 @@ final class TrashSentinel: ObservableObject {
                     lastOpened: nil
                 )
                 let groups = await LeftoverLocator().relatedFiles(for: synthetic)
-                return groups.flatMap { group in
+                return groups.filter(\.kind.isSelectedByDefault).flatMap { group in
                     group.items.filter { !$0.isBundle }.map { file in
                         Leftover(url: file.url, bundleID: bundleID ?? appName, name: appName, bytes: file.bytes)
                     }

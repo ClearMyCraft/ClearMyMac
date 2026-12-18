@@ -528,12 +528,20 @@ enum DemoData {
         func file(_ folder: String, _ name: String, _ bytes: Int64) -> AppFile {
             AppFile(url: url("~/Library/\(folder)/\(name)"), bytes: bytes, isBundle: false)
         }
-        return UninstallPlan(app: app, groups: [
+        var groups = [
             AppFileGroup(kind: .appSupport, items: [file("Application Support", app.name, app.bytes / 7)]),
             AppFileGroup(kind: .caches, items: [file("Caches", id, app.bytes / 13)]),
             AppFileGroup(kind: .preferences, items: [file("Preferences", "\(id).plist", 46 * KB)]),
             AppFileGroup(kind: .savedState, items: [file("Saved Application State", "\(id).savedState", 212 * KB)]),
-        ])
+        ]
+        if id == "com.microsoft.VSCode" {
+            // Curated footprint demo: settings & extensions are listed but left unselected.
+            groups.append(AppFileGroup(kind: .userData, items: [
+                file("Application Support/Code", "User", 184 * MB),
+                AppFile(url: url("~/.vscode"), bytes: gb(1.08), isBundle: false),
+            ]))
+        }
+        return UninstallPlan(app: app, groups: groups)
     }
 
     static var leftovers: [Leftover] {
@@ -1194,6 +1202,26 @@ enum DemoData {
                 url: url("~/.grok/cache"),
                 bytes: 164 * MB,
                 modified: daysAgo(1.5),
+                cleanChildrenOnly: true
+            ),
+            AIToolArtifact(
+                provider: .codingAgents,
+                category: .cachesAndLogs,
+                title: "Aider Repo Map Cache · weather-app",
+                subtitle: "Rebuilt on next aider run · ~/Sites/weather-app/.aider.tags.cache.v4",
+                url: url("~/Sites/weather-app/.aider.tags.cache.v4"),
+                bytes: 212 * MB,
+                modified: daysAgo(4.0),
+                cleanChildrenOnly: false
+            ),
+            AIToolArtifact(
+                provider: .codingAgents,
+                category: .memoriesAndHistory,
+                title: "Cline Workspace Checkpoints (Code)",
+                subtitle: "Shadow git repos used to restore past edits (opt-in)",
+                url: url("~/Library/Application Support/Code/User/globalStorage/saoudrizwan.claude-dev/checkpoints"),
+                bytes: gb(1.37),
+                modified: daysAgo(2.0),
                 cleanChildrenOnly: true
             ),
 

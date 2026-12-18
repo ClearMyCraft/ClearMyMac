@@ -8,6 +8,7 @@ public enum AIProvider: String, CaseIterable, Sendable, Identifiable {
     case grok = "xAI Grok"
     case editors = "Cursor, Windsurf & Copilot"
     case localModels = "Ollama, LM Studio & HF"
+    case codingAgents = "Aider, Cline, Roo, Zed, Continue, goose & OpenCode"
 
     public var id: String { rawValue }
 
@@ -19,6 +20,7 @@ public enum AIProvider: String, CaseIterable, Sendable, Identifiable {
         case .grok: return "Grok"
         case .editors: return "AI Editors"
         case .localModels: return "Local LLMs"
+        case .codingAgents: return "Coding Agents"
         }
     }
 
@@ -30,6 +32,7 @@ public enum AIProvider: String, CaseIterable, Sendable, Identifiable {
         case .grok: return "bolt.horizontal.circle.fill"
         case .editors: return "chevron.left.forwardslash.chevron.right"
         case .localModels: return "cpu.fill"
+        case .codingAgents: return "terminal.fill"
         }
     }
 }
@@ -193,6 +196,13 @@ public struct AIToolsScanner: Sendable {
         "known_marketplaces.json",
         "Cookies",
         "Cookies-journal",
+        // Coding-agent credentials & configs (Aider, Continue, goose, OpenCode)
+        "oauth-keys.env",
+        ".aider.conf.yml",
+        "config.yaml",
+        "config.yml",
+        "service.json",
+        ".env",
     ]
 
     public init(
@@ -421,7 +431,69 @@ public struct AIToolsScanner: Sendable {
              title: "Ollama Local LLM Weights", subtitle: "Pulled Ollama models in ~/.ollama/models (opt-in)", cleanChildrenOnly: true),
         Spec(provider: .localModels, category: .modelWeights, relativePath: ".lmstudio/models",
              title: "LM Studio GGUF / MLX Models", subtitle: "Downloaded models in ~/.lmstudio/models (opt-in)", cleanChildrenOnly: true),
-    ]
+
+        // MARK: 7. CLI & IDE Coding Agents (Aider, Continue, goose, OpenCode, Zed)
+        Spec(provider: .codingAgents, category: .cachesAndLogs, relativePath: ".aider/caches",
+             title: "Aider Model & Help Cache", subtitle: "~/.aider/caches model lists & help index (keeps oauth-keys.env)", cleanChildrenOnly: true),
+        Spec(provider: .codingAgents, category: .memoriesAndHistory, relativePath: ".aider.chat.history.md",
+             title: "Aider Home Chat Transcript", subtitle: "~/.aider.chat.history.md Markdown chat log (opt-in)", cleanChildrenOnly: false),
+        Spec(provider: .codingAgents, category: .memoriesAndHistory, relativePath: ".aider.input.history",
+             title: "Aider Home Prompt History", subtitle: "~/.aider.input.history past prompts (opt-in)", cleanChildrenOnly: false),
+        Spec(provider: .codingAgents, category: .cachesAndLogs, relativePath: ".continue/index",
+             title: "Continue Codebase Index", subtitle: "Local embeddings rebuilt on next index (keeps config.yaml)", cleanChildrenOnly: true),
+        Spec(provider: .codingAgents, category: .cachesAndLogs, relativePath: ".continue/logs",
+             title: "Continue Logs", subtitle: "~/.continue/logs diagnostic logs", cleanChildrenOnly: true),
+        Spec(provider: .codingAgents, category: .cachesAndLogs, relativePath: ".continue/dev_data",
+             title: "Continue Development Data", subtitle: "Local JSONL usage events in ~/.continue/dev_data", cleanChildrenOnly: true),
+        Spec(provider: .codingAgents, category: .memoriesAndHistory, relativePath: ".continue/sessions",
+             title: "Continue Chat Sessions", subtitle: "Saved chat sessions in ~/.continue/sessions (opt-in)", cleanChildrenOnly: true),
+        Spec(provider: .codingAgents, category: .cachesAndLogs, relativePath: ".local/state/goose/logs",
+             title: "goose CLI & Server Logs", subtitle: "~/.local/state/goose/logs (keeps ~/.config/goose)", cleanChildrenOnly: true),
+        Spec(provider: .codingAgents, category: .cachesAndLogs, relativePath: "Library/Application Support/Goose/logs",
+             title: "goose Desktop Logs", subtitle: "goose desktop app log files", cleanChildrenOnly: true),
+        Spec(provider: .codingAgents, category: .memoriesAndHistory, relativePath: ".local/share/goose/sessions",
+             title: "goose Session History", subtitle: "Saved goose sessions database (opt-in; quit goose first)", cleanChildrenOnly: true),
+        Spec(provider: .codingAgents, category: .cachesAndLogs, relativePath: ".local/share/opencode/log",
+             title: "OpenCode Logs", subtitle: "~/.local/share/opencode/log server logs & profiles", cleanChildrenOnly: true),
+        Spec(provider: .codingAgents, category: .cachesAndLogs, relativePath: ".cache/opencode",
+             title: "OpenCode Package Cache", subtitle: "~/.cache/opencode provider & plugin packages", cleanChildrenOnly: true),
+        Spec(provider: .codingAgents, category: .memoriesAndHistory, relativePath: ".local/share/opencode/snapshot",
+             title: "OpenCode Undo Snapshots", subtitle: "Git snapshots used for /undo (opt-in; keeps opencode.db & auth.json)", cleanChildrenOnly: true),
+        Spec(provider: .codingAgents, category: .memoriesAndHistory, relativePath: ".local/share/opencode/storage",
+             title: "OpenCode Legacy Session Storage", subtitle: "Pre-database JSON sessions & diffs (opt-in)", cleanChildrenOnly: true),
+        Spec(provider: .codingAgents, category: .cachesAndLogs, relativePath: "Library/Caches/Zed",
+             title: "Zed Cache", subtitle: "~/Library/Caches/Zed rebuilt automatically", cleanChildrenOnly: true),
+        Spec(provider: .codingAgents, category: .cachesAndLogs, relativePath: "Library/Caches/dev.zed.Zed",
+             title: "Zed Bundle Cache", subtitle: "URL & updater cache for Zed", cleanChildrenOnly: true),
+        Spec(provider: .codingAgents, category: .cachesAndLogs, relativePath: "Library/Logs/Zed",
+             title: "Zed Logs", subtitle: "~/Library/Logs/Zed diagnostic logs", cleanChildrenOnly: true),
+        Spec(provider: .codingAgents, category: .memoriesAndHistory, relativePath: ".config/zed/conversations",
+             title: "Zed AI Saved Conversations", subtitle: "Text-thread conversations in ~/.config/zed/conversations (opt-in)", cleanChildrenOnly: true),
+    ] + AIToolsScanner.vscodeAgentSpecs
+
+    /// Cline and Roo Code store per-task transcripts and git checkpoints inside each VS Code-family host's globalStorage.
+    private static let vscodeAgentSpecs: [Spec] = {
+        let hosts = ["Code", "Code - Insiders", "VSCodium", "Cursor", "Windsurf"]
+        let agents: [(id: String, name: String)] = [
+            ("saoudrizwan.claude-dev", "Cline"),
+            ("rooveterinaryinc.roo-cline", "Roo Code"),
+        ]
+        var out: [Spec] = []
+        for host in hosts {
+            for agent in agents {
+                let base = "Library/Application Support/\(host)/User/globalStorage/\(agent.id)"
+                out.append(Spec(provider: .codingAgents, category: .cachesAndLogs, relativePath: "\(base)/cache",
+                                title: "\(agent.name) Model Cache (\(host))", subtitle: "Cached provider model lists, refreshed automatically", cleanChildrenOnly: true))
+                out.append(Spec(provider: .codingAgents, category: .memoriesAndHistory, relativePath: "\(base)/tasks",
+                                title: "\(agent.name) Task History (\(host))", subtitle: "Saved task transcripts & per-task checkpoints (opt-in)", cleanChildrenOnly: true))
+                out.append(Spec(provider: .codingAgents, category: .memoriesAndHistory, relativePath: "\(base)/checkpoints",
+                                title: "\(agent.name) Workspace Checkpoints (\(host))", subtitle: "Shadow git repos used to restore past edits (opt-in)", cleanChildrenOnly: true))
+            }
+        }
+        out.append(Spec(provider: .codingAgents, category: .memoriesAndHistory, relativePath: ".cline/data/tasks",
+                        title: "Cline CLI Task History", subtitle: "~/.cline/data/tasks transcripts (opt-in)", cleanChildrenOnly: true))
+        return out
+    }()
 
     public func scan(sink: ProgressSink? = nil) async -> AIToolsScanResults {
         let links = HardLinkRegistry()
@@ -433,8 +505,9 @@ public struct AIToolsScanner: Sendable {
         async let claudeProjectArtifacts = scanClaudeProjects(links: links, concurrency: concurrency)
         async let geminiArtifacts = scanInactiveGeminiBrainArtifacts(links: links)
         async let worktreeArtifacts = scanWorktrees(links: links, concurrency: concurrency)
+        async let aiderArtifacts = scanAiderRepoMapCaches(links: links)
 
-        let (sItems, cItems, gItems, wItems) = await (specArtifacts, claudeProjectArtifacts, geminiArtifacts, worktreeArtifacts)
+        let (sItems, cItems, gItems, wItems, aItems) = await (specArtifacts, claudeProjectArtifacts, geminiArtifacts, worktreeArtifacts, aiderArtifacts)
 
         var found: [AIToolArtifact] = []
         var seenIDs = Set<String>()
@@ -451,6 +524,7 @@ public struct AIToolsScanner: Sendable {
         for item in cItems { record(item) }
         for item in gItems { record(item) }
         for item in wItems { record(item) }
+        for item in aItems { record(item) }
 
         await sink?.report(1.0, "Done")
         return AIToolsScanResults(artifacts: found)
@@ -803,6 +877,32 @@ public struct AIToolsScanner: Sendable {
         }
     }
 
+    // MARK: - Aider Per-Repository Repo-Map Caches
+
+    /// Aider writes a SQLite repo-map cache (`.aider.tags.cache.v4`) into every git root it runs in.
+    /// It is rebuilt on the next aider run, so it is a safe default-selected cache.
+    private func scanAiderRepoMapCaches(links: HardLinkRegistry) async -> [AIToolArtifact] {
+        var found: [AIToolArtifact] = []
+        for repo in discoverGitRepositories(in: workspaceRoots) {
+            if Task.isCancelled { break }
+            let cache = repo.appendingPathComponent(".aider.tags.cache.v4", isDirectory: true)
+            guard Self.isRealDirectory(cache),
+                  let attrs = Self.safeAttributes(of: cache, links: links),
+                  attrs.size > 0 else { continue }
+            found.append(AIToolArtifact(
+                provider: .codingAgents,
+                category: .cachesAndLogs,
+                title: "Aider Repo Map Cache · \(repo.lastPathComponent)",
+                subtitle: "Rebuilt on next aider run · \(cache.path)",
+                url: cache,
+                bytes: attrs.size,
+                modified: attrs.modified,
+                cleanChildrenOnly: false
+            ))
+        }
+        return found
+    }
+
     private func discoverGitRepositories(in roots: [URL]) -> [URL] {
         let fm = FileManager.default
         var repos: [URL] = []
@@ -877,6 +977,7 @@ public struct AIToolsScanner: Sendable {
         if lower.contains("gemini") || lower.contains("antigravity") { return .gemini }
         if lower.contains("grok") { return .grok }
         if lower.contains("cursor") || lower.contains("windsurf") { return .editors }
+        if lower.contains("cline") || lower.contains("roo") || lower.contains("opencode") || lower.contains("goose") { return .codingAgents }
         return .claude
     }
 

@@ -40,11 +40,14 @@ public struct LeftoverLocator: Sendable {
     public func relatedFiles(
         for app: InstalledApplication,
         libraryRoot: URL? = nil,
+        homeRoot: URL? = nil,
         sink: ProgressSink? = nil
     ) async -> [AppFileGroup] {
         let root = libraryRoot ?? Self.defaultLibraryRoot
+        let home = homeRoot ?? root.deletingLastPathComponent()
         let needles = Self.needles(for: app)
-        guard !needles.isEmpty else { return [] }
+        let footprints = KnownAppFootprint.footprints(forBundleID: app.bundleID)
+        guard !needles.isEmpty || !footprints.isEmpty else { return [] }
 
         var matchedPaths: [String] = []
         var pending: [(kind: AppFileKind, url: URL)] = []
@@ -57,6 +60,25 @@ public struct LeftoverLocator: Sendable {
                       !matchedPaths.contains(where: { url.path.hasPrefix($0 + "/") }) else { continue }
                 matchedPaths.append(url.path)
                 pending.append((entry.kind, url))
+            }
+        }
+
+        // Curated footprints: add paths the name/bundle-ID match cannot see, and reclassify
+        // name-matched folders that hold user data (VMs, game libraries, projects) as `.userData`.
+        for footprint in footprints {
+            for path in footprint.paths {
+                for url in Self.resolve(path, libraryRoot: root, home: home) where url.path != app.url.path {
+                    if let index = pending.firstIndex(where: { $0.url.path == url.path }) {
+                        if path.kind == .userData { pending[index].kind = .userData }
+                        continue
+                    }
+                    guard !matchedPaths.contains(where: { url.path.hasPrefix($0 + "/") }) else { continue }
+                    // A curated parent replaces any children already matched beneath it.
+                    pending.removeAll { $0.url.path.hasPrefix(url.path + "/") }
+                    matchedPaths.removeAll { $0.hasPrefix(url.path + "/") }
+                    matchedPaths.append(url.path)
+                    pending.append((path.kind, url))
+                }
             }
         }
 
@@ -260,6 +282,34 @@ public struct LeftoverLocator: Sendable {
             }
         }
         return false
+    }
+
+    /// Resolves a curated footprint path to existing, non-symlink URLs. `Library/…` paths are
+    /// resolved against `libraryRoot` so tests and alternate roots stay isolated.
+    static func resolve(_ path: KnownAppFootprint.Path, libraryRoot: URL, home: URL) -> [URL] {
+        let rel = path.relativePath
+        let base: URL
+        if rel.hasPrefix("Library/") {
+            base = libraryRoot.appendingPathComponent(String(rel.dropFirst("Library/".count)))
+        } else {
+            base = home.appendingPathComponent(rel)
+        }
+        func isRealItem(_ url: URL) -> Bool {
+            guard let values = try? url.resourceValues(forKeys: [.isSymbolicLinkKey]),
+                  FileManager.default.fileExists(atPath: url.path) else { return false }
+            return values.isSymbolicLink != true
+        }
+        guard let prefix = path.childPrefix else {
+            return isRealItem(base) ? [base] : []
+        }
+        guard let entries = DirectoryWalker.readDirectory(atPath: base.path) else { return [] }
+        return entries
+            .filter { entry in
+                // Versioned folders only (`PyCharm2025.1`), so `PyCharm` never claims `PyCharmCE2025.1`.
+                guard entry.kind != .symlink, entry.name.hasPrefix(prefix) else { return false }
+                return entry.name.dropFirst(prefix.count).first?.isNumber == true
+            }
+            .map { base.appendingPathComponent($0.name, isDirectory: $0.kind == .directory) }
     }
 
     private static func candidates(in base: URL, kind: AppFileKind, includeContainerSubdirs: Bool) -> [URL] {

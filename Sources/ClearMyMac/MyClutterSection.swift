@@ -793,7 +793,7 @@ private struct ProjectArtifactRow: View {
         .background(HoverHighlight(active: hover, cornerRadius: 10))
         .contentShape(Rectangle())
         .onHover { hover = $0 }
-        .onTapGesture { onToggle() }
+        .accessibleRow(selected: isSelected) { onToggle() }
         .fileContextMenu(url: item.artifactDirectory)
     }
 }
@@ -854,7 +854,7 @@ private struct SimilarPhotoClusterCard: View {
                 .padding(.vertical, 5)
                 .background(RoundedRectangle(cornerRadius: 8).fill(Color.white.opacity(0.03)))
                 .contentShape(Rectangle())
-                .onTapGesture { engine.togglePhoto(member) }
+                .accessibleRow(selected: selected) { engine.togglePhoto(member) }
                 .fileContextMenu(url: member.url)
             }
         }
@@ -1026,7 +1026,7 @@ private struct ClutterFileRow: View {
         .background(HoverHighlight(active: hover, cornerRadius: 8))
         .contentShape(Rectangle())
         .onHover { hover = $0 }
-        .onTapGesture { onToggle() }
+        .accessibleRow(selected: isSelected) { onToggle() }
         .fileContextMenu(url: file.url, onExclude: onExclude)
         .opacity(isSelected ? 1 : 0.88)
     }
@@ -1070,7 +1070,7 @@ private struct DuplicateGroupRow: View {
             .padding(.horizontal, 16)
             .padding(.vertical, 7)
             .contentShape(Rectangle())
-            .onTapGesture { onToggle() }
+            .accessibleRow(selected: isSelected) { onToggle() }
 
             VStack(alignment: .leading, spacing: 3) {
                 ForEach(Array(group.files.enumerated()), id: \.element.id) { index, file in

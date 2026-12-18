@@ -85,7 +85,7 @@ struct ClearMyMacApp: App {
     @StateObject private var aiTools = AIToolsEngine()
     @StateObject private var busyObserver = BusyStateObserver()
     @StateObject private var statusMonitor = SystemStatusMonitor()
-    @StateObject private var router = AppRouter()
+    @StateObject private var router = AppRouter.shared
     @StateObject private var network = NetworkInfo()
     @ObservedObject private var ignoreStore = IgnoreStore.shared
     @ObservedObject private var localizer = AppLocalizer.shared
@@ -305,6 +305,8 @@ struct RootView: View {
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didChangeOcclusionStateNotification)) { _ in updateMotion() }
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didMiniaturizeNotification)) { _ in updateMotion() }
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didDeminiaturizeNotification)) { _ in updateMotion() }
+        .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification)) { _ in updateMotion() }
+        .task { updateMotion() }
         .sheet(isPresented: $showHistorySheet) {
             CleanupHistorySheetView()
                 .environment(\.locale, localizer.locale)
@@ -405,7 +407,8 @@ struct RootView: View {
     private func updateMotion() {
         let window = NSApp.windows.first { $0.identifier?.rawValue.hasPrefix("main") == true } ?? NSApp.mainWindow
         let visible = window.map { $0.occlusionState.contains(.visible) && !$0.isMiniaturized } ?? true
-        motionActive = NSApp.isActive && visible
+        // Reduce Motion stops every looping effect (aurora drift, hero bob, halo spin, busy dots).
+        motionActive = NSApp.isActive && visible && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
     }
 
     private var header: some View {

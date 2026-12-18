@@ -5,6 +5,7 @@
 "A downloaded macOS Software Update installer is sitting in /Library/Updates." = "Hay un instalador descargado de Actualización de Software ocupando espacio en /Library/Updates.";
 "A restart may help" = "Un reinicio puede ayudar";
 "AI Editors" = "Editores IA";
+"Coding Agents" = "Agentes de código";
 "AI Tools" = "Herramientas IA";
 "AI Tools & Worktrees" = "Herramientas IA y Worktrees";
 "Active" = "Activo";
@@ -203,6 +204,15 @@
 "Large, old, and duplicate files in your home folders" = "Archivos grandes, antiguos, duplicados y carpetas build en tu usuario";
 "Launch Agent" = "Agente Launch";
 "Launch Agents" = "Agentes Launch";
+"User Data & Settings" = "Datos y ajustes del usuario";
+"Selected" = "Seleccionado";
+"Not selected" = "No seleccionado";
+"Select" = "Seleccionar";
+"Deselect" = "Deseleccionar";
+"Folders" = "Carpetas";
+"Enclosing Folder" = "Carpeta contenedora";
+"Space Lens map" = "Mapa de Space Lens";
+"The list beside the map has one row per item." = "La lista junto al mapa tiene una fila por elemento.";
 "Launch Daemon" = "Demonio Launch";
 "Launch Daemons" = "Demonios Launch";
 "Leftovers" = "Restos";

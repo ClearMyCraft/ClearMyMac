@@ -361,7 +361,7 @@ private struct CloudProviderCardView: View {
                 .padding(.horizontal, 14)
                 .padding(.vertical, 5)
                 .contentShape(Rectangle())
-                .onTapGesture { engine.toggleCache(cache) }
+                .accessibleRow(selected: engine.selectedCaches.contains(cache.id)) { engine.toggleCache(cache) }
                 .fileContextMenu(url: cache.url)
             }
 
