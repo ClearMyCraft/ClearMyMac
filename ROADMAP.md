@@ -1,34 +1,25 @@
-# ClearMyMac & Clear My Craft Roadmap
+# ClearMyMac Roadmap
 
-ClearMyMac is built in public under the [**Clear My Craft**](https://clearmycraft.com) organization. Ideas, architectural feedback, and pull requests are welcome in [Issues](https://github.com/ClearMyCraft/ClearMyMac/issues) and [Discussions](https://github.com/ClearMyCraft/ClearMyMac/discussions).
+ClearMyMac is built in the open. Ideas, feedback, and pull requests are welcome in [Issues](https://github.com/ClearMyCraft/ClearMyMac/issues) and [Discussions](https://github.com/ClearMyCraft/ClearMyMac/discussions).
 
-## ClearMyMac (macOS)
+## Shipped
 
-### 1. Scanner & Uninstaller Knowledge Base (Continuous · Great for First PRs)
-- [x] **AI Tools & Coding Agent Cleanup (`AIToolsScanner`)**: Caches, VM sandboxes, opt-in memories/transcripts, local LLM weights, and linked git worktrees across Claude Code, ChatGPT/Codex, Gemini, Grok, Cursor/Windsurf/Copilot, and Ollama/LM Studio/HuggingFace
-- [ ] Expand `AIToolsScanner` predicates for additional CLI & IDE agents (`Aider`, `Cline`, `Roo Code`, `Zed AI`, `Continue`, `goose`, `OpenCode`)
-- [x] Expand `JunkScanning` & `ToolkitScanning` predicates for developer toolchains & per-project build directories (`node_modules`, `.next`, `dist`, `build`, `target`, `.venv`, `Pods`, `.gradle`, `.build`) with explicit `"Why safe"` descriptions, 30-day untouched defaults, and uncommitted git protection
-- [ ] Expand `UninstallerScanning` bundle-ID and `~/Library` path mappings for popular macOS creative, developer, and productivity apps — strictly separating safe caches/support leftovers from user project files or licenses
-- [x] Dry-run CLI / JSON export mode (`--cli --dry-run --json`) for power users and automated auditing
+- **Smart Care & "System Data" Explainer** — System, app, creative, and developer caches plus known macOS storage bug checks.
+- **AI Tools & Developer Project Purge** — Safe caches vs. opt-in local models and stale project builds (30+ days untouched, git-aware).
+- **App Uninstaller & Opt-In Update Checker** — Leftover detection across `~/Library`, Trash Sentinel, and check-only update checks.
+- **Space Lens & My Clutter** — Visual folder map, duplicate/similar photos (including Apple Photos), and local media compression.
+- **Protection & Privacy** — Offline persistence audit, browser push-notification revoker, metadata scrubber, and tracking-link cleaner.
+- **Automation & CLI** — Preview-only scheduled scans, Finder Quick Actions, Cleanup History with Trash restore, and `--cli` mode.
+- **6-Language UI** — Live switching across English, Spanish, German, French, Japanese, and Simplified Chinese.
 
-### 2. Protection, History & System Data Transparency
-- [x] Plain-language `"System Data"` explainer with macOS known-bug detectors (4K Aerial caches, staged `/Library/Updates`, diagnostic reports, CloudDocs staging)
-- [x] Cleanup History ledger with 1-click Restore from Trash, `.txt` audit export, and Storage Trend deltas
-- [x] Transparent 100% offline adware & persistence scanner across `LaunchAgents`, `LaunchDaemons`, configuration profiles, PAC proxies, and browser policy overrides (`AdwarePersistenceScanner`)
-- [x] Opt-in non-App-Store update checker (Appcast XML feeds & Homebrew Casks, off by default, check-only without auto-installing)
+## Up Next
 
-### 3. Automation & macOS Integration
-- [x] Opt-in, ultra-lightweight scheduled preview reminders & low-storage alerts (`LaunchAgent`, zero persistent root daemons, never deletes unattended)
-- [x] Zero-polling `O_EVTONLY` Trash Sentinel detecting newly trashed `.app` bundles for leftover `~/Library` cleanup
-- [x] Finder Quick Actions & `NSServices` integration ("Inspect in ClearMyMac Space Lens" & "Uninstall with ClearMyMac")
-- [x] Direct Apple Photos Library (`PhotoKit`) burst similarity scanning & on-device `MediaSqueezer` (`ImageIO` + hardware `HEVC`)
-- [ ] Native macOS **Shortcuts** & App Intents support
-
-### 4. Global Localization & Accessibility
-- [x] Live 6-language UI localization (`en`, `es`, `de`, `fr`, `ja`, `zh-Hans`) with automatic macOS locale detection & instant override
-- [ ] Expand community translations to additional RTL and European/Indic locales
-- [ ] Comprehensive VoiceOver rotor labels, keyboard-only traversal across Space Lens trees, and Reduced Motion / Increase Contrast audits
+- [ ] **More AI & coding-agent rules** — Support Aider, Cline, Roo Code, Zed AI, Continue, Goose, and OpenCode.
+- [ ] **Richer app leftover database** — More bundle-ID and `~/Library` mappings for popular creative, developer, and productivity apps.
+- [ ] **macOS Shortcuts & App Intents** — Trigger preview scans and cleanup summaries from the Shortcuts app.
+- [ ] **More community translations** — Additional European, Indic, and right-to-left languages.
+- [ ] **Accessibility audit** — Full VoiceOver rotor labels, keyboard-only navigation in Space Lens, and Reduced Motion / Increase Contrast polish.
 
 ---
 
-Part of [**Clear My Craft**](https://clearmycraft.com) — see the multi-platform roadmap (Windows, Linux, Android, iPhone, Android TV) at <https://clearmycraft.com/roadmap>.
+See the multi-platform roadmap (Mac, Windows, iPhone, Android, Linux, and Android TV) at [clearmycraft.com/roadmap](https://clearmycraft.com/roadmap).

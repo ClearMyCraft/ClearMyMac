@@ -1,81 +1,70 @@
 # Contributing to ClearMyMac
 
-Thanks for helping make **ClearMyMac** better! Bug reports, cleanup rule proposals, translations, docs, and Swift code from anywhere in the world are welcome.
+Thanks for helping make **ClearMyMac** better! Bug reports, cleanup rule proposals, translations, docs, and Swift pull requests are all welcome.
 
-## Good First Contributions
+## Good Places to Start
 
-Looking for an approachable place to jump in?
+- **Add a cache rule** in `Sources/JunkScanning` with a unit test verifying matched paths and safe exclusions. See [docs/ADDING_RULES.md](docs/ADDING_RULES.md).
+- **Improve app leftover detection** in `Sources/UninstallerScanning` for popular macOS apps that leave files in `~/Library`.
+- **Add unit tests** for edge-case paths, symlinks, and filters in `ScanningCore` and `CleaningCore`.
+- **Improve accessibility & translations** (VoiceOver labels, keyboard navigation, Reduced Motion, or new languages).
 
-- **🧹 Add a safe developer or app cache rule** in `Sources/JunkScanning` (with a unit test in `Tests/` verifying both matching paths and safe exclusions).
-- **📦 Improve leftover detection** in `Sources/UninstallerScanning` for a popular macOS app that scatters files across `~/Library`.
-- **🧪 Expand unit test coverage** for edge-case paths, symlinks, and predicate combinations in `ScanningCore` and `CleaningCore`.
-- **♿ Polish accessibility & keyboard navigation** (VoiceOver labels, keyboard shortcuts, Reduced Motion, Dynamic Type).
+Don't write Swift? You can still [propose a cleanup rule](https://github.com/ClearMyCraft/ClearMyMac/issues/new/choose) by documenting the exact cache or leftover paths an app uses.
 
-Not ready to write Swift yet? [Open a Cleanup Rule Proposal](https://github.com/ClearMyCraft/ClearMyMac/issues/new/choose) documenting the exact cache/leftover paths an app leaves behind!
+## Local Setup
 
-## Getting started
-
-Requirements: macOS 14 or later to run, and **Xcode 26** (Swift 6.2+) to build, because the interface uses the macOS 26 SDK.
+Requirements: macOS 14+ to run, and **Xcode 26** (Swift 6.2+) to build.
 
 ```bash
 git clone https://github.com/ClearMyCraft/ClearMyMac.git
 cd ClearMyMac
-swift test           # run the unit tests
-./build_app.sh       # build build/ClearMyMac.app
-open build/ClearMyMac.app
+swift test --parallel
+./build_app.sh
+open build/ClearMyMac.app --args --demo
 ```
 
-You can also open `Package.swift` in Xcode and run the `ClearMyMac` scheme.
+You can also open `Package.swift` directly in Xcode and run the `ClearMyMac` scheme.
 
-## Project layout
+## Project Layout
 
-| Path | What lives there |
+| Path | Purpose |
 | --- | --- |
-| `Sources/ClearMyMac` | The SwiftUI app: sections, glass UI kit, engines that drive each screen |
-| `Sources/ScanningCore` | Shared scan model: tasks, predicates, results |
-| `Sources/CleaningCore` | Safe file removal (Trash first) |
-| `Sources/JunkScanning` | System junk, caches and logs knowledge base |
-| `Sources/SpaceLensScanning` | Disk-usage tree scanner |
-| `Sources/UninstallerScanning` | App discovery and leftover finder |
-| `Sources/ToolkitScanning` | Startup items, processes, privacy traces, browser extensions, cloud storage, clutter |
+| `Sources/ClearMyMac` | SwiftUI app, screens, and UI state |
+| `Sources/ScanningCore` | Shared scan models, predicates, and directory walker |
+| `Sources/CleaningCore` | Safe Trash-first file removal |
+| `Sources/JunkScanning` | System, app, and developer cache rules |
+| `Sources/SpaceLensScanning` | Disk-usage folder tree scanner |
+| `Sources/UninstallerScanning` | App discovery and `~/Library` leftover matching |
+| `Sources/ToolkitScanning` | AI tools, startup items, privacy, clutter, cloud caches, persistence audit |
 | `Tests/` | Unit tests |
 | `Tools/MakeIcon.swift` | Generates the app icon from `Resources/LogoSource.png` |
 
-## Ground rules for cleanup code
+## Safety Rules
 
-ClearMyMac deletes files, so safety comes first:
+Because ClearMyMac deletes real files, every PR must follow these rules:
 
-1. **Never delete without the user seeing and confirming it.**
-2. **Move to the Trash** instead of deleting permanently whenever possible.
-3. **Stay out of system-protected locations** and anything that belongs to macOS itself (or user documents, credentials, keychains, SSH keys, and app licenses).
-4. **Nothing leaves the Mac.** No analytics, no network calls for scanning.
-5. **Add a unit test** for new scanning rules where you can.
+1. **Always require user confirmation.** Never remove or modify files without showing them and waiting for explicit confirmation.
+2. **Move to Trash first** whenever possible instead of permanent deletion.
+3. **Never touch protected or sensitive data** — stay out of macOS system folders, keychains, SSH/GPG keys, credentials, licenses, and personal documents.
+4. **Stay offline by default.** No analytics, crash beacons, or hidden network calls.
+5. **Add unit tests** for new scanner rules, and use `scripts/screenshots.sh` (`--demo` mode) for any committed screenshots so personal paths never appear in the repo.
 
-## Screenshots
-
-Never put screenshots of your own Mac in the repo. Run `scripts/screenshots.sh`: it launches the app in `--demo` mode (synthetic sample data, all destructive actions disabled) and writes every image to `docs/screenshots/`. It needs Screen Recording permission for your terminal.
-
-## Pull requests
+## Pull Requests
 
 1. Fork the repo and create a branch from `main`.
 2. Keep each PR focused on one change.
-3. Make sure `swift test` and `./build_app.sh` pass. CI runs both.
-4. Add a line under **Unreleased** in `CHANGELOG.md` for user-facing changes.
-5. Fill in the PR template, and follow our [Code of Conduct](CODE_OF_CONDUCT.md).
+3. Make sure `swift test --parallel` and `./build_app.sh` pass.
+4. Add a short entry under **Unreleased** in `CHANGELOG.md` for user-facing changes.
+5. Follow our [Code of Conduct](https://github.com/ClearMyCraft/.github/blob/main/CODE_OF_CONDUCT.md).
 
-## Licensing of contributions
+## Maintainer Releases
 
-ClearMyMac is licensed under the **GNU GPL v3.0 or later**. By submitting a contribution you agree that it is licensed under the same terms. Code you bring in from other projects must be GPL-3.0-compatible (for example MIT, BSD, Apache-2.0, LGPL, GPL-2.0-or-later or GPL-3.0), and must keep its original copyright notice.
+Releases are built automatically on GitHub Actions:
 
-## Releases (maintainers)
+- **Nightly:** Every code push to `main` updates the rolling **Nightly** pre-release with a universal `.dmg`, `.zip`, and `SHA256SUMS.txt`.
+- **Stable:** Run **Actions → Auto release → Run workflow** and choose `patch`, `minor`, or `major` (or push a tag like `v0.3.0`). Move **Unreleased** items in `CHANGELOG.md` under the new version heading first.
+- **Optional signing/notarization secrets:** `MACOS_CERTIFICATE`, `MACOS_CERTIFICATE_PASSWORD`, `MACOS_SIGN_IDENTITY`, `APPLE_ID`, `APPLE_TEAM_ID`, `APPLE_APP_PASSWORD`.
 
-Every release is built automatically on GitHub-hosted macOS runners. Nothing has to be built by hand.
+## License
 
-- **Nightly:** every code push to `main` publishes a rolling **Nightly** pre-release with a fresh universal `.dmg`, `.zip`, and `SHA256SUMS.txt`.
-- **Stable version:** open **Actions → Auto release → Run workflow**, pick `patch`, `minor` or `major` (optionally a pre-release suffix such as `beta.1`). The workflow works out the next version from the latest tag, creates the tag, then tests, builds a universal app, packages it and publishes the GitHub release.
-- **Manual tag:** pushing a tag such as `v0.2.0` does the same for that exact version.
-
-Release notes come from the matching section of `CHANGELOG.md` plus GitHub's auto-generated list of merged PRs, so move the **Unreleased** notes under the new version heading before cutting a stable release.
-
-Optional signing and notarization are switched on by adding these repository secrets:
-`MACOS_CERTIFICATE`, `MACOS_CERTIFICATE_PASSWORD`, `MACOS_SIGN_IDENTITY`, `APPLE_ID`, `APPLE_TEAM_ID`, `APPLE_APP_PASSWORD`.
+ClearMyMac is licensed under [**GPL-3.0-or-later**](LICENSE). By submitting a contribution, you agree to license it under the same terms.

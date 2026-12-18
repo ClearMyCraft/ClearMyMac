@@ -1,5 +1,5 @@
-name: ✨ Feature request
-description: Suggest an idea for ClearMyMac.
+name: Feature request
+description: Suggest an improvement or new capability for ClearMyMac.
 labels: [enhancement]
 body:
   - type: textarea

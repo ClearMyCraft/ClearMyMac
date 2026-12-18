@@ -1,20 +1,21 @@
-## What does this change?
+## Summary
 
-<!-- A short description of the change and why it's needed. Link related issues, e.g. "Closes #12". -->
+<!-- Briefly describe what this PR changes and why. Link related issues (e.g. "Closes #12"). -->
 
-## How was it tested?
+## Testing
 
-- [ ] `swift test` passes
+- [ ] `swift test --parallel` passes
 - [ ] `./build_app.sh` builds and the app launches
-- [ ] Tried the affected section by hand on macOS ___
+- [ ] Tested manually on macOS ___
 
 ## Screenshots
 
-<!-- For UI changes, before/after screenshots. -->
+<!-- For UI changes, add before/after screenshots taken with `--demo`. -->
 
-## Checklist
+## Safety Checklist
 
-- [ ] Nothing is deleted without the user's confirmation, and removals go to the Trash where possible
-- [ ] No data leaves the Mac
+- [ ] Nothing is deleted without user confirmation, and removals go to Trash where possible
+- [ ] System folders, keychains, SSH/GPG keys, credentials, licenses, and user documents are untouched
+- [ ] No analytics, telemetry, or unexpected network calls were added
 - [ ] `CHANGELOG.md` updated under **Unreleased** (if user-facing)
 - [ ] I agree to license my contribution under GPL-3.0-or-later

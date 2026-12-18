@@ -1,34 +1,35 @@
-name: 🧹 Cleanup / uninstaller rule
-description: Propose a safe cache path or app leftover rule for JunkScanning or UninstallerScanning.
+name: Cleanup or uninstaller rule
+description: Propose a safe cache path or app leftover rule to add to ClearMyMac.
 labels: [enhancement, scanner-rule]
 body:
   - type: markdown
     attributes:
       value: |
-        Help expand ClearMyMac's open knowledge base! Please double-check that every path you suggest is **safe to remove** (rebuilt automatically by the app/tool, or leftover after uninstall) and **never destroys user documents, credentials, or licenses**.
+        Help grow ClearMyMac's open rule set! Make sure every suggested path is **safe to remove** (rebuilt automatically by the app, or leftover after uninstall) and **never touches user documents, logins, or licenses**.
   - type: dropdown
     id: rule_kind
     attributes:
       label: Rule category
       options:
-        - App Uninstaller Leftover (UninstallerScanning)
-        - Developer / Toolchain Cache (JunkScanning)
-        - Application Cache or Logs (JunkScanning)
-        - Cloud Storage Local Cache (ToolkitScanning)
+        - App uninstaller leftover
+        - Developer / toolchain cache
+        - Application cache or logs
+        - AI tool cache
+        - Cloud storage cache
     validations:
       required: true
   - type: input
     id: target_app
     attributes:
-      label: Application or tool name (and bundle ID if known)
-      placeholder: "e.g. Xcode (com.apple.dt.Xcode) or Docker Desktop (com.docker.docker)"
+      label: App or tool name (and bundle ID if known)
+      placeholder: "e.g. Docker Desktop (com.docker.docker)"
     validations:
       required: true
   - type: textarea
     id: safe_paths
     attributes:
       label: Safe paths to detect
-      description: Exact paths (using ~/Library/... placeholders — please redact your personal macOS username).
+      description: Use `~/...` placeholders and redact your macOS username.
       placeholder: |
         ~/Library/Caches/com.example.app
         ~/Library/Logs/ExampleApp
@@ -37,12 +38,12 @@ body:
   - type: textarea
     id: excluded_paths
     attributes:
-      label: Paths that MUST NOT be touched (if any)
-      description: Note any adjacent directories holding user projects, databases, SSH keys, or licenses that must stay excluded.
+      label: Paths that must NOT be touched (if any)
+      description: Mention any nearby folders holding projects, databases, keys, or licenses.
   - type: textarea
     id: verification
     attributes:
-      label: How did you verify it is safe?
-      placeholder: "Tested moving the folder to Trash on macOS 15/26; app recreated a clean cache on next launch without losing settings."
+      label: How did you verify it's safe?
+      placeholder: "Moved the folder to Trash and relaunched the app; cache regenerated cleanly without losing settings."
     validations:
       required: true

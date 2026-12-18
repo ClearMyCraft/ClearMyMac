@@ -1,10 +1,10 @@
-name: 🐛 Bug report
-description: Something in ClearMyMac doesn't work as expected.
+name: Bug report
+description: Report something in ClearMyMac that isn't working as expected.
 labels: [bug]
 body:
   - type: markdown
     attributes:
-      value: Thanks for taking the time to report a bug! Please check that it hasn't been reported already.
+      value: Thanks for reporting a bug! Please search existing issues first to see if it's already tracked.
   - type: textarea
     id: what
     attributes:
@@ -19,32 +19,44 @@ body:
       placeholder: |
         1. Open Space Lens
         2. Scan the home folder
-        3. …
+        3. ...
     validations:
       required: true
   - type: dropdown
     id: section
     attributes:
       label: Section
-      options: [Smart Care, Applications, Performance, Protection, My Clutter, Space Lens, Cloud Cleanup, AI Tools, Assistant, Menu bar panel, Other]
+      options:
+        - Smart Care
+        - AI Tools
+        - Applications
+        - Space Lens
+        - My Clutter
+        - Cloud Cleanup
+        - Performance
+        - Protection
+        - Assistant
+        - Menu bar
+        - CLI
+        - Other
     validations:
       required: true
   - type: input
     id: version
     attributes:
       label: ClearMyMac version
-      placeholder: "0.1.0"
+      placeholder: "e.g. 0.2.1 or Nightly"
     validations:
       required: true
   - type: input
     id: macos
     attributes:
       label: macOS version and Mac model
-      placeholder: "macOS 26.1, MacBook Air M3"
+      placeholder: "e.g. macOS 15.4, MacBook Air M3"
     validations:
       required: true
   - type: textarea
     id: logs
     attributes:
       label: Logs or screenshots
-      description: Crash reports from Console.app or screenshots help a lot. Please remove anything private.
+      description: Crash reports or screenshots help a lot. Please redact any personal file paths.
