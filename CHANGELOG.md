@@ -6,6 +6,8 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-18
+
 ### Added
 - **Coding Agents in AI Tools**: Added Aider, Cline, Roo Code, Zed, Continue, goose, and OpenCode. Rebuildable caches and logs are selected by default while task history, workspace checkpoints, chat sessions, and undo snapshots remain opt-in (credentials and config files are never touched).
 - **Curated app uninstaller footprints**: Added footprints for VS Code (and Insiders, VSCodium), Cursor, JetBrains IDEs, Android Studio, Xcode, Chrome/Brave/Edge caches, Zoom, Teams, OBS, DaVinci Resolve, Steam, UTM, Google Drive, and Unity Hub, with a separate opt-in **User Data & Settings** group that is never pre-selected.
