@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import CleaningCore
 
 /// Persists user-excluded file, folder, and application paths so scanners and
 /// cleanup passes never touch whitelisted locations.
@@ -7,7 +8,6 @@ import SwiftUI
 final class IgnoreStore: ObservableObject {
     static let shared = IgnoreStore()
 
-    static let excludedPathsKey = "excludedCleanupPaths"
     static let defaultMoveToTrashKey = "defaultMoveToTrash"
 
     @Published private(set) var excludedPaths: [String] = []
@@ -16,7 +16,7 @@ final class IgnoreStore: ObservableObject {
         if DemoMode.isEnabled {
             excludedPaths = []
         } else {
-            let stored = UserDefaults.standard.stringArray(forKey: Self.excludedPathsKey) ?? []
+            let stored = UserDefaults.standard.stringArray(forKey: Exclusions.storageKey) ?? []
             excludedPaths = Array(Set(stored)).sorted()
         }
     }
@@ -26,14 +26,7 @@ final class IgnoreStore: ObservableObject {
     }
 
     func isExcluded(path: String) -> Bool {
-        guard !excludedPaths.isEmpty else { return false }
-        let normalized = (path as NSString).standardizingPath
-        for rule in excludedPaths {
-            if normalized == rule { return true }
-            let prefix = rule.hasSuffix("/") ? rule : rule + "/"
-            if normalized.hasPrefix(prefix) { return true }
-        }
-        return false
+        Exclusions(paths: excludedPaths).protects(path: path)
     }
 
     func add(_ url: URL) {
@@ -77,6 +70,6 @@ final class IgnoreStore: ObservableObject {
 
     private func persist() {
         guard !DemoMode.isEnabled else { return }
-        UserDefaults.standard.set(excludedPaths, forKey: Self.excludedPathsKey)
+        UserDefaults.standard.set(excludedPaths, forKey: Exclusions.storageKey)
     }
 }

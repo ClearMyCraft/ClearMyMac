@@ -11,6 +11,7 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **AI Tools:** saved Gemini CLI chats are treated as history instead of a cache, and installed Claude Code plugins are no longer offered as a download cache.
 - **Uninstaller:** removing one app no longer picks up files of a sibling such as VS Code Insiders or Chrome Canary.
 - **Project Purge and AI worktrees:** a folder is selected only when Git confirms there is nothing uncommitted. A missing, failing or slow Git now counts as uncommitted work, and repositories are found however deep the folder is.
+- **Exclusions** inside a folder are respected: a cache that holds an excluded file is no longer removed as a whole, on any screen or from the command line.
 - **Startup items** you remove go to the Trash and can be restored from Cleanup History.
 - **Command line:** `--roots` works as documented, and a misspelled option is an error instead of being ignored.
 - After a cleanup, the app says items were removed and that emptying the Trash gives the space back.

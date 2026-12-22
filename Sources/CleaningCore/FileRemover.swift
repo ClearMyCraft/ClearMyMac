@@ -120,7 +120,8 @@ public enum CleaningProcessor {
         sink: ProgressSink,
         sectionName: String? = nil,
         recordHistory: Bool = true,
-        protectedPaths: ProtectedPaths = ProtectedPaths()
+        protectedPaths: ProtectedPaths = ProtectedPaths(),
+        exclusions: Exclusions = .saved()
     ) async -> CleanOutcome {
         var freed: Int64 = 0
         var failed: [String] = []
@@ -132,7 +133,7 @@ public enum CleaningProcessor {
                 Double(index) / Double(max(targets.count, 1)),
                 "Removing \(target.url.lastPathComponent)…"
             )
-            guard !protectedPaths.isProtected(target.url) else {
+            guard !protectedPaths.isProtected(target.url), !exclusions.protects(path: target.url.path) else {
                 failed.append(target.url.path)
                 continue
             }

@@ -20,6 +20,7 @@ An item may be selected before the person has looked at it only when an app or t
 ## Removing
 
 - Remove files only through `CleaningProcessor`, so `ProtectedPaths` is checked and Cleanup History is written. Startup items and Trash emptying follow the same path rules.
+- `CleaningProcessor` also checks `Exclusions`, and an exclusion protects the folders around it. Pass result rows to `IgnoreStore.isExcluded`, never scan roots: a root that holds an exclusion must still be scanned.
 - Nothing is removed without a confirmation that says where the items go.
 - Trash first. Permanent deletion happens only when the person turned "Move to Trash" off, or for items already in the Trash.
 - Extend `ProtectedPaths` when a new kind of precious file comes up. Never add a way around it.
