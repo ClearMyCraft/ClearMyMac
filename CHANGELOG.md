@@ -8,6 +8,7 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 - **Smart Care no longer selects things you cannot rebuild.** Xcode archives and Trash items are listed but not selected, and Trash items are listed one by one instead of as a single entry.
+- **Caches of macOS itself** (`com.apple.*`) are listed but not selected.
 - **Similar photos** are selected only when they were taken within 10 seconds of the best shot and are not a favorite. Before, every photo that looked alike was selected.
 - **Mail attachments** you opened are listed but not selected. One that you edited may be saved only there.
 - **AI Tools:** saved Gemini CLI chats are treated as history instead of a cache, and installed Claude Code plugins are no longer offered as a download cache.

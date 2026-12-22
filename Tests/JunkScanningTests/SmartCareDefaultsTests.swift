@@ -30,6 +30,7 @@ final class SmartCareDefaultsTests: XCTestCase {
 
     func testOnlyRebuildableItemsAreSelected() async throws {
         try write("Library/Caches/com.example.tool/blob")
+        try write("Library/Caches/com.apple.example/state")
         try write("Library/Logs/Tool/today.log")
         try write("Library/Developer/Xcode/DerivedData/App-abc/build.db")
         try write("Library/Developer/Xcode/Archives/2026-12-01/App.xcarchive/Info.plist")
@@ -37,7 +38,7 @@ final class SmartCareDefaultsTests: XCTestCase {
 
         let items = try await scan()
         XCTAssertEqual(Set(items.filter(\.isSelected).map(\.name)), ["com.example.tool", "Tool", "App-abc"])
-        XCTAssertEqual(Set(items.filter { !$0.isSelected }.map(\.name)), ["2026-12-01", "holiday.mov"])
+        XCTAssertEqual(Set(items.filter { !$0.isSelected }.map(\.name)), ["com.apple.example", "2026-12-01", "holiday.mov"])
     }
 
     func testOpenedMailAttachmentsAreNotSelected() async throws {

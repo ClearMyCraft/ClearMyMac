@@ -7,6 +7,7 @@ public struct CategoryScanTask: ScanTask, Sendable {
     public let category: JunkCategory
     private let roots: [URL]
     private let selectedByDefault: Bool
+    private let unselectedNamePrefixes: [String]
     private let maxConcurrency: Int
 
     public init(
@@ -15,6 +16,7 @@ public struct CategoryScanTask: ScanTask, Sendable {
         roots: [URL],
         weight: Double = 1,
         selectedByDefault: Bool = true,
+        unselectedNamePrefixes: [String] = [],
         maxConcurrency: Int = 10
     ) {
         self.label = label
@@ -22,6 +24,7 @@ public struct CategoryScanTask: ScanTask, Sendable {
         self.roots = roots
         self.weight = weight
         self.selectedByDefault = selectedByDefault
+        self.unselectedNamePrefixes = unselectedNamePrefixes
         self.maxConcurrency = max(1, maxConcurrency)
     }
 
@@ -46,6 +49,7 @@ public struct CategoryScanTask: ScanTask, Sendable {
             let totalCount = visibleNames.count
             let category = self.category
             let selectedByDefault = self.selectedByDefault
+            let unselectedNamePrefixes = self.unselectedNamePrefixes
 
             let rootItems = try await withThrowingTaskGroup(of: (String, ScannedItem?).self) { group in
                 var cursor = 0
@@ -68,6 +72,7 @@ public struct CategoryScanTask: ScanTask, Sendable {
                             category: category,
                             bytes: attributes.size,
                             isSelected: selectedByDefault
+                                && !unselectedNamePrefixes.contains(where: childName.hasPrefix)
                         ))
                     }
                 }
@@ -173,11 +178,14 @@ public struct SmartScanTaskFactory {
     /// The categories that read folders under `home`, without the scanners that ask the system.
     func folderTasks() -> [any ScanTask] {
         [
+            // macOS keeps some of its own state here, and a name does not tell which folders are
+            // plain caches. Apple's own are listed for the person to pick.
             CategoryScanTask(
                 label: "Application Caches",
                 category: .systemJunk,
                 roots: CachesKnowledgeBase(home: home).scanRoots,
-                weight: 3
+                weight: 3,
+                unselectedNamePrefixes: ["com.apple."]
             ),
             CategoryScanTask(
                 label: "Logs",
