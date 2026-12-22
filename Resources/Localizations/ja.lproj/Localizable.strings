@@ -584,3 +584,5 @@
 "updates found · check-only by default" = "件の更新を検出・既定は確認のみ（自動導入なし）";
 "wasted by exact duplicate copies" = "（完全一致する重複コピーの無駄容量）";
 "~/.grok/cache (preserves auth.json & config.toml)" = "~/.grok/cache（auth.json と config.toml は保護）";
+"Items already in the Trash are deleted permanently." = "すでにゴミ箱にある項目は完全に削除されます。";
+"Empty the Trash when you are ready to get this space back." = "この容量を空けるには、準備ができたらゴミ箱を空にしてください。";

@@ -1,5 +1,6 @@
 import Foundation
 import Security
+import CleaningCore
 import ScanningCore
 import ToolkitShims
 
@@ -207,10 +208,29 @@ public enum StartupItemRemoval {
     public static func remove(_ item: StartupItem) -> Bool {
         switch item.type {
         case .launchAgent, .launchDaemon:
-            return (try? FileManager.default.removeItem(at: item.url)) != nil
+            return moveToTrash(item)
         case .loginItem:
             return ToolkitRemoveLoginItem(item.url as CFURL) == 1
         }
+    }
+
+    /// The file goes to the Trash and into Cleanup History, so a needed agent can be put back.
+    private static func moveToTrash(_ item: StartupItem) -> Bool {
+        guard !ProtectedPaths().isProtected(item.url) else { return false }
+        let reason = "Moved safely to macOS Trash first so you can restore it anytime."
+        let remover = MoveToTrashFileRemover()
+        guard let trashed = try? remover.remove(RemovalTarget(url: item.url, bytes: item.bytes, safetyReason: reason)) else {
+            return false
+        }
+        CleanupHistoryStore.shared.record(
+            section: "Startup Items",
+            strategy: remover.name,
+            records: [TrashedItemRecord(
+                name: item.name, originalPath: item.url.path, trashedPath: trashed.path,
+                bytes: item.bytes, safetyReason: reason
+            )]
+        )
+        return true
     }
 
     public static func canDisable(_ item: StartupItem) -> Bool {

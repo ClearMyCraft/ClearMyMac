@@ -584,3 +584,5 @@
 "updates found · check-only by default" = "mises à jour trouvées · vérification seule par défaut";
 "wasted by exact duplicate copies" = "occupés par des copies identiques";
 "~/.grok/cache (preserves auth.json & config.toml)" = "~/.grok/cache (conserve auth.json et config.toml)";
+"Items already in the Trash are deleted permanently." = "Les éléments déjà dans la Corbeille sont supprimés définitivement.";
+"Empty the Trash when you are ready to get this space back." = "Videz la Corbeille quand vous voulez récupérer cet espace.";

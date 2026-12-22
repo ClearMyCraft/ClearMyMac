@@ -571,13 +571,13 @@ public final class AppLocalizer: ObservableObject {
             default: return nil
             }
         }
-        if let g = match(#"^Last sweep freed (.+)$"#, in: s) {
+        if let g = match(#"^Last sweep removed (.+)$"#, in: s) {
             switch lang {
-            case .es: return "La última limpieza liberó \(g[0])"
-            case .de: return "Letzte Bereinigung gab \(g[0]) frei"
-            case .fr: return "Dernier nettoyage : \(g[0]) libérés"
-            case .ja: return "前回のクリーンで \(g[0]) を解放"
-            case .zhHans: return "上次清理已释放 \(g[0])"
+            case .es: return "La última limpieza retiró \(g[0])"
+            case .de: return "Letzte Bereinigung: \(g[0]) entfernt"
+            case .fr: return "Dernier nettoyage : \(g[0]) retirés"
+            case .ja: return "前回のクリーンで \(g[0]) を削除"
+            case .zhHans: return "上次清理已移除 \(g[0])"
             default: return nil
             }
         }
@@ -1510,6 +1510,8 @@ public final class AppLocalizer: ObservableObject {
             "Interactive visual map of folders filling your drive": "Interactive visual map of folders filling your drive",
             "Interface Language": "Interface Language",
             "Isolated Python virtual environment recreated from pyproject.toml or requirements.txt.": "Isolated Python virtual environment recreated from pyproject.toml or requirements.txt.",
+            "Items already in the Trash are deleted permanently.": "Items already in the Trash are deleted permanently.",
+            "Empty the Trash when you are ready to get this space back.": "Empty the Trash when you are ready to get this space back.",
             "Items are deleted permanently. This cannot be undone.": "Items are deleted permanently. This cannot be undone.",
             "Items are moved to the Trash & logged in History so you can restore them in 1 click.": "Items are moved to the Trash & logged in History so you can restore them in 1 click.",
             "Items are moved to the Trash so you can restore them if needed.": "Items are moved to the Trash so you can restore them if needed.",
@@ -2120,6 +2122,8 @@ public final class AppLocalizer: ObservableObject {
             "Interactive visual map of folders filling your drive": "Mapa visual interactivo de las carpetas que ocupan tu disco",
             "Interface Language": "Idioma de la interfaz",
             "Isolated Python virtual environment recreated from pyproject.toml or requirements.txt.": "Entorno virtual Python recreable desde pyproject.toml o requirements.txt.",
+            "Items already in the Trash are deleted permanently.": "Los elementos que ya están en la Papelera se eliminan definitivamente.",
+            "Empty the Trash when you are ready to get this space back.": "Vacía la Papelera cuando quieras recuperar este espacio.",
             "Items are deleted permanently. This cannot be undone.": "Los elementos se eliminarán permanentemente. Esta acción no se puede deshacer.",
             "Items are moved to the Trash & logged in History so you can restore them in 1 click.": "Los elementos van a la Papelera y se guardan en el Historial para restaurarlos en 1 clic.",
             "Items are moved to the Trash so you can restore them if needed.": "Los elementos se mueven a la Papelera para que puedas restaurarlos si hace falta.",
@@ -2730,6 +2734,8 @@ public final class AppLocalizer: ObservableObject {
             "Interactive visual map of folders filling your drive": "Interaktive visuelle Karte der Ordner auf deinem Laufwerk",
             "Interface Language": "Oberflächensprache",
             "Isolated Python virtual environment recreated from pyproject.toml or requirements.txt.": "Isolierte Python-Umgebung, jederzeit aus pyproject.toml oder requirements.txt neu erstellbar.",
+            "Items already in the Trash are deleted permanently.": "Elemente, die bereits im Papierkorb liegen, werden endgültig gelöscht.",
+            "Empty the Trash when you are ready to get this space back.": "Leere den Papierkorb, sobald du diesen Speicherplatz zurückhaben möchtest.",
             "Items are deleted permanently. This cannot be undone.": "Elemente werden endgültig gelöscht. Dies kann nicht rückgängig gemacht werden.",
             "Items are moved to the Trash & logged in History so you can restore them in 1 click.": "Elemente landen im Papierkorb & werden im Verlauf protokolliert (1-Klick-Wiederherstellung).",
             "Items are moved to the Trash so you can restore them if needed.": "Elemente werden in den Papierkorb gelegt, sodass du sie bei Bedarf wiederherstellen kannst.",
@@ -3340,6 +3346,8 @@ public final class AppLocalizer: ObservableObject {
             "Interactive visual map of folders filling your drive": "Carte visuelle interactive des dossiers occupant votre disque",
             "Interface Language": "Langue de l’interface",
             "Isolated Python virtual environment recreated from pyproject.toml or requirements.txt.": "Environnement virtuel Python recréé depuis pyproject.toml ou requirements.txt.",
+            "Items already in the Trash are deleted permanently.": "Les éléments déjà dans la Corbeille sont supprimés définitivement.",
+            "Empty the Trash when you are ready to get this space back.": "Videz la Corbeille quand vous voulez récupérer cet espace.",
             "Items are deleted permanently. This cannot be undone.": "Les éléments sont supprimés définitivement. Cette action est irréversible.",
             "Items are moved to the Trash & logged in History so you can restore them in 1 click.": "Les éléments vont à la Corbeille et dans l’Historique pour une restauration en 1 clic.",
             "Items are moved to the Trash so you can restore them if needed.": "Les éléments sont placés dans la Corbeille afin de pouvoir être restaurés au besoin.",
@@ -3950,6 +3958,8 @@ public final class AppLocalizer: ObservableObject {
             "Interactive visual map of folders filling your drive": "ディスクを占めるフォルダのインタラクティブ空間マップ",
             "Interface Language": "表示言語",
             "Isolated Python virtual environment recreated from pyproject.toml or requirements.txt.": "pyproject.toml や requirements.txt から再作成できるPython仮想環境です。",
+            "Items already in the Trash are deleted permanently.": "すでにゴミ箱にある項目は完全に削除されます。",
+            "Empty the Trash when you are ready to get this space back.": "この容量を空けるには、準備ができたらゴミ箱を空にしてください。",
             "Items are deleted permanently. This cannot be undone.": "項目は完全に削除されます。この操作は取り消せません。",
             "Items are moved to the Trash & logged in History so you can restore them in 1 click.": "項目はゴミ箱へ移動し履歴に記録されるため、1クリックで復元可能です。",
             "Items are moved to the Trash so you can restore them if needed.": "項目はゴミ箱へ移動するため、必要に応じて復元できます。",
@@ -4560,6 +4570,8 @@ public final class AppLocalizer: ObservableObject {
             "Interactive visual map of folders filling your drive": "交互式可视化透视占据磁盘的文件夹层级",
             "Interface Language": "界面语言",
             "Isolated Python virtual environment recreated from pyproject.toml or requirements.txt.": "隔离的 Python 虚拟环境，可随时根据 pyproject.toml 或 requirements.txt 重建。",
+            "Items already in the Trash are deleted permanently.": "已在废纸篓中的项目将被永久删除。",
+            "Empty the Trash when you are ready to get this space back.": "准备好后清空废纸篓，即可收回这部分空间。",
             "Items are deleted permanently. This cannot be undone.": "项目将被永久删除，此操作无法撤销。",
             "Items are moved to the Trash & logged in History so you can restore them in 1 click.": "项目将移至废纸篓并记入清理历史，支持一键恢复。",
             "Items are moved to the Trash so you can restore them if needed.": "项目将移至废纸篓，需要时可随时恢复。",

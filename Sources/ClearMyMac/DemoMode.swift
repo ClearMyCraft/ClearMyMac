@@ -444,11 +444,12 @@ enum DemoData {
         func item(_ root: String, _ name: String, _ category: JunkCategory, _ bytes: Int64) -> ScannedItem {
             let rootURL = url(root)
             return ScannedItem(
-                path: category == .trashBins ? rootURL : rootURL.appendingPathComponent(name),
+                path: rootURL.appendingPathComponent(name),
                 name: name,
                 detail: rootURL.path,
                 category: category,
-                bytes: bytes
+                bytes: bytes,
+                isSelected: category != .trashBins
             )
         }
         return [
@@ -463,7 +464,8 @@ enum DemoData {
             item("~/Library/Logs", "Docker Desktop", .systemJunk, 126 * MB),
             item("~/Library/Logs", "DiagnosticReports", .systemJunk, 84 * MB),
             item("/Library/Logs", "DiagnosticReports", .systemJunk, 57 * MB),
-            item("~/.Trash", "Trash", .trashBins, gb(1.26)),
+            item("~/.Trash", "Old Installer.dmg", .trashBins, gb(1.02)),
+            item("~/.Trash", "Screen Recording.mov", .trashBins, 240 * MB),
             item("~/Library/Developer/Xcode", "DerivedData", .devJunk, gb(2.36)),
             item("~/Library/Developer/Xcode", "iOS DeviceSupport", .devJunk, gb(1.12)),
             item("~/Library/Developer/CoreSimulator", "Caches", .devJunk, 684 * MB),

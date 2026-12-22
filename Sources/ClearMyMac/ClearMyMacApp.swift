@@ -64,7 +64,7 @@ enum ClearMyMacEntry {
     static func main() {
         if CommandLine.arguments.contains("--cli") {
             Task {
-                let code = await CLIRunner.run(arguments: CommandLine.arguments)
+                let code = await CLIRunner.run(arguments: Array(CommandLine.arguments.dropFirst()))
                 Foundation.exit(code)
             }
             dispatchMain()

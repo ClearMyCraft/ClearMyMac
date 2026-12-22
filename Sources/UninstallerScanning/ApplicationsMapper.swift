@@ -18,19 +18,28 @@ public struct ApplicationsMapper: Sendable {
     }
 
     public static func quickInstalledBundleIDs(searchDirectories: [String] = ApplicationsMapper.defaultDirectories) -> Set<String> {
-        var ids = Set<String>()
+        Set(quickInstalledApplications(searchDirectories: searchDirectories).compactMap(\.bundleID))
+    }
+
+    /// Names and bundle IDs only. Sizes and dates are left empty because they are slow to read.
+    public static func quickInstalledApplications(
+        searchDirectories: [String] = ApplicationsMapper.defaultDirectories
+    ) -> [InstalledApplication] {
+        var apps: [InstalledApplication] = []
         for directory in searchDirectories {
             let expanded = NSString(string: directory).expandingTildeInPath
             guard let entries = DirectoryWalker.readDirectory(atPath: expanded) else { continue }
             let base = URL(fileURLWithPath: expanded, isDirectory: true)
             for entry in entries where entry.kind == .directory && entry.name.hasSuffix(".app") && !entry.name.hasPrefix(".") {
                 let appURL = base.appendingPathComponent(entry.name, isDirectory: true)
-                if let bid = Bundle(url: appURL)?.bundleIdentifier {
-                    ids.insert(bid)
-                }
+                apps.append(InstalledApplication(
+                    url: appURL, name: appURL.deletingPathExtension().lastPathComponent,
+                    bundleID: Bundle(url: appURL)?.bundleIdentifier, version: nil,
+                    bytes: 0, isSystem: false, lastOpened: nil
+                ))
             }
         }
-        return ids
+        return apps
     }
 
     public func locateApplications(sink: ProgressSink) async -> [InstalledApplication] {

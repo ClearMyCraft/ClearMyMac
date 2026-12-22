@@ -125,8 +125,8 @@ struct AssistantView: View {
         case .review:
             let bytes = engine.results?.totalBytes ?? 0
             return "\(Theme.byteString(bytes)) ready to clean"
-        case .cleaned(let freed, _):
-            return "Last sweep freed \(Theme.byteString(freed))"
+        case .cleaned(let freed, _, _):
+            return "Last sweep removed \(Theme.byteString(freed))"
         case .failed(let message):
             return "Failed: \(message)"
         }

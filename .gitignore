@@ -38,8 +38,7 @@ Icon?
 *.mobileprovision
 *.provisionprofile
 
-# --- Private research notes (never published) -------------------------------
-# Notes from studying other commercial apps stay on the author's machine only.
+# --- Private notes ----------------------------------------------------------
 REVERSIING.md
 REVERSING.md
 REVERSE*.md
@@ -48,3 +47,7 @@ REVERSE*.md
 *ReverseEngineering*
 /research/
 /notes/private/
+
+# --- Claude Code personal settings ------------------------------------------
+.claude/settings.local.json
+CLAUDE.local.md

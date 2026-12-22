@@ -11,7 +11,7 @@ final class ScanEngine: ObservableObject {
         case scanning
         case review
         case cleaning
-        case cleaned(freed: Int64, failed: Int)
+        case cleaned(freed: Int64, inTrash: Int64, failed: Int)
         case failed(String)
     }
 
@@ -141,6 +141,18 @@ final class ScanEngine: ObservableObject {
         }
     }
 
+    /// Says what will happen to these items, for the confirmation dialog.
+    func removalNotice(for items: [ScannedItem]) -> String {
+        let alreadyInTrash = items.filter { $0.category == .trashBins }.count
+        if !moveToTrash || alreadyInTrash == items.count {
+            return "Items are deleted permanently. This cannot be undone."
+        }
+        let notice = "Items are moved to the Trash so you can restore them if needed."
+        return alreadyInTrash == 0
+            ? notice
+            : notice + "\nItems already in the Trash are deleted permanently."
+    }
+
     /// Cleans what is selected. `scoped` limits it to the open list, so a
     /// category page can never remove items from another category.
     func clean(scoped: Bool = false) {
@@ -204,7 +216,7 @@ final class ScanEngine: ObservableObject {
             results = remaining.items.isEmpty ? nil : remaining
         }
         progress = 1
-        phase = .cleaned(freed: outcome.freed, failed: outcome.failed.count)
+        phase = .cleaned(freed: outcome.freed, inTrash: outcome.bytesInTrash, failed: outcome.failed.count)
     }
 
     private func applyProgress(_ fraction: Double, _ text: String) {

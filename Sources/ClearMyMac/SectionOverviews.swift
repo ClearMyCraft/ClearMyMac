@@ -63,9 +63,7 @@ struct SmartCareOverview: View {
             }
             Button(localizer.tr("Cancel"), role: .cancel) {}
         } message: {
-            Text(localizer.tr(engine.moveToTrash
-                ? "Items are moved to the Trash — you can still restore them."
-                : "Items are deleted permanently. This cannot be undone."))
+            Text(localizer.tr(engine.removalNotice(for: engine.selectedItems)))
         }
     }
 

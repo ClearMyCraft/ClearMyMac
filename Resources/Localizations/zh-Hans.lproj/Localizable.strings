@@ -584,3 +584,5 @@
 "updates found · check-only by default" = "个可用更新 · 默认仅检查不自动安装";
 "wasted by exact duplicate copies" = "完全重复副本占用的冗余空间";
 "~/.grok/cache (preserves auth.json & config.toml)" = "~/.grok/cache（保留 auth.json 与 config.toml）";
+"Items already in the Trash are deleted permanently." = "已在废纸篓中的项目将被永久删除。";
+"Empty the Trash when you are ready to get this space back." = "准备好后清空废纸篓，即可收回这部分空间。";

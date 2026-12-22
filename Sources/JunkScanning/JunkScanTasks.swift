@@ -6,7 +6,7 @@ public struct CategoryScanTask: ScanTask, Sendable {
     public let weight: Double
     public let category: JunkCategory
     private let roots: [URL]
-    private let perChild: Bool
+    private let selectedByDefault: Bool
     private let maxConcurrency: Int
 
     public init(
@@ -14,14 +14,14 @@ public struct CategoryScanTask: ScanTask, Sendable {
         category: JunkCategory,
         roots: [URL],
         weight: Double = 1,
-        perChild: Bool = true,
+        selectedByDefault: Bool = true,
         maxConcurrency: Int = 10
     ) {
         self.label = label
         self.category = category
         self.roots = roots
         self.weight = weight
-        self.perChild = perChild
+        self.selectedByDefault = selectedByDefault
         self.maxConcurrency = max(1, maxConcurrency)
     }
 
@@ -35,19 +35,6 @@ public struct CategoryScanTask: ScanTask, Sendable {
             var isDir: ObjCBool = false
             guard fm.fileExists(atPath: root.path, isDirectory: &isDir), isDir.boolValue else { continue }
 
-            if !perChild {
-                let attributes = DirectoryWalker.attributes(of: root, links: links)
-                guard let attributes, attributes.size > 0 else { continue }
-                items.append(ScannedItem(
-                    path: root,
-                    name: category == .trashBins ? "Trash" : root.lastPathComponent,
-                    detail: root.path,
-                    category: category,
-                    bytes: attributes.size
-                ))
-                continue
-            }
-
             let rootPath = root.path
             guard let dirEntries = DirectoryWalker.readDirectory(atPath: rootPath) else { continue }
             let visibleNames = dirEntries
@@ -58,6 +45,7 @@ public struct CategoryScanTask: ScanTask, Sendable {
             guard !visibleNames.isEmpty else { continue }
             let totalCount = visibleNames.count
             let category = self.category
+            let selectedByDefault = self.selectedByDefault
 
             let rootItems = try await withThrowingTaskGroup(of: (String, ScannedItem?).self) { group in
                 var cursor = 0
@@ -78,7 +66,8 @@ public struct CategoryScanTask: ScanTask, Sendable {
                             name: childName,
                             detail: rootPath,
                             category: category,
-                            bytes: attributes.size
+                            bytes: attributes.size,
+                            isSelected: selectedByDefault
                         ))
                     }
                 }
@@ -175,35 +164,53 @@ public struct NamedDirectoryScanTask: ScanTask, Sendable {
 }
 
 public struct SmartScanTaskFactory {
-    public init() {}
+    private let home: URL
 
-    public func makeSmartScanTask(minimumDuration: TimeInterval = 0) -> CompoundScanTask {
-        CompoundScanTask(tasks: [
+    public init(home: URL = FileManager.default.homeDirectoryForCurrentUser) {
+        self.home = home
+    }
+
+    /// The categories that read folders under `home`, without the scanners that ask the system.
+    func folderTasks() -> [any ScanTask] {
+        [
             CategoryScanTask(
                 label: "Application Caches",
                 category: .systemJunk,
-                roots: CachesKnowledgeBase().scanRoots,
+                roots: CachesKnowledgeBase(home: home).scanRoots,
                 weight: 3
             ),
             CategoryScanTask(
-                label: "User & System Logs",
+                label: "Logs",
                 category: .systemJunk,
-                roots: LogsKnowledgeBase().scanRoots,
+                roots: LogsKnowledgeBase(home: home).scanRoots,
                 weight: 1.5
             ),
+            // Emptying the Trash cannot be undone, so each item waits for the person to pick it.
             CategoryScanTask(
                 label: "Trash Bins",
                 category: .trashBins,
-                roots: TrashBinsKnowledgeBase().scanRoots,
+                roots: TrashBinsKnowledgeBase(home: home).scanRoots,
                 weight: 0.5,
-                perChild: false
+                selectedByDefault: false
             ),
             CategoryScanTask(
                 label: "Xcode Junk",
                 category: .devJunk,
-                roots: XcodeJunkKnowledgeBase().scanRoots,
+                roots: XcodeJunkKnowledgeBase(home: home).scanRoots,
                 weight: 2
             ),
+            CategoryScanTask(
+                label: "Xcode Archives",
+                category: .devJunk,
+                roots: XcodeArchivesKnowledgeBase(home: home).scanRoots,
+                weight: 0.5,
+                selectedByDefault: false
+            ),
+        ]
+    }
+
+    public func makeSmartScanTask(minimumDuration: TimeInterval = 0) -> CompoundScanTask {
+        CompoundScanTask(tasks: folderTasks() + [
             NamedDirectoryScanTask(
                 label: "Developer Toolchain Caches",
                 category: .devJunk,

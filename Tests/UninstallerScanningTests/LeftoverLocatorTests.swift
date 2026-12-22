@@ -118,6 +118,40 @@ final class LeftoverLocatorTests: XCTestCase {
         XCTAssertTrue(LeftoverLocator.belongsToInstalledApp("UBF8T346G9.group.com.microsoft.shared", installed: ["com.microsoft.Word"]))
     }
 
+    func testBundleIDMustMatchWholeParts() {
+        let needles = LeftoverLocator.needles(for: makeApp(bundleID: "com.microsoft.VSCode", name: "Code", bytes: 1))
+        for name in ["com.microsoft.VSCode", "com.microsoft.VSCode.plist", "com.microsoft.VSCode.ShipIt",
+                     "group.com.microsoft.VSCode", "UBF8T346G9.com.microsoft.VSCode.savedState"] {
+            XCTAssertTrue(LeftoverLocator.matches(name, needles: needles), name)
+        }
+        for name in ["com.microsoft.VSCodeInsiders", "com.microsoft.VSCodeInsiders.plist", "xcom.microsoft.VSCode"] {
+            XCTAssertFalse(LeftoverLocator.matches(name, needles: needles), name)
+        }
+    }
+
+    func testFilesOfASiblingAppAreLeftAlone() async throws {
+        let fm = FileManager.default
+        let library = fm.temporaryDirectory.appendingPathComponent("sibling-\(UUID().uuidString)")
+        defer { try? fm.removeItem(at: library) }
+        for path in ["Preferences/com.example.browser.plist", "Preferences/com.example.browser.canary.plist",
+                     "Application Support/Example Browser/data", "Application Support/Example Browser Canary/data"] {
+            let url = library.appendingPathComponent(path)
+            try fm.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data(repeating: 1, count: 4_096).write(to: url)
+        }
+        let stable = makeApp(bundleID: "com.example.browser", name: "Example Browser", bytes: 1)
+        let canary = makeApp(bundleID: "com.example.browser.canary", name: "Example Browser Canary", bytes: 1)
+
+        func names(for app: InstalledApplication) async -> Set<String> {
+            let groups = await LeftoverLocator().relatedFiles(for: app, otherApps: [stable, canary], libraryRoot: library)
+            return Set(groups.flatMap { $0.items.map(\.url.lastPathComponent) })
+        }
+        let stableNames = await names(for: stable)
+        let canaryNames = await names(for: canary)
+        XCTAssertEqual(stableNames, ["com.example.browser.plist", "Example Browser"])
+        XCTAssertEqual(canaryNames, ["com.example.browser.canary.plist", "Example Browser Canary"])
+    }
+
     func testPlannerKeepsOnlySelectedGroups() {
         let app = makeApp(bundleID: nil, name: "Editor", bytes: 100)
         let plan = UninstallPlan(

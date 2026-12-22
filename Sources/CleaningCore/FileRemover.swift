@@ -70,6 +70,8 @@ public struct DirectFileRemover: FileRemover {
     }
 }
 
+/// Moves items to the Trash, or deletes them when the person turned "Move to Trash" off.
+/// Items that are already in the Trash are deleted, because emptying it is what was asked for.
 public struct ConfigDependentFileRemover: FileRemover {
     public let name: String
     private let moveToTrash: Bool
@@ -81,7 +83,8 @@ public struct ConfigDependentFileRemover: FileRemover {
 
     @discardableResult
     public func remove(_ target: RemovalTarget) throws -> URL? {
-        let remover: FileRemover = moveToTrash ? MoveToTrashFileRemover() : DirectFileRemover()
+        let useTrash = moveToTrash && !TrashLocation.contains(target.url)
+        let remover: FileRemover = useTrash ? MoveToTrashFileRemover() : DirectFileRemover()
         return try remover.remove(target)
     }
 }
@@ -91,6 +94,11 @@ public struct CleanOutcome: Sendable {
     public let failed: [String]
     public let strategy: String
     public let records: [TrashedItemRecord]
+
+    /// Part of `freed` that now sits in the Trash. It takes up space until the Trash is emptied.
+    public var bytesInTrash: Int64 {
+        records.filter { $0.trashedPath != nil }.map(\.bytes).reduce(0, +)
+    }
 
     public init(
         freed: Int64,
@@ -111,7 +119,8 @@ public enum CleaningProcessor {
         remover: FileRemover,
         sink: ProgressSink,
         sectionName: String? = nil,
-        recordHistory: Bool = true
+        recordHistory: Bool = true,
+        protectedPaths: ProtectedPaths = ProtectedPaths()
     ) async -> CleanOutcome {
         var freed: Int64 = 0
         var failed: [String] = []
@@ -123,6 +132,10 @@ public enum CleaningProcessor {
                 Double(index) / Double(max(targets.count, 1)),
                 "Removing \(target.url.lastPathComponent)…"
             )
+            guard !protectedPaths.isProtected(target.url) else {
+                failed.append(target.url.path)
+                continue
+            }
             do {
                 let trashedURL = try remover.remove(target)
                 freed += target.bytes

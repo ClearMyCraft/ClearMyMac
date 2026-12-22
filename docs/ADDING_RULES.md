@@ -10,7 +10,7 @@ Because every rule in ClearMyMac is a small, pure **Swift 6 `Sendable`** struct 
 
 Every rule must pass all five Clear My Craft safety laws:
 
-1. **Reconstructible or truly orphaned:** A `JunkScanning` cache rule must target files that the app or toolchain **recreates automatically** without losing user work, logins, or licenses.
+1. **Reconstructible or truly orphaned:** A `JunkScanning` cache rule must target files that the app or toolchain **recreates automatically** without losing user work, logins, or licenses. A folder called `cache` or `tmp` can still hold chats or installed plugins, so check the vendor's documentation and link it in your pull request.
 2. **Never touch sensitive paths:** Never target `~/Library/Keychains`, `~/.ssh`, `~/.gnupg`, `~/.aws`, `~/.kube`, browser password/cookie stores (outside dedicated opt-in privacy tools), user SQLite document databases, or Apple system prefixes (`com.apple.*`).
 3. **Symlink-safe:** Never follow symbolic links outside the intended cache directory (`DirectoryWalker` and `LeftoverLocator` skip symlinks by design).
 4. **Parameterized `home: URL`:** Always accept `home: URL = FileManager.default.homeDirectoryForCurrentUser` in `init` so unit tests run inside an isolated temporary directory — **never** against a real Mac home folder.

@@ -8,7 +8,7 @@
   </picture>
 </p>
 
-ClearMyMac is a native **Swift 6** package (`Package.swift`) compiled as a single ~5.5 MB universal macOS application (`arm64` + `x86_64`) with zero third-party telemetry or Electron/web-view dependencies.
+ClearMyMac is a native **Swift 6** package (`Package.swift`) compiled as a single ~5.5 MB universal macOS application (`arm64` + `x86_64`) with no telemetry, no third-party packages and no web views.
 
 ---
 
@@ -37,7 +37,9 @@ ClearMyMac is a native **Swift 6** package (`Package.swift`) compiled as a singl
   - `DirectoryWalker` & `ScanningShims` — kernel-batched 64 KB `getattrlistbulk` directory enumeration (`CMMReadDirBulk`) and 8-worker `dispatch_apply` work-stealing subtree sizing (`CMMSumTree`) with `O_NOFOLLOW` symlink isolation and `(dev, ino)` hard-link deduplication.
 - **`CleaningCore`:**
   - `FileRemover` protocol with `MoveToTrashFileRemover` (`FileManager.default.trashItem`) as the primary removal strategy so users can restore accidentally cleaned items from the macOS Trash.
-  - `CleaningProcessor` — cooperatively checks `Task.isCancelled` between items and returns a structured `CleanOutcome` (`freed`, `failed`, `strategy`).
+  - `ProtectedPaths` — the last check before removal. System folders, keychains, SSH and cloud credentials, saved browser passwords, shared folders such as `~/Library/Caches` itself, and files inside photo libraries are refused whichever scanner or screen asked.
+  - `CleaningProcessor` — cooperatively checks `Task.isCancelled` between items and returns a structured `CleanOutcome` (`freed`, `bytesInTrash`, `failed`, `strategy`).
+  - `CleanupHistoryStore` — keeps a local record of each removal so it can be restored from the Trash.
 
 ---
 
@@ -46,4 +48,6 @@ ClearMyMac is a native **Swift 6** package (`Package.swift`) compiled as a singl
 1. **No Implicit Deletion:** Scanners return immutable `Sendable` models (`ScannedItem`, `UninstallPlan`, `Leftover`). Only an explicit user confirmation inside the UI invokes `CleaningProcessor.clean(...)`.
 2. **Symlink Isolation:** Candidate discovery explicitly checks `resourceValues(forKeys: [.isSymbolicLinkKey])` and ignores symlinks so crafted symlinks inside a cache folder cannot redirect cleanup to another directory.
 3. **Apple & Live-Vendor Protection:** `LeftoverLocator.systemPrefixes` (`com.apple.`, `apple.`, `is.workflow.`, `org.swift.`) and `belongsToInstalledApp` (vendor prefix matching + `LSCopyApplicationURLsForBundleIdentifier`) ensure active apps and shared vendor group containers are never misclassified as orphans.
-4. **Zero Network Surface:** No `URLSession`, socket, or analytics code exists anywhere in the package graph.
+4. **Whole-Part Matching:** The uninstaller matches bundle IDs as whole dot-separated parts and leaves files alone when a sibling app such as a beta or canary build owns them.
+5. **Doubt Means No:** `GitWorkingTree` treats a missing, failing or slow Git as uncommitted work, so the folder is listed but never selected.
+6. **Offline Unless Asked:** No analytics or background network calls. Two features use the network, each only when you start it: the app update check (`AppUpdaterScanner`, which reads the update feeds of your installed apps) and the speed test (Apple's `networkQuality`).

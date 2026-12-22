@@ -259,8 +259,6 @@ public struct AIToolsScanner: Sendable {
              title: "Claude Graphite Dawn Cache", subtitle: "WebGPU graphics cache", cleanChildrenOnly: true),
         Spec(provider: .claude, category: .cachesAndLogs, relativePath: ".claude/cache",
              title: "Claude Code Global Cache", subtitle: "~/.claude/cache temporary data", cleanChildrenOnly: true),
-        Spec(provider: .claude, category: .cachesAndLogs, relativePath: ".claude/plugins/cache",
-             title: "Claude Code Plugin Download Cache", subtitle: "Cached marketplace archive downloads (keeps installed skills/plugins)", cleanChildrenOnly: true),
         Spec(provider: .claude, category: .cachesAndLogs, relativePath: ".claude/shell-snapshots",
              title: "Claude Code Shell Snapshots", subtitle: "Captured shell environment scripts from past sessions", cleanChildrenOnly: true),
         Spec(provider: .claude, category: .cachesAndLogs, relativePath: ".claude/debug",
@@ -353,8 +351,9 @@ public struct AIToolsScanner: Sendable {
              title: "Antigravity Cache", subtitle: "Reconstructible IDE cache", cleanChildrenOnly: true),
         Spec(provider: .gemini, category: .cachesAndLogs, relativePath: "Library/Logs/Antigravity",
              title: "Antigravity Logs", subtitle: "Application diagnostic logs", cleanChildrenOnly: true),
-        Spec(provider: .gemini, category: .cachesAndLogs, relativePath: ".gemini/tmp",
-             title: "Gemini CLI Temp Files", subtitle: "~/.gemini/tmp temporary working files", cleanChildrenOnly: true),
+        // Despite its name, this folder holds every saved chat (`<project>/chats`) and checkpoint.
+        Spec(provider: .gemini, category: .memoriesAndHistory, relativePath: ".gemini/tmp",
+             title: "Gemini CLI Chats & Checkpoints", subtitle: "Saved sessions in ~/.gemini/tmp", cleanChildrenOnly: true),
         Spec(provider: .gemini, category: .cachesAndLogs, relativePath: ".gemini/sandbox",
              title: "Gemini Sandbox Scratch", subtitle: "~/.gemini/sandbox temporary data", cleanChildrenOnly: true),
         Spec(provider: .gemini, category: .cachesAndLogs, relativePath: ".gemini/logs",
@@ -826,7 +825,7 @@ public struct AIToolsScanner: Sendable {
                         )
                     case let .linkedLive(provider, wtDir, repoName, branch):
                         guard let attrs = DirectoryWalker.attributes(of: wtDir, links: links), attrs.size > 0 else { return nil }
-                        let dirty = self.inspectGitStatus ? Self.hasUncommittedGitChanges(at: wtDir) : false
+                        let dirty = self.inspectGitStatus ? GitWorkingTree.mayHaveUncommittedChanges(in: wtDir) : false
                         let status = WorktreeStatus(
                             parentRepoName: repoName,
                             branchLabel: branch,
@@ -955,7 +954,7 @@ public struct AIToolsScanner: Sendable {
                 parentName = maybeRepo.lastPathComponent
             }
         }
-        let dirty = inspectGitStatus ? Self.hasUncommittedGitChanges(at: wtDir) : false
+        let dirty = inspectGitStatus ? GitWorkingTree.mayHaveUncommittedChanges(in: wtDir) : false
         return WorktreeStatus(parentRepoName: parentName, branchLabel: branch, hasUncommittedChanges: dirty)
     }
 
@@ -984,29 +983,6 @@ public struct AIToolsScanner: Sendable {
     private static func worktreeSubtitle(status: WorktreeStatus, path: String) -> String {
         let state = status.hasUncommittedChanges ? "⚠️ Has uncommitted edits" : "Clean checkout"
         return "\(state) · branch \(status.branchLabel) · \(path)"
-    }
-
-    private static func hasUncommittedGitChanges(at directory: URL) -> Bool {
-        let gitPath = "/usr/bin/git"
-        guard FileManager.default.isExecutableFile(atPath: gitPath) else { return false }
-        let proc = Process()
-        proc.executableURL = URL(fileURLWithPath: gitPath)
-        proc.arguments = ["-C", directory.path, "status", "--porcelain", "--untracked-files=normal"]
-        let out = Pipe()
-        proc.standardOutput = out
-        proc.standardError = FileHandle.nullDevice
-        do {
-            try proc.run()
-        } catch {
-            return false
-        }
-        let sample = out.fileHandleForReading.readData(ofLength: 64)
-        if proc.isRunning {
-            proc.terminate()
-        }
-        proc.waitUntilExit()
-        let text = String(decoding: sample, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
-        return !text.isEmpty
     }
 
     // MARK: - Filesystem Helpers

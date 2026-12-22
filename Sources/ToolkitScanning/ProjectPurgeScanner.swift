@@ -158,7 +158,7 @@ public struct ProjectPurgeScanner: Sendable {
             if let cached = gitCache[projKey] {
                 dirty = cached
             } else {
-                let computed = Self.hasUncommittedGitChanges(in: match.projectDir)
+                let computed = GitWorkingTree.mayHaveUncommittedChanges(in: match.projectDir)
                 gitCache[projKey] = computed
                 dirty = computed
             }
@@ -284,39 +284,5 @@ public struct ProjectPurgeScanner: Sendable {
             }
         }
         return latest == .distantPast ? Date() : latest
-    }
-
-    public static func hasUncommittedGitChanges(in projectDir: URL) -> Bool {
-        // Walk up at most 3 levels to check if projectDir lives inside a git repository
-        var candidate = projectDir
-        var foundGit = false
-        for _ in 0..<3 {
-            if FileManager.default.fileExists(atPath: candidate.appendingPathComponent(".git").path) {
-                foundGit = true
-                break
-            }
-            let parent = candidate.deletingLastPathComponent()
-            if parent.path == candidate.path { break }
-            candidate = parent
-        }
-        guard foundGit else { return false }
-
-        let gitExec = URL(fileURLWithPath: "/usr/bin/git")
-        guard FileManager.default.isExecutableFile(atPath: gitExec.path) else { return false }
-        let proc = Process()
-        proc.executableURL = gitExec
-        proc.arguments = ["-C", projectDir.path, "status", "--porcelain", "--untracked-files=normal", "--", "."]
-        let pipe = Pipe()
-        proc.standardOutput = pipe
-        proc.standardError = Pipe()
-        do {
-            try proc.run()
-            proc.waitUntilExit()
-            guard proc.terminationStatus == 0 else { return false }
-            let out = String(data: pipe.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
-            return !out.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        } catch {
-            return false
-        }
     }
 }

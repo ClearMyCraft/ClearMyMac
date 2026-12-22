@@ -70,7 +70,7 @@ public struct ScannedItem: Identifiable, Hashable, Codable, Sendable {
         if p.contains("Messages/Attachments") {
             return "Opt-in local Messages media archive; kept unselected by default to protect chat photos."
         }
-        if p.contains("/Logs/") || p.hasPrefix("/private/var/log") {
+        if p.contains("/Logs/") {
             return "Diagnostic and crash log history; apps create fresh log files automatically when needed."
         }
         switch category {

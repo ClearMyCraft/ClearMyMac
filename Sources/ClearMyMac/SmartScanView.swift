@@ -31,8 +31,8 @@ struct SmartScanView: View {
                 } else {
                     ReviewView()
                 }
-            case .cleaned(let freed, let failed):
-                CleanedView(freed: freed, failed: failed)
+            case .cleaned(let freed, let inTrash, let failed):
+                CleanedView(freed: freed, inTrash: inTrash, failed: failed)
             case .failed(let message):
                 FailureView(message: message)
             }
@@ -274,10 +274,8 @@ struct ReviewView: View {
     private var confirmMessage: String {
         let names = overviewNameList(engine.scopedSelectedItems.sorted { $0.bytes > $1.bytes }.map(\.name))
         let scope = engine.focusCategory.map { "Only \($0.rawValue) is affected." } ?? ""
-        let how = engine.moveToTrash
-            ? "Items are moved to the Trash so you can restore them if needed."
-            : "Items are deleted permanently. This cannot be undone."
-        return "\(names)\n\n\(scope)\(scope.isEmpty ? "" : " ")\(how)"
+        let how = engine.removalNotice(for: engine.scopedSelectedItems)
+        return "\(names)\n\n\(scope)\(scope.isEmpty ? "" : "\n")\(how)"
     }
 
     private func toggleExpand(_ category: JunkCategory) {
@@ -507,6 +505,7 @@ struct ItemRow: View {
 
 struct CleanedView: View {
     let freed: Int64
+    let inTrash: Int64
     let failed: Int
     @EnvironmentObject private var engine: ScanEngine
     @ObservedObject private var localizer = AppLocalizer.shared
@@ -516,7 +515,7 @@ struct CleanedView: View {
             Spacer()
             SuccessBadge()
             VStack(spacing: 8) {
-                Text(localizer.tr("\(Theme.byteString(freed)) freed"))
+                Text(localizer.tr("\(Theme.byteString(freed)) \(inTrash > 0 ? "removed" : "freed")"))
                     .font(.system(size: 34, weight: .bold))
                     .monospacedDigit()
                     .foregroundStyle(Theme.accent)
@@ -525,7 +524,9 @@ struct CleanedView: View {
                         .font(.system(size: 13.5))
                         .foregroundStyle(.orange)
                 } else {
-                    Text(localizer.tr("Your Mac has breathing room again."))
+                    Text(localizer.tr(inTrash > 0
+                        ? "Empty the Trash when you are ready to get this space back."
+                        : "Your Mac has breathing room again."))
                         .font(.system(size: 14))
                         .foregroundStyle(Theme.textSecondary)
                 }

@@ -584,3 +584,5 @@
 "updates found · check-only by default" = "updates found · check-only by default";
 "wasted by exact duplicate copies" = "wasted by exact duplicate copies";
 "~/.grok/cache (preserves auth.json & config.toml)" = "~/.grok/cache (preserves auth.json & config.toml)";
+"Items already in the Trash are deleted permanently." = "Items already in the Trash are deleted permanently.";
+"Empty the Trash when you are ready to get this space back." = "Empty the Trash when you are ready to get this space back.";

@@ -535,6 +535,7 @@ final class UninstallerEngine: ObservableObject {
         let appName = app.name
         let appURL = app.url
         let locator = LeftoverLocator()
+        let installed = allApps
         Task {
             let sink = ProgressSink { _, _ in }
             let lightweight = InstalledApplication(
@@ -542,7 +543,7 @@ final class UninstallerEngine: ObservableObject {
                 bytes: 0, isSystem: false, lastOpened: nil
             )
             let groups = await Task.detached(priority: .utility) {
-                await locator.relatedFiles(for: lightweight, sink: sink)
+                await locator.relatedFiles(for: lightweight, otherApps: installed, sink: sink)
             }.value
             guard !Task.isCancelled else { return }
             var selected = Set<String>()
@@ -624,6 +625,7 @@ final class UninstallerEngine: ObservableObject {
         progressText = "Collecting related files…"
 
         let locator = LeftoverLocator()
+        let installed = allApps
         var targets: [RemovalTarget] = []
         for (index, app) in apps.enumerated() {
             progressText = "Preparing \(app.name)…"
@@ -635,7 +637,7 @@ final class UninstallerEngine: ObservableObject {
                     bytes: 0, isSystem: false, lastOpened: nil
                 )
                 let groups = await Task.detached(priority: .userInitiated) {
-                    await locator.relatedFiles(for: lightweight)
+                    await locator.relatedFiles(for: lightweight, otherApps: installed)
                 }.value
                 targets.append(RemovalTarget(url: app.url, bytes: app.bytes))
                 for group in groups where group.kind.isSelectedByDefault {

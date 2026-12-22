@@ -26,7 +26,7 @@
 
 **ClearMyMac** is a free, open-source macOS cleaner, app uninstaller, and disk space map written in native Swift and SwiftUI (~5.5 MB universal binary for Apple Silicon & Intel).
 
-- **Offline by default** — Zero telemetry, analytics, or surprise network calls (the optional app update checker is off unless you turn it on).
+- **Offline by default** — Zero telemetry, analytics, or surprise network calls (only the app update check and the speed test use the network, and only when you start them).
 - **Nothing hidden** — Every item shows its exact file path and a plain-English reason why it is safe before you confirm.
 - **Trash first** — Cleaned files move to the macOS Trash first, with 1-click restore from Cleanup History.
 - **6 languages** — Switch live between English, Spanish, German, French, Japanese, and Simplified Chinese.
