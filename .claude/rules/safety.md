@@ -13,7 +13,7 @@ The family-wide standard is [SAFETY.md](https://github.com/ClearMyCraft/.github/
 
 An item may be selected before the person has looked at it only when an app or tool rebuilds it without them noticing.
 
-- Never preselect Xcode archives, Trash items, device backups, chat attachments, AI chats, model weights or worktrees.
+- Never preselect Xcode archives, Trash items, device backups, mail or chat attachments, AI chats, model weights or worktrees.
 - Similar photos: only what `SimilarPhotoCluster.preselectedIDs` returns, which is shots of the same moment.
 - A folder name proves nothing. `~/.gemini/tmp` holds saved chats and `~/.claude/plugins/cache` holds installed plugins. Check the vendor's documentation and link it in the pull request.
 - Doubt counts as a reason not to select. `GitWorkingTree.mayHaveUncommittedChanges` says yes when Git is missing, fails or is slow; do the same in new checks.

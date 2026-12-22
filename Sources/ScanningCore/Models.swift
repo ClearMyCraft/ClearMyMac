@@ -65,7 +65,7 @@ public struct ScannedItem: Identifiable, Hashable, Codable, Sendable {
             return "Opt-in local iOS/iPadOS backup; kept unselected by default so you only remove old device backups."
         }
         if p.contains("Mail Downloads") {
-            return "Local copy of opened email attachments; original messages and attachments remain on your mail server."
+            return "Attachments you opened from Mail. One you edited afterwards may be saved only here, so look before you remove it."
         }
         if p.contains("Messages/Attachments") {
             return "Opt-in local Messages media archive; kept unselected by default to protect chat photos."

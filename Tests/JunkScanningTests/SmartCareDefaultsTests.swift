@@ -40,6 +40,13 @@ final class SmartCareDefaultsTests: XCTestCase {
         XCTAssertEqual(Set(items.filter { !$0.isSelected }.map(\.name)), ["2026-12-01", "holiday.mov"])
     }
 
+    func testOpenedMailAttachmentsAreNotSelected() async throws {
+        try write("Library/Containers/com.apple.mail/Data/Library/Mail Downloads/A1/contract-edited.docx")
+        let items = try await SystemDataScanTask(home: home).run(sink: ProgressSink { _, _ in })
+        XCTAssertEqual(items.map(\.name), ["Mail Downloaded Attachments"])
+        XCTAssertFalse(items.contains(where: \.isSelected))
+    }
+
     func testTrashIsListedItemByItem() async throws {
         try write(".Trash/one.dmg")
         try write(".Trash/two/file.bin")

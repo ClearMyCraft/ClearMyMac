@@ -221,7 +221,7 @@
 "Local Model Weights" = "Poids de modèles locaux";
 "Local Scrubber" = "Nettoyeur local";
 "Local Time Machine APFS snapshots and virtual machine disk images hidden inside System Data." = "Instantanés APFS locaux Time Machine et disques de machines virtuelles cachés dans Données système.";
-"Local copy of opened email attachments; original messages and attachments remain on your mail server." = "Copie locale des pièces jointes Mail ouvertes ; les originaux restent sur votre serveur de messagerie.";
+"Attachments you opened from Mail. One you edited afterwards may be saved only here, so look before you remove it." = "Pièces jointes ouvertes depuis Mail. Si vous en avez modifié une, elle n’est peut-être enregistrée qu’ici : vérifiez avant de supprimer.";
 "Local iOS backups, Mail downloads and Messages attachments." = "Sauvegardes iOS locales, téléchargements Mail et pièces jointes Messages.";
 "Local iPhone & iPad Backups" = "Sauvegardes locales iPhone et iPad";
 "Local images generated during Codex sessions" = "Images locales générées lors des sessions Codex";
@@ -236,7 +236,7 @@
 "Low-storage threshold:" = "Seuil d’espace faible :";
 "Mac Health:" = "Santé du Mac :";
 "Macintosh HD" = "Macintosh HD";
-"Mail Downloads are safe to clear anytime; review Messages attachments selectively." = "Les téléchargements Mail peuvent être purgés sans risque ; vérifiez les pièces jointes Messages au cas par cas.";
+"Look through both before you remove anything: an attachment you opened and edited may be saved only here." = "Parcourez les deux avant de supprimer quoi que ce soit : une pièce jointe ouverte puis modifiée n’est peut-être enregistrée qu’ici.";
 "Malformed or broken settings file; moving it to Trash lets the app write clean defaults." = "Fichier de préférences corrompu ; le placer dans la Corbeille permet à l’app de recréer des réglages sains.";
 "Manage All Apps" = "Gérer toutes les apps";
 "Managed by macOS" = "Géré par macOS";

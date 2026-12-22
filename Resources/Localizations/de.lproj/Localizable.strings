@@ -221,7 +221,7 @@
 "Local Model Weights" = "Lokale Modellgewichte";
 "Local Scrubber" = "Lokaler Bereiniger";
 "Local Time Machine APFS snapshots and virtual machine disk images hidden inside System Data." = "Lokale Time-Machine-APFS-Schnappschüsse und virtuelle Festplatten innerhalb der Systemdaten.";
-"Local copy of opened email attachments; original messages and attachments remain on your mail server." = "Lokale Kopie geöffneter Mail-Anhänge; Original-E-Mails und Anhänge bleiben auf dem Mailserver.";
+"Attachments you opened from Mail. One you edited afterwards may be saved only here, so look before you remove it." = "Anhänge, die du aus Mail geöffnet hast. Ein danach bearbeiteter Anhang ist vielleicht nur hier gespeichert, also vor dem Entfernen ansehen.";
 "Local iOS backups, Mail downloads and Messages attachments." = "Lokale iOS-Backups, Mail-Downloads und Nachrichten-Anhänge.";
 "Local iPhone & iPad Backups" = "Lokale iPhone- & iPad-Backups";
 "Local images generated during Codex sessions" = "Während Codex-Sitzungen lokal generierte Bilder";
@@ -236,7 +236,7 @@
 "Low-storage threshold:" = "Speicher-Warnschwelle:";
 "Mac Health:" = "Mac-Zustand:";
 "Macintosh HD" = "Macintosh HD";
-"Mail Downloads are safe to clear anytime; review Messages attachments selectively." = "Mail-Downloads sind jederzeit sicher löschbar; Nachrichten-Anhänge gezielt prüfen.";
+"Look through both before you remove anything: an attachment you opened and edited may be saved only here." = "Sieh beide durch, bevor du etwas entfernst: Ein geöffneter und bearbeiteter Anhang ist vielleicht nur hier gespeichert.";
 "Malformed or broken settings file; moving it to Trash lets the app write clean defaults." = "Beschädigte Einstellungsdatei; nach Verschieben in den Papierkorb legt die App saubere Standardwerte an.";
 "Manage All Apps" = "Alle Programme verwalten";
 "Managed by macOS" = "Von macOS verwaltet";

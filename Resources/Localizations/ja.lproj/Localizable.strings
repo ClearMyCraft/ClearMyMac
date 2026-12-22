@@ -221,7 +221,7 @@
 "Local Model Weights" = "ローカルモデル重み";
 "Local Scrubber" = "ローカルクリーナー";
 "Local Time Machine APFS snapshots and virtual machine disk images hidden inside System Data." = "「システムデータ」内に隠れているローカルTime Machineスナップショットと仮想マシンディスク。";
-"Local copy of opened email attachments; original messages and attachments remain on your mail server." = "メールで開いた添付ファイルのローカルコピーです。元のメールと添付はサーバー上に残ります。";
+"Attachments you opened from Mail. One you edited afterwards may be saved only here, so look before you remove it." = "メールから開いた添付ファイルです。その後に編集したものはここにしか保存されていないことがあるので、削除する前に確認してください。";
 "Local iOS backups, Mail downloads and Messages attachments." = "ローカルiOSバックアップ、メールのダウンロード、メッセージ添付ファイル。";
 "Local iPhone & iPad Backups" = "iPhone／iPadのローカルバックアップ";
 "Local images generated during Codex sessions" = "Codexセッション中に生成されたローカル画像";
@@ -236,7 +236,7 @@
 "Low-storage threshold:" = "空き容量のしきい値:";
 "Mac Health:" = "Macの状態:";
 "Macintosh HD" = "Macintosh HD";
-"Mail Downloads are safe to clear anytime; review Messages attachments selectively." = "メールのダウンロードキャッシュはいつでも安全に削除可能。メッセージ添付は個別に確認してください。";
+"Look through both before you remove anything: an attachment you opened and edited may be saved only here." = "削除する前に両方を確認してください。開いて編集した添付ファイルは、ここにしか保存されていないことがあります。";
 "Malformed or broken settings file; moving it to Trash lets the app write clean defaults." = "破損した設定ファイルです。ゴミ箱へ移すとアプリが正常な初期設定を再作成します。";
 "Manage All Apps" = "すべてのアプリを管理";
 "Managed by macOS" = "macOSが自動管理";

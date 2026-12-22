@@ -221,7 +221,7 @@
 "Local Model Weights" = "本地大模型权重";
 "Local Scrubber" = "本地隐私净化";
 "Local Time Machine APFS snapshots and virtual machine disk images hidden inside System Data." = "隐藏在“系统数据”中的本地时间机器 APFS 快照与虚拟机磁盘映像。";
-"Local copy of opened email attachments; original messages and attachments remain on your mail server." = "已打开邮件附件的本地缓存副本；原始邮件与附件仍安全保留在邮件服务器上。";
+"Attachments you opened from Mail. One you edited afterwards may be saved only here, so look before you remove it." = "从“邮件”中打开过的附件。之后编辑过的附件可能只保存在这里，移除前请先查看。";
 "Local iOS backups, Mail downloads and Messages attachments." = "本地 iOS 备份、邮件下载附件与信息附件。";
 "Local iPhone & iPad Backups" = "本地 iPhone 与 iPad 备份";
 "Local images generated during Codex sessions" = "Codex 会话期间生成的本地图像";
@@ -236,7 +236,7 @@
 "Low-storage threshold:" = "低空间提醒阈值：";
 "Mac Health:" = "Mac 健康度：";
 "Macintosh HD" = "Macintosh HD";
-"Mail Downloads are safe to clear anytime; review Messages attachments selectively." = "“邮件”附件本地副本可随时安全清理（原件仍在邮件服务器）；“信息”附件建议按需勾选。";
+"Look through both before you remove anything: an attachment you opened and edited may be saved only here." = "移除前请先查看这两处：打开并编辑过的附件可能只保存在这里。";
 "Malformed or broken settings file; moving it to Trash lets the app write clean defaults." = "损坏的偏好设置文件；移至废纸篓后应用会自动重新生成正常配置。";
 "Manage All Apps" = "管理全部应用";
 "Managed by macOS" = "由 macOS 系统管理";

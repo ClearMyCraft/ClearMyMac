@@ -441,7 +441,7 @@ enum DemoData {
     // MARK: Smart Care
 
     static var junk: [ScannedItem] {
-        func item(_ root: String, _ name: String, _ category: JunkCategory, _ bytes: Int64) -> ScannedItem {
+        func item(_ root: String, _ name: String, _ category: JunkCategory, _ bytes: Int64, selected: Bool = true) -> ScannedItem {
             let rootURL = url(root)
             return ScannedItem(
                 path: rootURL.appendingPathComponent(name),
@@ -449,7 +449,7 @@ enum DemoData {
                 detail: rootURL.path,
                 category: category,
                 bytes: bytes,
-                isSelected: category != .trashBins
+                isSelected: selected && category != .trashBins
             )
         }
         return [
@@ -482,7 +482,7 @@ enum DemoData {
                 bytes: gb(9.64),
                 isSelected: false
             ),
-            item("~/Library/Containers/com.apple.mail/Data/Library", "Mail Downloads", .systemData, 742 * MB),
+            item("~/Library/Containers/com.apple.mail/Data/Library", "Mail Downloads", .systemData, 742 * MB, selected: false),
             item("~/Library/Preferences", "com.oldvendor.helper.plist", .brokenPrefs, 8 * KB),
         ].sorted { $0.bytes > $1.bytes }
     }

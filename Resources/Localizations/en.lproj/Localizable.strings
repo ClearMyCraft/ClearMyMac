@@ -221,7 +221,7 @@
 "Local Model Weights" = "Local Model Weights";
 "Local Scrubber" = "Local Scrubber";
 "Local Time Machine APFS snapshots and virtual machine disk images hidden inside System Data." = "Local Time Machine APFS snapshots and virtual machine disk images hidden inside System Data.";
-"Local copy of opened email attachments; original messages and attachments remain on your mail server." = "Local copy of opened email attachments; original messages and attachments remain on your mail server.";
+"Attachments you opened from Mail. One you edited afterwards may be saved only here, so look before you remove it." = "Attachments you opened from Mail. One you edited afterwards may be saved only here, so look before you remove it.";
 "Local iOS backups, Mail downloads and Messages attachments." = "Local iOS backups, Mail downloads and Messages attachments.";
 "Local iPhone & iPad Backups" = "Local iPhone & iPad Backups";
 "Local images generated during Codex sessions" = "Local images generated during Codex sessions";
@@ -236,7 +236,7 @@
 "Low-storage threshold:" = "Low-storage threshold:";
 "Mac Health:" = "Mac Health:";
 "Macintosh HD" = "Macintosh HD";
-"Mail Downloads are safe to clear anytime; review Messages attachments selectively." = "Mail Downloads are safe to clear anytime; review Messages attachments selectively.";
+"Look through both before you remove anything: an attachment you opened and edited may be saved only here." = "Look through both before you remove anything: an attachment you opened and edited may be saved only here.";
 "Malformed or broken settings file; moving it to Trash lets the app write clean defaults." = "Malformed or broken settings file; moving it to Trash lets the app write clean defaults.";
 "Manage All Apps" = "Manage All Apps";
 "Managed by macOS" = "Managed by macOS";
