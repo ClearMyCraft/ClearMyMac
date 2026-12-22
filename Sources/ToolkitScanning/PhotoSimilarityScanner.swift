@@ -13,6 +13,9 @@ public struct SimilarPhotoMember: Identifiable, Hashable, Sendable {
     public let dHash: UInt64
     public let isBestShot: Bool
     public let photoKitAssetID: String?
+    /// When the camera took the photo. `nil` when the file does not say; file dates change with every copy.
+    public let takenAt: Date?
+    public let isFavorite: Bool
 
     public init(
         url: URL,
@@ -22,7 +25,9 @@ public struct SimilarPhotoMember: Identifiable, Hashable, Sendable {
         sharpnessScore: Double,
         dHash: UInt64,
         isBestShot: Bool,
-        photoKitAssetID: String? = nil
+        photoKitAssetID: String? = nil,
+        takenAt: Date? = nil,
+        isFavorite: Bool = false
     ) {
         self.url = url
         self.bytes = bytes
@@ -32,6 +37,8 @@ public struct SimilarPhotoMember: Identifiable, Hashable, Sendable {
         self.dHash = dHash
         self.isBestShot = isBestShot
         self.photoKitAssetID = photoKitAssetID
+        self.takenAt = takenAt
+        self.isFavorite = isFavorite
     }
 
     public var id: String { photoKitAssetID ?? url.path }
@@ -51,6 +58,21 @@ public struct SimilarPhotoCluster: Identifiable, Hashable, Sendable {
     public var reclaimableBytes: Int64 {
         members.filter { !$0.isBestShot }.map(\.bytes).reduce(0, +)
     }
+
+    /// Longest gap to the best shot for a photo to count as the same moment.
+    public static let sameMomentSeconds: TimeInterval = 10
+
+    /// Photos that may be selected before the person has looked at them: a direct match with the best shot,
+    /// taken within seconds of it, and not a favorite. Looking alike is not enough.
+    public var preselectedIDs: Set<String> {
+        guard let best = members.first(where: { $0.isBestShot }), let bestTakenAt = best.takenAt else { return [] }
+        let burst = members.filter { member in
+            guard !member.isBestShot, !member.isFavorite, let takenAt = member.takenAt else { return false }
+            return abs(takenAt.timeIntervalSince(bestTakenAt)) <= Self.sameMomentSeconds
+                && PhotoSimilarityScanner.hammingDistance(member.dHash, best.dHash) <= PhotoSimilarityScanner.maxHammingDistance
+        }
+        return Set(burst.map(\.id))
+    }
 }
 
 /// Zero-dependency 64-bit perceptual difference hash (`dHash`) + 2D Laplacian sharpness scorer
@@ -63,6 +85,18 @@ public struct PhotoSimilarityScanner: Sendable {
 
     public static func hammingDistance(_ a: UInt64, _ b: UInt64) -> Int {
         (a ^ b).nonzeroBitCount
+    }
+
+    /// The capture time from the photo's EXIF data.
+    static func captureDate(ofImageAt url: URL) -> Date? {
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+              let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+              let exif = properties[kCGImagePropertyExifDictionary] as? [CFString: Any],
+              let text = exif[kCGImagePropertyExifDateTimeOriginal] as? String else { return nil }
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyy:MM:dd HH:mm:ss"
+        return formatter.date(from: text)
     }
 
     /// Computes a 64-bit horizontal gradient difference hash from a 9×8 grayscale buffer,
@@ -246,7 +280,8 @@ public struct PhotoSimilarityScanner: Sendable {
                     pixelHeight: e.height,
                     sharpnessScore: e.sharpness,
                     dHash: e.hash,
-                    isBestShot: idx == bestIdx
+                    isBestShot: idx == bestIdx,
+                    takenAt: Self.captureDate(ofImageAt: e.url)
                 )
             }
             clusters.append(SimilarPhotoCluster(
@@ -302,6 +337,8 @@ public struct PhotoSimilarityScanner: Sendable {
         struct PhotoKitEntry {
             let localID: String
             let filename: String
+            let takenAt: Date?
+            let isFavorite: Bool
             let bytes: Int64
             let width: Int
             let height: Int
@@ -351,6 +388,8 @@ public struct PhotoSimilarityScanner: Sendable {
             rawEntries.append(PhotoKitEntry(
                 localID: asset.localIdentifier,
                 filename: filename,
+                takenAt: asset.creationDate,
+                isFavorite: asset.isFavorite,
                 bytes: byteSize,
                 width: asset.pixelWidth,
                 height: asset.pixelHeight,
@@ -390,7 +429,9 @@ public struct PhotoSimilarityScanner: Sendable {
                     sharpnessScore: item.sharpness,
                     dHash: item.hash,
                     isBestShot: idx == best,
-                    photoKitAssetID: item.localID
+                    photoKitAssetID: item.localID,
+                    takenAt: item.takenAt,
+                    isFavorite: item.isFavorite
                 )
             }
             clusters.append(SimilarPhotoCluster(id: "photokit:\(rawEntries[best].localID)", members: members))

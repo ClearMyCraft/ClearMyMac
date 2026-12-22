@@ -68,7 +68,7 @@ final class ClutterEngine: ObservableObject {
         selectedFiles = []
         selectedGroups = Set(demo.duplicates.map(\.id))
         selectedProjectIDs = Set(projectArtifacts.filter(\.isDefaultSelected).map(\.id))
-        selectedPhotoIDs = Set(similarPhotoClusters.flatMap { $0.members.filter { !$0.isBestShot }.map(\.id) })
+        selectedPhotoIDs = Set(similarPhotoClusters.flatMap(\.preselectedIDs))
         progress = 1
         showOverview = true
         phase = .browsing
@@ -141,8 +141,7 @@ final class ClutterEngine: ObservableObject {
             self.selectedGroups = Set(filtered.duplicates.map(\.id))
             // Only projects untouched 30+ days AND clean in Git are selected by default
             self.selectedProjectIDs = Set(filteredProjects.filter(\.isDefaultSelected).map(\.id))
-            // Best shots stay unselected; redundant burst frames are pre-selected
-            self.selectedPhotoIDs = Set(filteredPhotos.flatMap { $0.members.filter { !$0.isBestShot }.map(\.id) })
+            self.selectedPhotoIDs = Set(filteredPhotos.flatMap(\.preselectedIDs))
             self.progress = 1
             self.showOverview = true
             self.phase = .browsing
@@ -409,9 +408,7 @@ final class ClutterEngine: ObservableObject {
             var existingIDs = Set(self.similarPhotoClusters.map(\.id))
             for cluster in clusters where existingIDs.insert(cluster.id).inserted {
                 self.similarPhotoClusters.append(cluster)
-                for member in cluster.members where !member.isBestShot {
-                    self.selectedPhotoIDs.insert(member.id)
-                }
+                self.selectedPhotoIDs.formUnion(cluster.preselectedIDs)
             }
             self.isScanningPhotosLibrary = false
         }

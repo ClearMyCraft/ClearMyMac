@@ -878,16 +878,16 @@ enum DemoData {
             SimilarPhotoCluster(
                 id: "burst-sunset",
                 members: [
-                    SimilarPhotoMember(url: url("~/Pictures/Sunset_Burst_01.HEIC"), bytes: 8_400 * KB, pixelWidth: 4032, pixelHeight: 3024, sharpnessScore: 412, dHash: 0x8F3C, isBestShot: true),
-                    SimilarPhotoMember(url: url("~/Pictures/Sunset_Burst_02.HEIC"), bytes: 8_120 * KB, pixelWidth: 4032, pixelHeight: 3024, sharpnessScore: 198, dHash: 0x8F3D, isBestShot: false),
-                    SimilarPhotoMember(url: url("~/Pictures/Sunset_Burst_03.HEIC"), bytes: 7_960 * KB, pixelWidth: 4032, pixelHeight: 3024, sharpnessScore: 154, dHash: 0x8F39, isBestShot: false),
+                    SimilarPhotoMember(url: url("~/Pictures/Sunset_Burst_01.HEIC"), bytes: 8_400 * KB, pixelWidth: 4032, pixelHeight: 3024, sharpnessScore: 412, dHash: 0x8F3C, isBestShot: true, takenAt: Date(timeIntervalSince1970: 1_750_000_001)),
+                    SimilarPhotoMember(url: url("~/Pictures/Sunset_Burst_02.HEIC"), bytes: 8_120 * KB, pixelWidth: 4032, pixelHeight: 3024, sharpnessScore: 198, dHash: 0x8F3D, isBestShot: false, takenAt: Date(timeIntervalSince1970: 1_750_000_002)),
+                    SimilarPhotoMember(url: url("~/Pictures/Sunset_Burst_03.HEIC"), bytes: 7_960 * KB, pixelWidth: 4032, pixelHeight: 3024, sharpnessScore: 154, dHash: 0x8F39, isBestShot: false, takenAt: Date(timeIntervalSince1970: 1_750_000_003)),
                 ]
             ),
             SimilarPhotoCluster(
                 id: "burst-stage",
                 members: [
-                    SimilarPhotoMember(url: url("~/Pictures/Keynote_Stage_1.JPG"), bytes: 6_200 * KB, pixelWidth: 4032, pixelHeight: 3024, sharpnessScore: 385, dHash: 0x1A44, isBestShot: true),
-                    SimilarPhotoMember(url: url("~/Pictures/Keynote_Stage_2.JPG"), bytes: 6_050 * KB, pixelWidth: 4032, pixelHeight: 3024, sharpnessScore: 204, dHash: 0x1A45, isBestShot: false),
+                    SimilarPhotoMember(url: url("~/Pictures/Keynote_Stage_1.JPG"), bytes: 6_200 * KB, pixelWidth: 4032, pixelHeight: 3024, sharpnessScore: 385, dHash: 0x1A44, isBestShot: true, takenAt: Date(timeIntervalSince1970: 1_750_000_004)),
+                    SimilarPhotoMember(url: url("~/Pictures/Keynote_Stage_2.JPG"), bytes: 6_050 * KB, pixelWidth: 4032, pixelHeight: 3024, sharpnessScore: 204, dHash: 0x1A45, isBestShot: false, takenAt: Date(timeIntervalSince1970: 1_750_000_005)),
                 ]
             ),
         ]

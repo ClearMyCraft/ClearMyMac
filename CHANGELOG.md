@@ -8,6 +8,7 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 - **Smart Care no longer selects things you cannot rebuild.** Xcode archives and Trash items are listed but not selected, and Trash items are listed one by one instead of as a single entry.
+- **Similar photos** are selected only when they were taken within 10 seconds of the best shot and are not a favorite. Before, every photo that looked alike was selected.
 - **AI Tools:** saved Gemini CLI chats are treated as history instead of a cache, and installed Claude Code plugins are no longer offered as a download cache.
 - **Uninstaller:** removing one app no longer picks up files of a sibling such as VS Code Insiders or Chrome Canary.
 - **Project Purge and AI worktrees:** a folder is selected only when Git confirms there is nothing uncommitted. A missing, failing or slow Git now counts as uncommitted work, and repositories are found however deep the folder is.

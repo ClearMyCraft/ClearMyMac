@@ -322,6 +322,28 @@ final class ProtectionAndSystemTests: XCTestCase {
         XCTAssertEqual(cluster.members.count, 2)
         let best = try XCTUnwrap(cluster.members.first(where: \.isBestShot))
         XCTAssertEqual(best.name, "burst_sharp.png")
+        XCTAssertTrue(cluster.preselectedIDs.isEmpty, "Files that do not say when they were taken are left to the person")
+    }
+
+    func testOnlyBurstShotsOfTheSameMomentArePreselected() {
+        let taken = Date(timeIntervalSince1970: 1_750_000_000)
+        func photo(_ name: String, after seconds: TimeInterval?, hash: UInt64 = 0, best: Bool = false, favorite: Bool = false) -> SimilarPhotoMember {
+            SimilarPhotoMember(
+                url: URL(fileURLWithPath: "/Pictures/\(name)"), bytes: 1, pixelWidth: 1, pixelHeight: 1,
+                sharpnessScore: 1, dHash: hash, isBestShot: best,
+                takenAt: seconds.map { taken.addingTimeInterval($0) }, isFavorite: favorite
+            )
+        }
+        let others = [
+            photo("burst", after: 10),
+            photo("later", after: 11),
+            photo("undated", after: nil),
+            photo("favorite", after: 1, favorite: true),
+            photo("chained", after: 1, hash: 0x1FF),
+        ]
+        let cluster = SimilarPhotoCluster(id: "a", members: [photo("best", after: 0, best: true)] + others)
+        XCTAssertEqual(cluster.preselectedIDs, ["/Pictures/burst"])
+        XCTAssertTrue(SimilarPhotoCluster(id: "b", members: others).preselectedIDs.isEmpty, "Without the best shot nothing is known to stay")
     }
 
     func testAppUpdaterOptInGuardAppcastXMLAndBrewJSONParsing() async throws {
