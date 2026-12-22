@@ -36,6 +36,14 @@ let package = Package(
             path: "Sources/ClearMyMac"
         ),
         .testTarget(
+            name: "CleaningCoreTests",
+            dependencies: ["CleaningCore", "ScanningCore"]
+        ),
+        .testTarget(
+            name: "JunkScanningTests",
+            dependencies: ["JunkScanning", "ScanningCore"]
+        ),
+        .testTarget(
             name: "SpaceLensScanningTests",
             dependencies: ["SpaceLensScanning", "ScanningCore"]
         ),

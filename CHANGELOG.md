@@ -6,6 +6,27 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-22
+
+### Fixed
+- **Smart Care no longer selects things you cannot rebuild.** Xcode archives and Trash items are listed but not selected, and Trash items are listed one by one instead of as a single entry.
+- **Caches of macOS itself** (`com.apple.*`) are listed but not selected.
+- **Similar photos** are selected only when they were taken within 10 seconds of the best shot and are not a favorite. Before, every photo that looked alike was selected.
+- **Mail attachments** you opened are listed but not selected. One that you edited may be saved only there.
+- **AI Tools:** saved Gemini CLI chats are treated as history instead of a cache, and installed Claude Code plugins are no longer offered as a download cache.
+- **Uninstaller:** removing one app no longer picks up files of a sibling such as VS Code Insiders or Chrome Canary.
+- **Project Purge and AI worktrees:** a folder is selected only when Git confirms there is nothing uncommitted. A missing, failing or slow Git now counts as uncommitted work, and repositories are found however deep the folder is.
+- **Exclusions** inside a folder are respected: a cache that holds an excluded file is no longer removed as a whole, on any screen or from the command line.
+- **Startup items** you remove go to the Trash and can be restored from Cleanup History.
+- **Command line:** `--roots` works as documented, and a misspelled option is an error instead of being ignored.
+- After a cleanup, the app says items were removed and that emptying the Trash gives the space back.
+
+### Added
+- A final safety check that refuses to remove system folders, keychains, SSH and cloud credentials, saved browser passwords, shared folders such as `~/Library/Caches` itself, and files inside photo libraries, whichever screen asks.
+
+### Changed
+- `/private/var/log` is no longer scanned, because only macOS can remove those logs.
+
 ## [0.3.0] - 2026-12-18
 
 ### Added
@@ -64,6 +85,10 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Demo mode (`--demo`) with made-up data for screenshots and presentations.
 - Liquid-glass SwiftUI interface with a custom app icon.
 
-[0.2.1]: https://github.com/ClearMyCraft/clearmymac/compare/v0.2.0...v0.2.1
-[0.2.0]: https://github.com/ClearMyCraft/clearmymac/compare/v0.1.0...v0.2.0
-[0.1.0]: https://github.com/ClearMyCraft/clearmymac/releases/tag/v0.1.0
+[Unreleased]: https://github.com/ClearMyCraft/ClearMyMac/compare/v0.4.0...main
+[0.4.0]: https://github.com/ClearMyCraft/ClearMyMac/compare/v0.3.0...v0.4.0
+[0.3.0]: https://github.com/ClearMyCraft/ClearMyMac/compare/v0.2.2...v0.3.0
+[0.2.2]: https://github.com/ClearMyCraft/ClearMyMac/compare/v0.2.1...v0.2.2
+[0.2.1]: https://github.com/ClearMyCraft/ClearMyMac/compare/v0.2.0...v0.2.1
+[0.2.0]: https://github.com/ClearMyCraft/ClearMyMac/compare/v0.1.0...v0.2.0
+[0.1.0]: https://github.com/ClearMyCraft/ClearMyMac/releases/tag/v0.1.0

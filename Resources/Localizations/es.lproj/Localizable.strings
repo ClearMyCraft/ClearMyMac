@@ -221,7 +221,7 @@
 "Local Model Weights" = "Modelos LLM Locales";
 "Local Scrubber" = "Limpiador Local";
 "Local Time Machine APFS snapshots and virtual machine disk images hidden inside System Data." = "Instantáneas locales APFS de Time Machine e imágenes de máquinas virtuales ocultas en Datos del Sistema.";
-"Local copy of opened email attachments; original messages and attachments remain on your mail server." = "Copia local de adjuntos abiertos en Mail; los correos y adjuntos originales siguen en tu servidor.";
+"Attachments you opened from Mail. One you edited afterwards may be saved only here, so look before you remove it." = "Adjuntos que abriste desde Mail. Si editaste alguno después, puede estar guardado solo aquí, así que revísalos antes de eliminarlos.";
 "Local iOS backups, Mail downloads and Messages attachments." = "Copias locales de iOS, descargas de Mail y adjuntos de Mensajes.";
 "Local iPhone & iPad Backups" = "Copias de Seguridad Locales de iPhone y iPad";
 "Local images generated during Codex sessions" = "Imágenes locales generadas durante sesiones de Codex";
@@ -236,7 +236,7 @@
 "Low-storage threshold:" = "Umbral de poco espacio:";
 "Mac Health:" = "Salud del Mac:";
 "Macintosh HD" = "Macintosh HD";
-"Mail Downloads are safe to clear anytime; review Messages attachments selectively." = "Las descargas de Mail se pueden borrar sin riesgo; revisa los adjuntos de Mensajes selectivamente.";
+"Look through both before you remove anything: an attachment you opened and edited may be saved only here." = "Revisa ambos antes de eliminar nada: un adjunto que abriste y editaste puede estar guardado solo aquí.";
 "Malformed or broken settings file; moving it to Trash lets the app write clean defaults." = "Archivo de preferencias dañado; moverlo a la Papelera permite que la app cree ajustes limpios.";
 "Manage All Apps" = "Gestionar todas las apps";
 "Managed by macOS" = "Gestionado por macOS";
@@ -584,3 +584,5 @@
 "updates found · check-only by default" = "actualizaciones encontradas · solo comprobación por defecto";
 "wasted by exact duplicate copies" = "ocupados por copias duplicadas exactas";
 "~/.grok/cache (preserves auth.json & config.toml)" = "~/.grok/cache (conserva auth.json y config.toml)";
+"Items already in the Trash are deleted permanently." = "Los elementos que ya están en la Papelera se eliminan definitivamente.";
+"Empty the Trash when you are ready to get this space back." = "Vacía la Papelera cuando quieras recuperar este espacio.";

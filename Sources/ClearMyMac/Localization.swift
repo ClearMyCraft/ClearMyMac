@@ -571,13 +571,13 @@ public final class AppLocalizer: ObservableObject {
             default: return nil
             }
         }
-        if let g = match(#"^Last sweep freed (.+)$"#, in: s) {
+        if let g = match(#"^Last sweep removed (.+)$"#, in: s) {
             switch lang {
-            case .es: return "La última limpieza liberó \(g[0])"
-            case .de: return "Letzte Bereinigung gab \(g[0]) frei"
-            case .fr: return "Dernier nettoyage : \(g[0]) libérés"
-            case .ja: return "前回のクリーンで \(g[0]) を解放"
-            case .zhHans: return "上次清理已释放 \(g[0])"
+            case .es: return "La última limpieza retiró \(g[0])"
+            case .de: return "Letzte Bereinigung: \(g[0]) entfernt"
+            case .fr: return "Dernier nettoyage : \(g[0]) retirés"
+            case .ja: return "前回のクリーンで \(g[0]) を削除"
+            case .zhHans: return "上次清理已移除 \(g[0])"
             default: return nil
             }
         }
@@ -1510,6 +1510,8 @@ public final class AppLocalizer: ObservableObject {
             "Interactive visual map of folders filling your drive": "Interactive visual map of folders filling your drive",
             "Interface Language": "Interface Language",
             "Isolated Python virtual environment recreated from pyproject.toml or requirements.txt.": "Isolated Python virtual environment recreated from pyproject.toml or requirements.txt.",
+            "Items already in the Trash are deleted permanently.": "Items already in the Trash are deleted permanently.",
+            "Empty the Trash when you are ready to get this space back.": "Empty the Trash when you are ready to get this space back.",
             "Items are deleted permanently. This cannot be undone.": "Items are deleted permanently. This cannot be undone.",
             "Items are moved to the Trash & logged in History so you can restore them in 1 click.": "Items are moved to the Trash & logged in History so you can restore them in 1 click.",
             "Items are moved to the Trash so you can restore them if needed.": "Items are moved to the Trash so you can restore them if needed.",
@@ -1539,7 +1541,7 @@ public final class AppLocalizer: ObservableObject {
             "Local Model Weights": "Local Model Weights",
             "Local Scrubber": "Local Scrubber",
             "Local Time Machine APFS snapshots and virtual machine disk images hidden inside System Data.": "Local Time Machine APFS snapshots and virtual machine disk images hidden inside System Data.",
-            "Local copy of opened email attachments; original messages and attachments remain on your mail server.": "Local copy of opened email attachments; original messages and attachments remain on your mail server.",
+            "Attachments you opened from Mail. One you edited afterwards may be saved only here, so look before you remove it.": "Attachments you opened from Mail. One you edited afterwards may be saved only here, so look before you remove it.",
             "Local iOS backups, Mail downloads and Messages attachments.": "Local iOS backups, Mail downloads and Messages attachments.",
             "Local iPhone & iPad Backups": "Local iPhone & iPad Backups",
             "Local images generated during Codex sessions": "Local images generated during Codex sessions",
@@ -1554,7 +1556,7 @@ public final class AppLocalizer: ObservableObject {
             "Low-storage threshold:": "Low-storage threshold:",
             "Mac Health:": "Mac Health:",
             "Macintosh HD": "Macintosh HD",
-            "Mail Downloads are safe to clear anytime; review Messages attachments selectively.": "Mail Downloads are safe to clear anytime; review Messages attachments selectively.",
+            "Look through both before you remove anything: an attachment you opened and edited may be saved only here.": "Look through both before you remove anything: an attachment you opened and edited may be saved only here.",
             "Malformed or broken settings file; moving it to Trash lets the app write clean defaults.": "Malformed or broken settings file; moving it to Trash lets the app write clean defaults.",
             "Manage All Apps": "Manage All Apps",
             "Managed by macOS": "Managed by macOS",
@@ -2120,6 +2122,8 @@ public final class AppLocalizer: ObservableObject {
             "Interactive visual map of folders filling your drive": "Mapa visual interactivo de las carpetas que ocupan tu disco",
             "Interface Language": "Idioma de la interfaz",
             "Isolated Python virtual environment recreated from pyproject.toml or requirements.txt.": "Entorno virtual Python recreable desde pyproject.toml o requirements.txt.",
+            "Items already in the Trash are deleted permanently.": "Los elementos que ya están en la Papelera se eliminan definitivamente.",
+            "Empty the Trash when you are ready to get this space back.": "Vacía la Papelera cuando quieras recuperar este espacio.",
             "Items are deleted permanently. This cannot be undone.": "Los elementos se eliminarán permanentemente. Esta acción no se puede deshacer.",
             "Items are moved to the Trash & logged in History so you can restore them in 1 click.": "Los elementos van a la Papelera y se guardan en el Historial para restaurarlos en 1 clic.",
             "Items are moved to the Trash so you can restore them if needed.": "Los elementos se mueven a la Papelera para que puedas restaurarlos si hace falta.",
@@ -2149,7 +2153,7 @@ public final class AppLocalizer: ObservableObject {
             "Local Model Weights": "Modelos LLM Locales",
             "Local Scrubber": "Limpiador Local",
             "Local Time Machine APFS snapshots and virtual machine disk images hidden inside System Data.": "Instantáneas locales APFS de Time Machine e imágenes de máquinas virtuales ocultas en Datos del Sistema.",
-            "Local copy of opened email attachments; original messages and attachments remain on your mail server.": "Copia local de adjuntos abiertos en Mail; los correos y adjuntos originales siguen en tu servidor.",
+            "Attachments you opened from Mail. One you edited afterwards may be saved only here, so look before you remove it.": "Adjuntos que abriste desde Mail. Si editaste alguno después, puede estar guardado solo aquí, así que revísalos antes de eliminarlos.",
             "Local iOS backups, Mail downloads and Messages attachments.": "Copias locales de iOS, descargas de Mail y adjuntos de Mensajes.",
             "Local iPhone & iPad Backups": "Copias de Seguridad Locales de iPhone y iPad",
             "Local images generated during Codex sessions": "Imágenes locales generadas durante sesiones de Codex",
@@ -2164,7 +2168,7 @@ public final class AppLocalizer: ObservableObject {
             "Low-storage threshold:": "Umbral de poco espacio:",
             "Mac Health:": "Salud del Mac:",
             "Macintosh HD": "Macintosh HD",
-            "Mail Downloads are safe to clear anytime; review Messages attachments selectively.": "Las descargas de Mail se pueden borrar sin riesgo; revisa los adjuntos de Mensajes selectivamente.",
+            "Look through both before you remove anything: an attachment you opened and edited may be saved only here.": "Revisa ambos antes de eliminar nada: un adjunto que abriste y editaste puede estar guardado solo aquí.",
             "Malformed or broken settings file; moving it to Trash lets the app write clean defaults.": "Archivo de preferencias dañado; moverlo a la Papelera permite que la app cree ajustes limpios.",
             "Manage All Apps": "Gestionar todas las apps",
             "Managed by macOS": "Gestionado por macOS",
@@ -2730,6 +2734,8 @@ public final class AppLocalizer: ObservableObject {
             "Interactive visual map of folders filling your drive": "Interaktive visuelle Karte der Ordner auf deinem Laufwerk",
             "Interface Language": "Oberflächensprache",
             "Isolated Python virtual environment recreated from pyproject.toml or requirements.txt.": "Isolierte Python-Umgebung, jederzeit aus pyproject.toml oder requirements.txt neu erstellbar.",
+            "Items already in the Trash are deleted permanently.": "Elemente, die bereits im Papierkorb liegen, werden endgültig gelöscht.",
+            "Empty the Trash when you are ready to get this space back.": "Leere den Papierkorb, sobald du diesen Speicherplatz zurückhaben möchtest.",
             "Items are deleted permanently. This cannot be undone.": "Elemente werden endgültig gelöscht. Dies kann nicht rückgängig gemacht werden.",
             "Items are moved to the Trash & logged in History so you can restore them in 1 click.": "Elemente landen im Papierkorb & werden im Verlauf protokolliert (1-Klick-Wiederherstellung).",
             "Items are moved to the Trash so you can restore them if needed.": "Elemente werden in den Papierkorb gelegt, sodass du sie bei Bedarf wiederherstellen kannst.",
@@ -2759,7 +2765,7 @@ public final class AppLocalizer: ObservableObject {
             "Local Model Weights": "Lokale Modellgewichte",
             "Local Scrubber": "Lokaler Bereiniger",
             "Local Time Machine APFS snapshots and virtual machine disk images hidden inside System Data.": "Lokale Time-Machine-APFS-Schnappschüsse und virtuelle Festplatten innerhalb der Systemdaten.",
-            "Local copy of opened email attachments; original messages and attachments remain on your mail server.": "Lokale Kopie geöffneter Mail-Anhänge; Original-E-Mails und Anhänge bleiben auf dem Mailserver.",
+            "Attachments you opened from Mail. One you edited afterwards may be saved only here, so look before you remove it.": "Anhänge, die du aus Mail geöffnet hast. Ein danach bearbeiteter Anhang ist vielleicht nur hier gespeichert, also vor dem Entfernen ansehen.",
             "Local iOS backups, Mail downloads and Messages attachments.": "Lokale iOS-Backups, Mail-Downloads und Nachrichten-Anhänge.",
             "Local iPhone & iPad Backups": "Lokale iPhone- & iPad-Backups",
             "Local images generated during Codex sessions": "Während Codex-Sitzungen lokal generierte Bilder",
@@ -2774,7 +2780,7 @@ public final class AppLocalizer: ObservableObject {
             "Low-storage threshold:": "Speicher-Warnschwelle:",
             "Mac Health:": "Mac-Zustand:",
             "Macintosh HD": "Macintosh HD",
-            "Mail Downloads are safe to clear anytime; review Messages attachments selectively.": "Mail-Downloads sind jederzeit sicher löschbar; Nachrichten-Anhänge gezielt prüfen.",
+            "Look through both before you remove anything: an attachment you opened and edited may be saved only here.": "Sieh beide durch, bevor du etwas entfernst: Ein geöffneter und bearbeiteter Anhang ist vielleicht nur hier gespeichert.",
             "Malformed or broken settings file; moving it to Trash lets the app write clean defaults.": "Beschädigte Einstellungsdatei; nach Verschieben in den Papierkorb legt die App saubere Standardwerte an.",
             "Manage All Apps": "Alle Programme verwalten",
             "Managed by macOS": "Von macOS verwaltet",
@@ -3340,6 +3346,8 @@ public final class AppLocalizer: ObservableObject {
             "Interactive visual map of folders filling your drive": "Carte visuelle interactive des dossiers occupant votre disque",
             "Interface Language": "Langue de l’interface",
             "Isolated Python virtual environment recreated from pyproject.toml or requirements.txt.": "Environnement virtuel Python recréé depuis pyproject.toml ou requirements.txt.",
+            "Items already in the Trash are deleted permanently.": "Les éléments déjà dans la Corbeille sont supprimés définitivement.",
+            "Empty the Trash when you are ready to get this space back.": "Videz la Corbeille quand vous voulez récupérer cet espace.",
             "Items are deleted permanently. This cannot be undone.": "Les éléments sont supprimés définitivement. Cette action est irréversible.",
             "Items are moved to the Trash & logged in History so you can restore them in 1 click.": "Les éléments vont à la Corbeille et dans l’Historique pour une restauration en 1 clic.",
             "Items are moved to the Trash so you can restore them if needed.": "Les éléments sont placés dans la Corbeille afin de pouvoir être restaurés au besoin.",
@@ -3369,7 +3377,7 @@ public final class AppLocalizer: ObservableObject {
             "Local Model Weights": "Poids de modèles locaux",
             "Local Scrubber": "Nettoyeur local",
             "Local Time Machine APFS snapshots and virtual machine disk images hidden inside System Data.": "Instantanés APFS locaux Time Machine et disques de machines virtuelles cachés dans Données système.",
-            "Local copy of opened email attachments; original messages and attachments remain on your mail server.": "Copie locale des pièces jointes Mail ouvertes ; les originaux restent sur votre serveur de messagerie.",
+            "Attachments you opened from Mail. One you edited afterwards may be saved only here, so look before you remove it.": "Pièces jointes ouvertes depuis Mail. Si vous en avez modifié une, elle n’est peut-être enregistrée qu’ici : vérifiez avant de supprimer.",
             "Local iOS backups, Mail downloads and Messages attachments.": "Sauvegardes iOS locales, téléchargements Mail et pièces jointes Messages.",
             "Local iPhone & iPad Backups": "Sauvegardes locales iPhone et iPad",
             "Local images generated during Codex sessions": "Images locales générées lors des sessions Codex",
@@ -3384,7 +3392,7 @@ public final class AppLocalizer: ObservableObject {
             "Low-storage threshold:": "Seuil d’espace faible :",
             "Mac Health:": "Santé du Mac :",
             "Macintosh HD": "Macintosh HD",
-            "Mail Downloads are safe to clear anytime; review Messages attachments selectively.": "Les téléchargements Mail peuvent être purgés sans risque ; vérifiez les pièces jointes Messages au cas par cas.",
+            "Look through both before you remove anything: an attachment you opened and edited may be saved only here.": "Parcourez les deux avant de supprimer quoi que ce soit : une pièce jointe ouverte puis modifiée n’est peut-être enregistrée qu’ici.",
             "Malformed or broken settings file; moving it to Trash lets the app write clean defaults.": "Fichier de préférences corrompu ; le placer dans la Corbeille permet à l’app de recréer des réglages sains.",
             "Manage All Apps": "Gérer toutes les apps",
             "Managed by macOS": "Géré par macOS",
@@ -3950,6 +3958,8 @@ public final class AppLocalizer: ObservableObject {
             "Interactive visual map of folders filling your drive": "ディスクを占めるフォルダのインタラクティブ空間マップ",
             "Interface Language": "表示言語",
             "Isolated Python virtual environment recreated from pyproject.toml or requirements.txt.": "pyproject.toml や requirements.txt から再作成できるPython仮想環境です。",
+            "Items already in the Trash are deleted permanently.": "すでにゴミ箱にある項目は完全に削除されます。",
+            "Empty the Trash when you are ready to get this space back.": "この容量を空けるには、準備ができたらゴミ箱を空にしてください。",
             "Items are deleted permanently. This cannot be undone.": "項目は完全に削除されます。この操作は取り消せません。",
             "Items are moved to the Trash & logged in History so you can restore them in 1 click.": "項目はゴミ箱へ移動し履歴に記録されるため、1クリックで復元可能です。",
             "Items are moved to the Trash so you can restore them if needed.": "項目はゴミ箱へ移動するため、必要に応じて復元できます。",
@@ -3979,7 +3989,7 @@ public final class AppLocalizer: ObservableObject {
             "Local Model Weights": "ローカルモデル重み",
             "Local Scrubber": "ローカルクリーナー",
             "Local Time Machine APFS snapshots and virtual machine disk images hidden inside System Data.": "「システムデータ」内に隠れているローカルTime Machineスナップショットと仮想マシンディスク。",
-            "Local copy of opened email attachments; original messages and attachments remain on your mail server.": "メールで開いた添付ファイルのローカルコピーです。元のメールと添付はサーバー上に残ります。",
+            "Attachments you opened from Mail. One you edited afterwards may be saved only here, so look before you remove it.": "メールから開いた添付ファイルです。その後に編集したものはここにしか保存されていないことがあるので、削除する前に確認してください。",
             "Local iOS backups, Mail downloads and Messages attachments.": "ローカルiOSバックアップ、メールのダウンロード、メッセージ添付ファイル。",
             "Local iPhone & iPad Backups": "iPhone／iPadのローカルバックアップ",
             "Local images generated during Codex sessions": "Codexセッション中に生成されたローカル画像",
@@ -3994,7 +4004,7 @@ public final class AppLocalizer: ObservableObject {
             "Low-storage threshold:": "空き容量のしきい値:",
             "Mac Health:": "Macの状態:",
             "Macintosh HD": "Macintosh HD",
-            "Mail Downloads are safe to clear anytime; review Messages attachments selectively.": "メールのダウンロードキャッシュはいつでも安全に削除可能。メッセージ添付は個別に確認してください。",
+            "Look through both before you remove anything: an attachment you opened and edited may be saved only here.": "削除する前に両方を確認してください。開いて編集した添付ファイルは、ここにしか保存されていないことがあります。",
             "Malformed or broken settings file; moving it to Trash lets the app write clean defaults.": "破損した設定ファイルです。ゴミ箱へ移すとアプリが正常な初期設定を再作成します。",
             "Manage All Apps": "すべてのアプリを管理",
             "Managed by macOS": "macOSが自動管理",
@@ -4560,6 +4570,8 @@ public final class AppLocalizer: ObservableObject {
             "Interactive visual map of folders filling your drive": "交互式可视化透视占据磁盘的文件夹层级",
             "Interface Language": "界面语言",
             "Isolated Python virtual environment recreated from pyproject.toml or requirements.txt.": "隔离的 Python 虚拟环境，可随时根据 pyproject.toml 或 requirements.txt 重建。",
+            "Items already in the Trash are deleted permanently.": "已在废纸篓中的项目将被永久删除。",
+            "Empty the Trash when you are ready to get this space back.": "准备好后清空废纸篓，即可收回这部分空间。",
             "Items are deleted permanently. This cannot be undone.": "项目将被永久删除，此操作无法撤销。",
             "Items are moved to the Trash & logged in History so you can restore them in 1 click.": "项目将移至废纸篓并记入清理历史，支持一键恢复。",
             "Items are moved to the Trash so you can restore them if needed.": "项目将移至废纸篓，需要时可随时恢复。",
@@ -4589,7 +4601,7 @@ public final class AppLocalizer: ObservableObject {
             "Local Model Weights": "本地大模型权重",
             "Local Scrubber": "本地隐私净化",
             "Local Time Machine APFS snapshots and virtual machine disk images hidden inside System Data.": "隐藏在“系统数据”中的本地时间机器 APFS 快照与虚拟机磁盘映像。",
-            "Local copy of opened email attachments; original messages and attachments remain on your mail server.": "已打开邮件附件的本地缓存副本；原始邮件与附件仍安全保留在邮件服务器上。",
+            "Attachments you opened from Mail. One you edited afterwards may be saved only here, so look before you remove it.": "从“邮件”中打开过的附件。之后编辑过的附件可能只保存在这里，移除前请先查看。",
             "Local iOS backups, Mail downloads and Messages attachments.": "本地 iOS 备份、邮件下载附件与信息附件。",
             "Local iPhone & iPad Backups": "本地 iPhone 与 iPad 备份",
             "Local images generated during Codex sessions": "Codex 会话期间生成的本地图像",
@@ -4604,7 +4616,7 @@ public final class AppLocalizer: ObservableObject {
             "Low-storage threshold:": "低空间提醒阈值：",
             "Mac Health:": "Mac 健康度：",
             "Macintosh HD": "Macintosh HD",
-            "Mail Downloads are safe to clear anytime; review Messages attachments selectively.": "“邮件”附件本地副本可随时安全清理（原件仍在邮件服务器）；“信息”附件建议按需勾选。",
+            "Look through both before you remove anything: an attachment you opened and edited may be saved only here.": "移除前请先查看这两处：打开并编辑过的附件可能只保存在这里。",
             "Malformed or broken settings file; moving it to Trash lets the app write clean defaults.": "损坏的偏好设置文件；移至废纸篓后应用会自动重新生成正常配置。",
             "Manage All Apps": "管理全部应用",
             "Managed by macOS": "由 macOS 系统管理",

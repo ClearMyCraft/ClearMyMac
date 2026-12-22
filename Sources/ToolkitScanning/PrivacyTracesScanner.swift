@@ -58,20 +58,6 @@ public struct PrivacyTracesScanResults: Sendable {
     }
 }
 
-public enum PrivacyTraceCleaner {
-    public static func remove(_ traces: [TraceRecord]) -> [String] {
-        var failures: [String] = []
-        for trace in traces {
-            do {
-                try FileManager.default.removeItem(at: trace.url)
-            } catch {
-                failures.append(trace.url.path)
-            }
-        }
-        return failures
-    }
-}
-
 public struct PrivacyTracesScanner: Sendable {
     public init() {}
 

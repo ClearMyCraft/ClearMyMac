@@ -257,7 +257,8 @@ final class TrashSentinel: ObservableObject {
                     isSystem: false,
                     lastOpened: nil
                 )
-                let groups = await LeftoverLocator().relatedFiles(for: synthetic)
+                let installed = ApplicationsMapper.quickInstalledApplications()
+                let groups = await LeftoverLocator().relatedFiles(for: synthetic, otherApps: installed)
                 return groups.filter(\.kind.isSelectedByDefault).flatMap { group in
                     group.items.filter { !$0.isBundle }.map { file in
                         Leftover(url: file.url, bundleID: bundleID ?? appName, name: appName, bytes: file.bytes)
@@ -276,7 +277,7 @@ final class TrashSentinel: ObservableObject {
     }
 }
 
-// MARK: - Headless CLI Mode (`--cli`, `--dry-run` default, `--json`, `--clean`, `--project-purge`, `--notify`)
+// MARK: - Headless CLI Mode (`--cli`, `--dry-run` default)
 
 enum CLIRunner {
     struct CLIReportItem: Codable {
@@ -305,15 +306,18 @@ enum CLIRunner {
             return 0
         }
 
-        let outputJSON = arguments.contains("--json")
-        let executeClean = arguments.contains("--clean") && !arguments.contains("--dry-run")
-        let includeProjects = arguments.contains("--project-purge")
-        let shouldNotify = arguments.contains("--notify")
-        let thresholdGB: Int? = {
-            guard let idx = arguments.firstIndex(of: "--low-storage-gb"),
-                  idx + 1 < arguments.count else { return nil }
-            return Int(arguments[idx + 1])
-        }()
+        let options: CLIOptions
+        do {
+            options = try CLIOptions(arguments: arguments)
+        } catch {
+            fputs("ClearMyMac: \(error)\nRun with --cli --help to see every option.\n", stderr)
+            return 64 // EX_USAGE
+        }
+        let outputJSON = options.json
+        let executeClean = options.clean
+        let includeProjects = options.projectPurge
+        let shouldNotify = options.notify
+        let thresholdGB = options.lowStorageGB
 
         let silentSink = ProgressSink { _, _ in }
         var reportItems: [CLIReportItem] = []
@@ -344,7 +348,7 @@ enum CLIRunner {
         }
 
         if includeProjects {
-            let projects = await ProjectPurgeScanner().scan(sink: silentSink)
+            let projects = await ProjectPurgeScanner().scan(roots: options.roots, sink: silentSink)
             for proj in projects {
                 reportItems.append(CLIReportItem(
                     category: "Developer Project Purge (\(proj.kind.rawValue))",
@@ -453,6 +457,7 @@ enum CLIRunner {
           --dry-run              Preview reclaimable items without modifying disk (default)
           --json                 Output structured JSON report
           --project-purge        Also scan developer folders (node_modules, target, .venv, .next, Pods)
+          --roots <folder>...    Folders to search with --project-purge (default: ~/Developer, ~/Projects, ...)
           --clean                Move safe default-selected items to macOS Trash (never rm -rf)
           --low-storage-gb <N>   Flag low-storage alert if free space is below N GB
           --notify               Post a local macOS summary notification (preview-only safe)

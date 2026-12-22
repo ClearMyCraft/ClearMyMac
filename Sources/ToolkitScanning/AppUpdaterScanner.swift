@@ -364,7 +364,7 @@ public struct AppUpdaterScanner: Sendable {
 
     private func fetchAppcastEntry(from url: URL, session: URLSession) async -> AppcastFeedEntry? {
         var req = URLRequest(url: url)
-        req.setValue("ClearMyMac/0.2 (macOS; Opt-In Update Check)", forHTTPHeaderField: "User-Agent")
+        req.setValue("ClearMyMac (macOS; Opt-In Update Check)", forHTTPHeaderField: "User-Agent")
         guard let (data, response) = try? await session.data(for: req),
               let http = response as? HTTPURLResponse,
               (200...299).contains(http.statusCode),

@@ -441,14 +441,15 @@ enum DemoData {
     // MARK: Smart Care
 
     static var junk: [ScannedItem] {
-        func item(_ root: String, _ name: String, _ category: JunkCategory, _ bytes: Int64) -> ScannedItem {
+        func item(_ root: String, _ name: String, _ category: JunkCategory, _ bytes: Int64, selected: Bool = true) -> ScannedItem {
             let rootURL = url(root)
             return ScannedItem(
-                path: category == .trashBins ? rootURL : rootURL.appendingPathComponent(name),
+                path: rootURL.appendingPathComponent(name),
                 name: name,
                 detail: rootURL.path,
                 category: category,
-                bytes: bytes
+                bytes: bytes,
+                isSelected: selected && category != .trashBins
             )
         }
         return [
@@ -456,14 +457,15 @@ enum DemoData {
             item("~/Library/Caches", "Google", .systemJunk, 964 * MB),
             item("~/Library/Caches", "Homebrew", .systemJunk, 881 * MB),
             item("~/Library/Caches", "com.tinyspeck.slackmacgap", .systemJunk, 538 * MB),
-            item("~/Library/Caches", "com.apple.Safari", .systemJunk, 412 * MB),
+            item("~/Library/Caches", "com.apple.Safari", .systemJunk, 412 * MB, selected: false),
             item("~/Library/Caches", "Yarn", .systemJunk, 362 * MB),
             item("~/Library/Caches", "pip", .systemJunk, 214 * MB),
-            item("~/Library/Caches", "com.apple.QuickLook.thumbnailcache", .systemJunk, 93 * MB),
+            item("~/Library/Caches", "com.apple.QuickLook.thumbnailcache", .systemJunk, 93 * MB, selected: false),
             item("~/Library/Logs", "Docker Desktop", .systemJunk, 126 * MB),
             item("~/Library/Logs", "DiagnosticReports", .systemJunk, 84 * MB),
             item("/Library/Logs", "DiagnosticReports", .systemJunk, 57 * MB),
-            item("~/.Trash", "Trash", .trashBins, gb(1.26)),
+            item("~/.Trash", "Old Installer.dmg", .trashBins, gb(1.02)),
+            item("~/.Trash", "Screen Recording.mov", .trashBins, 240 * MB),
             item("~/Library/Developer/Xcode", "DerivedData", .devJunk, gb(2.36)),
             item("~/Library/Developer/Xcode", "iOS DeviceSupport", .devJunk, gb(1.12)),
             item("~/Library/Developer/CoreSimulator", "Caches", .devJunk, 684 * MB),
@@ -480,7 +482,7 @@ enum DemoData {
                 bytes: gb(9.64),
                 isSelected: false
             ),
-            item("~/Library/Containers/com.apple.mail/Data/Library", "Mail Downloads", .systemData, 742 * MB),
+            item("~/Library/Containers/com.apple.mail/Data/Library", "Mail Downloads", .systemData, 742 * MB, selected: false),
             item("~/Library/Preferences", "com.oldvendor.helper.plist", .brokenPrefs, 8 * KB),
         ].sorted { $0.bytes > $1.bytes }
     }
@@ -876,16 +878,16 @@ enum DemoData {
             SimilarPhotoCluster(
                 id: "burst-sunset",
                 members: [
-                    SimilarPhotoMember(url: url("~/Pictures/Sunset_Burst_01.HEIC"), bytes: 8_400 * KB, pixelWidth: 4032, pixelHeight: 3024, sharpnessScore: 412, dHash: 0x8F3C, isBestShot: true),
-                    SimilarPhotoMember(url: url("~/Pictures/Sunset_Burst_02.HEIC"), bytes: 8_120 * KB, pixelWidth: 4032, pixelHeight: 3024, sharpnessScore: 198, dHash: 0x8F3D, isBestShot: false),
-                    SimilarPhotoMember(url: url("~/Pictures/Sunset_Burst_03.HEIC"), bytes: 7_960 * KB, pixelWidth: 4032, pixelHeight: 3024, sharpnessScore: 154, dHash: 0x8F39, isBestShot: false),
+                    SimilarPhotoMember(url: url("~/Pictures/Sunset_Burst_01.HEIC"), bytes: 8_400 * KB, pixelWidth: 4032, pixelHeight: 3024, sharpnessScore: 412, dHash: 0x8F3C, isBestShot: true, takenAt: Date(timeIntervalSince1970: 1_750_000_001)),
+                    SimilarPhotoMember(url: url("~/Pictures/Sunset_Burst_02.HEIC"), bytes: 8_120 * KB, pixelWidth: 4032, pixelHeight: 3024, sharpnessScore: 198, dHash: 0x8F3D, isBestShot: false, takenAt: Date(timeIntervalSince1970: 1_750_000_002)),
+                    SimilarPhotoMember(url: url("~/Pictures/Sunset_Burst_03.HEIC"), bytes: 7_960 * KB, pixelWidth: 4032, pixelHeight: 3024, sharpnessScore: 154, dHash: 0x8F39, isBestShot: false, takenAt: Date(timeIntervalSince1970: 1_750_000_003)),
                 ]
             ),
             SimilarPhotoCluster(
                 id: "burst-stage",
                 members: [
-                    SimilarPhotoMember(url: url("~/Pictures/Keynote_Stage_1.JPG"), bytes: 6_200 * KB, pixelWidth: 4032, pixelHeight: 3024, sharpnessScore: 385, dHash: 0x1A44, isBestShot: true),
-                    SimilarPhotoMember(url: url("~/Pictures/Keynote_Stage_2.JPG"), bytes: 6_050 * KB, pixelWidth: 4032, pixelHeight: 3024, sharpnessScore: 204, dHash: 0x1A45, isBestShot: false),
+                    SimilarPhotoMember(url: url("~/Pictures/Keynote_Stage_1.JPG"), bytes: 6_200 * KB, pixelWidth: 4032, pixelHeight: 3024, sharpnessScore: 385, dHash: 0x1A44, isBestShot: true, takenAt: Date(timeIntervalSince1970: 1_750_000_004)),
+                    SimilarPhotoMember(url: url("~/Pictures/Keynote_Stage_2.JPG"), bytes: 6_050 * KB, pixelWidth: 4032, pixelHeight: 3024, sharpnessScore: 204, dHash: 0x1A45, isBestShot: false, takenAt: Date(timeIntervalSince1970: 1_750_000_005)),
                 ]
             ),
         ]

@@ -143,17 +143,17 @@ public struct SystemDataScanTask: ScanTask, Sendable {
             }
         }
 
-        // 2. Mail Downloaded Attachments (regenerable from mail server: isSelected = true)
+        // 2. Mail Downloaded Attachments (isSelected = false: an attachment that was opened and edited is saved only here)
         await sink.report(0.50, "Checking Mail downloaded attachments…")
         let mailDownloads = home.appendingPathComponent("Library/Containers/com.apple.mail/Data/Library/Mail Downloads")
         if let attrs = DirectoryWalker.attributes(of: mailDownloads, links: links), attrs.size > 0 {
             found.append(ScannedItem(
                 path: mailDownloads,
                 name: "Mail Downloaded Attachments",
-                detail: "Local copies of opened email attachments · originals stay on mail server",
+                detail: "Opened email attachments · edited ones may exist only here",
                 category: .systemData,
                 bytes: attrs.size,
-                isSelected: true
+                isSelected: false
             ))
         }
 

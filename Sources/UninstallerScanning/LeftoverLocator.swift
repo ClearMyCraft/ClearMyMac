@@ -39,6 +39,7 @@ public struct LeftoverLocator: Sendable {
 
     public func relatedFiles(
         for app: InstalledApplication,
+        otherApps: [InstalledApplication] = [],
         libraryRoot: URL? = nil,
         homeRoot: URL? = nil,
         sink: ProgressSink? = nil
@@ -46,6 +47,7 @@ public struct LeftoverLocator: Sendable {
         let root = libraryRoot ?? Self.defaultLibraryRoot
         let home = homeRoot ?? root.deletingLastPathComponent()
         let needles = Self.needles(for: app)
+        let siblings = Self.siblingNeedles(of: app, among: otherApps)
         let footprints = KnownAppFootprint.footprints(forBundleID: app.bundleID)
         guard !needles.isEmpty || !footprints.isEmpty else { return [] }
 
@@ -57,6 +59,8 @@ public struct LeftoverLocator: Sendable {
             for url in Self.candidates(in: base, kind: entry.kind, includeContainerSubdirs: true) {
                 guard url.path != app.url.path,
                       Self.matches(url.lastPathComponent, needles: needles),
+                      !Self.matches(url.lastPathComponent, needles: siblings),
+                      !Self.isRegisteredToAnotherApp(url.lastPathComponent, than: app),
                       !matchedPaths.contains(where: { url.path.hasPrefix($0 + "/") }) else { continue }
                 matchedPaths.append(url.path)
                 pending.append((entry.kind, url))
@@ -247,10 +251,12 @@ public struct LeftoverLocator: Sendable {
     }
 
     static func isRegisteredWithLaunchServices(_ bundleID: String) -> Bool {
-        guard let urls = LSCopyApplicationURLsForBundleIdentifier(bundleID as CFString, nil)?.takeRetainedValue() as? [URL] else {
-            return false
-        }
-        return urls.contains { FileManager.default.fileExists(atPath: $0.path) }
+        !registeredURLs(for: bundleID).isEmpty
+    }
+
+    private static func registeredURLs(for bundleID: String) -> [URL] {
+        let urls = LSCopyApplicationURLsForBundleIdentifier(bundleID as CFString, nil)?.takeRetainedValue() as? [URL]
+        return (urls ?? []).filter { FileManager.default.fileExists(atPath: $0.path) }
     }
 
     static func strippedGroupPrefix(_ bundleID: String) -> String {
@@ -269,11 +275,37 @@ public struct LeftoverLocator: Sendable {
         return needles
     }
 
+    /// Needles of installed apps whose name or bundle ID starts with this app's, such as
+    /// "Google Chrome Canary" for "Google Chrome". Their files are not leftovers of this app.
+    static func siblingNeedles(of app: InstalledApplication, among otherApps: [InstalledApplication]) -> [String] {
+        let own = needles(for: app)
+        return otherApps
+            .filter { $0.url != app.url }
+            .flatMap(needles(for:))
+            .filter { other in own.contains { other.count > $0.count && other.hasPrefix($0) } }
+    }
+
+    /// Catches siblings installed outside the folders the app list covers. A helper that lives
+    /// inside the app itself does not count as another app.
+    static func isRegisteredToAnotherApp(_ fileName: String, than app: InstalledApplication) -> Bool {
+        guard let bundleID = app.bundleID?.lowercased(), !bundleID.isEmpty,
+              let rawID = orphanBundleID(of: fileName) else { return false }
+        var candidate = normalizedID(rawID)
+        while candidate.lowercased().hasPrefix(bundleID + ".") {
+            if registeredURLs(for: candidate).contains(where: { !$0.path.hasPrefix(app.url.path + "/") }) {
+                return true
+            }
+            guard let lastDot = candidate.lastIndex(of: ".") else { break }
+            candidate = String(candidate[..<lastDot])
+        }
+        return false
+    }
+
     static func matches(_ fileName: String, needles: [String]) -> Bool {
         let lower = fileName.lowercased()
         for needle in needles {
             if needle.contains(".") {
-                if lower.contains(needle) { return true }
+                if containsBundleID(needle, in: lower) { return true }
             } else if lower == needle
                 || lower.hasPrefix(needle + " ")
                 || lower.hasPrefix(needle + ".")
@@ -282,6 +314,12 @@ public struct LeftoverLocator: Sendable {
             }
         }
         return false
+    }
+
+    /// True when the bundle ID appears as whole dot-separated parts. `com.microsoft.vscode` is in
+    /// `com.microsoft.vscode.shipit` and `group.com.microsoft.vscode`, not in `com.microsoft.vscodeinsiders`.
+    private static func containsBundleID(_ bundleID: String, in fileName: String) -> Bool {
+        ("." + fileName + ".").contains("." + bundleID + ".")
     }
 
     /// Resolves a curated footprint path to existing, non-symlink URLs. `Library/…` paths are

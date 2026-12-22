@@ -241,6 +241,19 @@ final class AIToolsScannerTests: XCTestCase {
         XCTAssertEqual(walkedBytes, 16_384)
     }
 
+    func testInstalledPluginsAndSavedChatsAreNotTreatedAsCaches() async throws {
+        let home = try makeTempHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        try writeBytes(4_096, to: home.appendingPathComponent(".claude/plugins/cache/market/plugin/1.0.0/plugin.json"))
+        try writeBytes(4_096, to: home.appendingPathComponent(".gemini/tmp/a1b2/chats/session-1.json"))
+
+        let artifacts = await AIToolsScanner(home: home, workspaceRoots: [], inspectGitStatus: false).scan().artifacts
+        XCTAssertFalse(artifacts.contains { $0.url.path.contains(".claude/plugins") })
+        let chats = try XCTUnwrap(artifacts.first { $0.url.path.contains(".gemini/tmp") })
+        XCTAssertEqual(chats.category, .memoriesAndHistory)
+        XCTAssertFalse(chats.isDefaultSelected)
+    }
+
     func testCodingAgentsSurfaceCachesByDefaultAndKeepHistoryOptIn() async throws {
         let home = try makeTempHome()
         defer { try? FileManager.default.removeItem(at: home) }

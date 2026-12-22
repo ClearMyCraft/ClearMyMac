@@ -22,7 +22,6 @@ public struct LogsKnowledgeBase: JunkKnowledgeBase {
     public init(home: URL = FileManager.default.homeDirectoryForCurrentUser) {
         scanRoots = [
             home.appendingPathComponent("Library/Logs"),
-            URL(fileURLWithPath: "/private/var/log", isDirectory: true),
         ]
     }
 }
@@ -38,9 +37,18 @@ public struct XcodeJunkKnowledgeBase: JunkKnowledgeBase {
             developer.appendingPathComponent("Xcode/watchOS DeviceSupport"),
             developer.appendingPathComponent("Xcode/tvOS DeviceSupport"),
             developer.appendingPathComponent("Xcode/visionOS DeviceSupport"),
-            developer.appendingPathComponent("Xcode/Archives"),
             developer.appendingPathComponent("CoreSimulator/Caches"),
         ]
+    }
+}
+
+/// Archives hold the shipped build and its debug symbols. Xcode cannot rebuild them, so they are
+/// listed for review and never selected.
+public struct XcodeArchivesKnowledgeBase: JunkKnowledgeBase {
+    public let scanRoots: [URL]
+
+    public init(home: URL = FileManager.default.homeDirectoryForCurrentUser) {
+        scanRoots = [home.appendingPathComponent("Library/Developer/Xcode/Archives")]
     }
 }
 
@@ -78,14 +86,20 @@ public struct DeveloperToolchainsKnowledgeBase: Sendable {
 public struct TrashBinsKnowledgeBase: JunkKnowledgeBase {
     public let scanRoots: [URL]
 
-    public init(home: URL = FileManager.default.homeDirectoryForCurrentUser) {
+    public init(
+        home: URL = FileManager.default.homeDirectoryForCurrentUser,
+        volumesRoot: URL = URL(fileURLWithPath: "/Volumes"),
+        userID: uid_t = getuid()
+    ) {
         var roots = [home.appendingPathComponent(".Trash")]
         let fm = FileManager.default
         if let volumes = try? fm.contentsOfDirectory(
-            at: URL(fileURLWithPath: "/Volumes"), includingPropertiesForKeys: [.isDirectoryKey]
+            at: volumesRoot, includingPropertiesForKeys: [.isSymbolicLinkKey]
         ) {
-            for volume in volumes where volume.lastPathComponent != "Macintosh HD" {
-                roots.append(volume.appendingPathComponent(".Trashes"))
+            // The startup disk appears here as a symlink to `/`. Other disks keep one Trash per user.
+            for volume in volumes
+            where (try? volume.resourceValues(forKeys: [.isSymbolicLinkKey]))?.isSymbolicLink != true {
+                roots.append(volume.appendingPathComponent(".Trashes/\(userID)"))
             }
         }
         scanRoots = roots

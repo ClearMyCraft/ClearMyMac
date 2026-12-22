@@ -161,7 +161,7 @@ public struct SystemDataExplainer: Sendable {
                 symbol: "paperclip.circle.fill",
                 bytes: size(messagesURL) + size(mailDownloadsURL),
                 plainExplanation: "Videos, archives, and photos received in Messages or opened in Mail are cached inside ~/Library.",
-                recommendation: "Mail Downloads are safe to clear anytime; review Messages attachments selectively.",
+                recommendation: "Look through both before you remove anything: an attachment you opened and edited may be saved only here.",
                 safetyAction: .reviewManually,
                 revealURL: messagesURL
             ),
